@@ -595,7 +595,7 @@ export async function generateReleaseNotes(
     );
   }
   const artifact = buildReleaseNotes(bundle, {
-    siteUrl: options.siteUrl ?? "https://arthagraph.org",
+    siteUrl: options.siteUrl ?? "https://arthagraph.dev",
     source: bundle.source,
   });
   mkdirSync(dirname(options.notesPath), { recursive: true });
@@ -629,7 +629,7 @@ async function main(): Promise<void> {
     options: {
       input: { type: "string", default: defaults.inputDir },
       notes: { type: "string", default: defaults.notesPath },
-      site: { type: "string", default: "https://arthagraph.org" },
+      site: { type: "string", default: "https://arthagraph.dev" },
       help: { type: "boolean", default: false },
     },
     allowPositionals: false,
@@ -641,7 +641,7 @@ async function main(): Promise<void> {
         "Usage: pnpm --filter @arthagraph/og-gen generate-release-notes -- [options]",
         "  --input <dir>   Compiled JSON slices (default: contracts/fixtures/api/v1)",
         "  --notes <file>  Markdown output (default: RELEASE_NOTES.md)",
-        "  --site <url>    Canonical site origin (default: https://arthagraph.org)",
+        "  --site <url>    Canonical site origin (default: https://arthagraph.dev)",
         "",
       ].join("\n"),
     );

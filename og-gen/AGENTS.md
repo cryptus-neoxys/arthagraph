@@ -52,7 +52,7 @@ contracts, or root lockfiles.
 - Keep text inside the safe margin. The title, hero number, and chart must read
   at 300 px; supporting stats and legal text are secondary.
 - Every card shows the canonical id, snapshot period, upstream authority,
-  license, and `arthagraph.org`.
+  license, and `arthagraph.dev`.
 - Do not use NSE/BSE prices, OHLCV, bhavcopies, Nifty index values, or citizen
   PII.
 - `WL`/`ALL` world partner rows never become a top-partner callout.

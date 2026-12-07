@@ -13,9 +13,9 @@ source URL.
 
 ## Divergence cards
 
-![Chemical sector divergence card](web/public/og/divergence-chemicals.png)
+![Chemical sector divergence card](web/public/og/divergence/chemicals.png)
 
-<!-- og-gen writes 1200x630 PNG cards to web/public/og/ during the release build. -->
+<!-- Generated from contracts/fixtures by `just og`; CI regenerates before deployment. -->
 
 The card shows six months of FPI net flows against AMFI domestic net flows in
 INR crore. `absorption_ratio` says how many rupees of domestic inflow arrived for

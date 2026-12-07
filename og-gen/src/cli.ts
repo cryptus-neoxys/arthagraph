@@ -21,7 +21,7 @@ function defaults(): CliValues {
     input: join(root, "contracts", "fixtures", "api", "v1"),
     out,
     notes: join(out, "RELEASE_NOTES.md"),
-    site: "https://arthagraph.org",
+    site: "https://arthagraph.dev",
     force: false,
   };
 }
@@ -62,7 +62,7 @@ function help(): void {
       "  --out <dir>     PNG output directory (default: web/public/og)",
       "  --cache <file>  Cache path (default: <out>/.og-cache.json)",
       "  --notes <file>  Release notes path (default: <out>/RELEASE_NOTES.md)",
-      "  --site <url>    Canonical site URL (default: https://arthagraph.org)",
+      "  --site <url>    Canonical site URL (default: https://arthagraph.dev)",
       "  --force         Re-render every card",
       "",
     ].join("\n"),

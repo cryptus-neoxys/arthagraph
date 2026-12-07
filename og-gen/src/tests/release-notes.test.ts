@@ -25,7 +25,7 @@ test("release notes include outliers, canonical links, checksums, flags, and war
   const bundle = loadInput(FIXTURES);
   ok(bundle.manifest !== null);
   const artifact = buildReleaseNotes(bundle, {
-    siteUrl: "https://arthagraph.org",
+    siteUrl: "https://arthagraph.dev",
     source: bundle.source,
   });
 
@@ -47,8 +47,8 @@ test("release notes include outliers, canonical links, checksums, flags, and war
   ok(markdown.includes("## Ready-to-paste thread"));
   ok(markdown.includes("### X"));
   ok(markdown.includes("### LinkedIn"));
-  ok(markdown.includes("https://arthagraph.org/sectors/"));
-  ok(markdown.includes("https://arthagraph.org/trade/hsn/"));
+  ok(markdown.includes("https://arthagraph.dev/sectors/"));
+  ok(markdown.includes("https://arthagraph.dev/trade/hsn/"));
   ok(!markdown.includes("NaN"));
   ok(!markdown.includes("undefined"));
 
@@ -65,8 +65,8 @@ test("release notes include outliers, canonical links, checksums, flags, and war
 test("X thread stays within 280 characters per post and numbers every post", () => {
   const bundle = loadInput(FIXTURES);
   ok(bundle.manifest !== null);
-  const outliers = selectOutliers(bundle, "https://arthagraph.org");
-  const posts = buildXThread(outliers, bundle.manifest.data, "https://arthagraph.org");
+  const outliers = selectOutliers(bundle, "https://arthagraph.dev");
+  const posts = buildXThread(outliers, bundle.manifest.data, "https://arthagraph.dev");
   equal(posts.length, outliers.length + 2);
   posts.forEach((post, index) => {
     ok(post.length <= 280, `post ${index + 1} is ${post.length} characters: ${post}`);
@@ -81,12 +81,12 @@ test("release-note generation is byte-identical and reports its own hash", async
     const first = await generateReleaseNotes({
       inputDir: FIXTURES,
       notesPath: join(firstDir, "RELEASE_NOTES.md"),
-      siteUrl: "https://arthagraph.org",
+      siteUrl: "https://arthagraph.dev",
     });
     const second = await generateReleaseNotes({
       inputDir: FIXTURES,
       notesPath: join(secondDir, "RELEASE_NOTES.md"),
-      siteUrl: "https://arthagraph.org",
+      siteUrl: "https://arthagraph.dev",
     });
     equal(first.sha256, second.sha256);
     deepEqual(readFileSync(first.notesPath), readFileSync(second.notesPath));
@@ -117,7 +117,7 @@ test("a drift report overrides revision flags and adds warnings", async () => {
     );
     const bundle = loadInput(join(root, "api", "v1"));
     const artifact = buildReleaseNotes(bundle, {
-      siteUrl: "https://arthagraph.org",
+      siteUrl: "https://arthagraph.dev",
       source: bundle.source,
     });
     ok(artifact.markdown.includes("Synthetic drift warning"));

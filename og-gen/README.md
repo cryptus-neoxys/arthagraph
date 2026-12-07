@@ -48,7 +48,7 @@ The cards use the Obsidian Terminal palette shared with `web/`:
 - amber `#F59E0B` for taxonomy and unit alerts
 - sky `#38BDF8` for accent and secondary series
 
-Inter carries the title and hero metric. JetBrains Mono carries canonical ids, labels, chart axes, dates, and data values. Each card has a canonical id pill, one hero metric with a delta pill, up to three supporting stats, one chart, and a footer with source, exact date, license tags, and the `arthagraph.org` wordmark.
+Inter carries the title and hero metric. JetBrains Mono carries canonical ids, labels, chart axes, dates, and data values. Each card has a canonical id pill, one hero metric with a delta pill, up to three supporting stats, one chart, and a footer with source, exact date, license tags, and the `arthagraph.dev` wordmark.
 
 ## Cache
 

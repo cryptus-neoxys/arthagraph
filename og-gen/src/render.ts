@@ -558,7 +558,7 @@ function footer(model: CardModel): VNode {
             color: THEME.inkMuted,
           },
         },
-        "arthagraph.org",
+        "arthagraph.dev",
       ),
     ),
   );

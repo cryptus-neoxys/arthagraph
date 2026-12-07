@@ -21,7 +21,7 @@ export const THEME = {
   skyTint: "rgba(56, 189, 248, 0.12)",
 } as const;
 
-export const RENDERER_VERSION = "1.0.0";
+export const RENDERER_VERSION = "1.0.1";
 
 export interface LoadedFont {
   readonly name: string;
