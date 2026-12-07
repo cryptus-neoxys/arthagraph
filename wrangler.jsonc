@@ -6,5 +6,15 @@
   // static assets. There is no Worker script entrypoint in Step 0.
   "assets": {
     "directory": "./web/dist"
+  },
+  // Named targets mirror config/platform.json. Production stays the top-level
+  // default so `wrangler deploy --name "$CF_WORKER_NAME"` keeps working.
+  "env": {
+    "staging": {
+      "name": "arthagraph-web-staging",
+      "assets": {
+        "directory": "./web/dist"
+      }
+    }
   }
 }

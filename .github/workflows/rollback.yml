@@ -1,0 +1,161 @@
+name: Rollback release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Immutable release id (rel-YYYY-MM-DD-xxxxxxxx)
+        type: string
+        required: true
+      rollback_worker:
+        description: Roll the Cloudflare Worker back to its previous deployment
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-rollback
+  cancel-in-progress: false
+
+env:
+  R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || 'https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev' }}
+  PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://arthagraph.dev' }}
+  CF_WORKER_NAME: ${{ vars.CF_WORKER_NAME || 'arthagraph-web' }}
+
+jobs:
+  rollback:
+    name: rollback
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_SITE_URL || 'https://arthagraph.dev' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Validate the immutable snapshot manifest
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_ID" =~ ^rel-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}$ ]]; then
+            echo "::error::release_id must look like rel-YYYY-MM-DD-xxxxxxxx"
+            exit 1
+          fi
+          for name in R2_BUCKET_NAME CLOUDFLARE_ACCOUNT_ID AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::${name} is not configured"
+              exit 1
+            fi
+          done
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          key="v1/snapshots/${RELEASE_ID}/manifest.json"
+          aws s3api head-object \
+            --bucket "$R2_BUCKET_NAME" \
+            --key "$key" \
+            --endpoint-url "$endpoint" >/dev/null
+          aws s3 cp "s3://${R2_BUCKET_NAME}/${key}" "${RUNNER_TEMP}/manifest.json" \
+            --endpoint-url "$endpoint" --only-show-errors
+          actual="$(jq -r '.release_id' "${RUNNER_TEMP}/manifest.json")"
+          if [[ "$actual" != "$RELEASE_ID" ]]; then
+            echo "::error::snapshot manifest belongs to ${actual}, not ${RELEASE_ID}"
+            exit 1
+          fi
+
+      - name: Repoint release pointers
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          pointers="public, max-age=60, stale-while-revalidate=300"
+          source="s3://${R2_BUCKET_NAME}/v1/snapshots/${RELEASE_ID}/manifest.json"
+          # Manifest first, consumer alias second: both point at the same
+          # verified release, and the stable Parquet mirror is never deleted.
+          # S3 -> S3 copy needs REPLACE, otherwise the immutable source
+          # metadata wins and the pointer is cached for a year at the edge.
+          for key in v1/releases/manifest.json api/v1/releases/latest.json; do
+            aws s3 cp "$source" "s3://${R2_BUCKET_NAME}/${key}" \
+              --endpoint-url "$endpoint" --only-show-errors \
+              --cache-control "$pointers" \
+              --content-type "application/json" \
+              --metadata-directive REPLACE
+          done
+
+      - name: Verify pointed manifests
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: |
+          set -euo pipefail
+          # Read through the S3 API, not the public CDN: a 60-second edge
+          # cache entry must not make a successful repoint look like a failure.
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          for key in v1/releases/manifest.json api/v1/releases/latest.json; do
+            aws s3 cp "s3://${R2_BUCKET_NAME}/${key}" "${RUNNER_TEMP}/verify.json" \
+              --endpoint-url "$endpoint" --only-show-errors
+            actual="$(jq -r '.release_id' "${RUNNER_TEMP}/verify.json")"
+            if [[ "$actual" != "$RELEASE_ID" ]]; then
+              echo "::error::s3://${R2_BUCKET_NAME}/${key} points at ${actual}, expected ${RELEASE_ID}"
+              exit 1
+            fi
+          done
+
+      - name: Roll back the Cloudflare Worker
+        if: inputs.rollback_worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_WORKER_NAME: ${{ env.CF_WORKER_NAME }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: |
+          set -euo pipefail
+          pnpm exec wrangler rollback \
+            --name "$CF_WORKER_NAME" \
+            --env="" \
+            --message "Rollback to ${RELEASE_ID}" \
+            --yes
+
+      - name: Write rollback summary
+        if: always()
+        env:
+          RELEASE_ID: ${{ inputs.release_id }}
+          ROLLBACK_WORKER: ${{ inputs.rollback_worker }}
+          PUBLIC_SITE_URL: ${{ env.PUBLIC_SITE_URL }}
+          CF_WORKER_NAME: ${{ env.CF_WORKER_NAME }}
+        run: |
+          {
+            echo "## ArthaGraph rollback"
+            echo
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Release | \`${RELEASE_ID}\` |"
+            echo "| Worker rollback | ${ROLLBACK_WORKER} |"
+            echo "| Worker | \`${CF_WORKER_NAME}\` |"
+            echo "| Site | ${PUBLIC_SITE_URL} |"
+          } >> "$GITHUB_STEP_SUMMARY"

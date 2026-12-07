@@ -1,0 +1,43 @@
+name: Production healthcheck
+
+on:
+  schedule:
+    # Every six hours, offset from the ingest windows.
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: production-healthcheck
+  cancel-in-progress: false
+
+env:
+  R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || 'https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev' }}
+  PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://arthagraph.dev' }}
+
+jobs:
+  healthcheck:
+    name: healthcheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Verify the six production invariants
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PUBLIC_SITE_URL: ${{ env.PUBLIC_SITE_URL }}
+          R2_PUBLIC_URL: ${{ env.R2_PUBLIC_URL }}
+        run: |
+          python3 .github/scripts/healthcheck.py \
+            --site "$PUBLIC_SITE_URL" \
+            --r2 "$R2_PUBLIC_URL"

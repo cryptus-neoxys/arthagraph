@@ -23,7 +23,7 @@ Do not edit `web/` core files, `contracts/`, or pipeline code from this worktree
 - No runtime OG rendering and no WASM OG worker. OG cards are generated at build time by `og-gen/`.
 - Load the WASM bundle lazily after a user action or when the island becomes visible.
 - Pin the `@duckdb/duckdb-wasm` version in `web/package.json`. Do not load a floating CDN build.
-- The MVP WASM binary is larger than the 25 MiB Workers Static Assets cap. It is
+- The MVP WASM binary is larger than the 24 MiB Workers Static Assets cap. It is
   served from the pinned R2 `/wasm/duckdb-mvp.wasm`. The worker JS is copied to
   `web/dist/explore/duckdb-browser-mvp.worker.js` so `/explore/*` governs its
   response CSP. Do not re-enable the EH bundle or upload WASM into `web/dist`.
@@ -85,6 +85,11 @@ Report the Parquet files queried, columns projected, range request behavior, bun
   workflow restores that dotfile into the downloaded artifact before
   `wrangler deploy`. `just web-build`, CI, and the publish workflow fail if any
   `.wasm` file or any file above 24 MiB reaches `web/dist/`.
+- `sources.ts` fetches `/api/v1/releases/latest.json`, then tries
+  `/v1/snapshots/<release_id>/manifest.json` on the R2 origin. When that
+  immutable snapshot exists, Parquet URLs come from the snapshot prefix so an
+  in-flight range read survives a concurrent publish. It falls back to the
+  stable `/v1/fact_*` mirror when the snapshot is absent.
 - `url-state.ts` stores gzip-compressed, base64url-encoded SQL in `?sql=`.
 - `workbench.ts` owns the DOM, presets, exports, URL sync, and DuckDB CLI
   command. Result rows render up to 200 rows; exports capture up to 10,000.

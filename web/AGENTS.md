@@ -57,11 +57,15 @@ Islands:
 
 `public/_headers` sets immutable caching for `_astro/*`, stale-while-revalidate for HTML and JSON,
 CORS on `/api/v1/*`, and a frame-friendly CSP plus `noindex` for `/embed/*`. Every rule that
-overrides the global `/*` CSP detaches it first with `! Content-Security-Policy`; Cloudflare joins
-matching rules in file order, and duplicate CSP headers intersect. `/explore` and `/explore/*`
+overrides the global `/*` CSP or `Cache-Control` detaches it first with `!`; Cloudflare joins
+matching rules in file order, and duplicate values intersect or keep the first `max-age`. `/explore` and `/explore/*`
 allow `'wasm-unsafe-eval'` plus R2 and `extensions.duckdb.org`; consumer pages stay on
 `script-src 'self'; connect-src 'self'`. The DuckDB worker is served from
 `/explore/duckdb-browser-mvp.worker.js` so its own response CSP is scoped correctly.
+
+The global policy also sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: strict-origin-when-cross-origin`, and a closed `Permissions-Policy`.
+`/embed/*` detaches `X-Frame-Options` and expresses framing with CSP `frame-ancestors *`.
 
 ## Accessibility
 

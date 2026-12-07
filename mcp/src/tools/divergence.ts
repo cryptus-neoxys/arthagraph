@@ -53,10 +53,10 @@ License: NSDL and AMFI-derived fields are Upstream-Attributed-NonCommercial-Rese
         }
 
         const loaded = await Promise.all(
-          files.map(async (file) => {
-            const raw = await client.getJson<unknown>(file.path);
-            return { card: asDivergenceCard(raw, file.path), path: file.path };
-          }),
+          files.map(async (file) => ({
+            card: await client.getJson(file.path, (value) => asDivergenceCard(value, file.path)),
+            path: file.path,
+          })),
         );
 
         loaded.sort((left, right) => {

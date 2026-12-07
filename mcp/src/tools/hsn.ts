@@ -79,9 +79,9 @@ License: TradeStat-derived fields are GODL-India.`,
         }
 
         const path = `hsn/${hsnCode}.json`;
-        let raw: unknown;
+        let slice: HsnSlice;
         try {
-          raw = await client.getJson<unknown>(path);
+          slice = await client.getJson(path, (value) => asHsnSlice(value, hsnCode));
         } catch (error) {
           if (error instanceof ArthagraphError && error.code === "NOT_FOUND") {
             return failure(
@@ -93,8 +93,6 @@ License: TradeStat-derived fields are GODL-India.`,
           }
           throw error;
         }
-
-        const slice = asHsnSlice(raw, hsnCode);
         const availablePartners = [
           ...new Set(slice.partners_12m.map((row) => row.partner_iso2.toUpperCase())),
         ].sort();

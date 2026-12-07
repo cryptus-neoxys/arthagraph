@@ -176,6 +176,51 @@ test("consumer pages stay locked down", {
   assert.match(embed, /frame-ancestors \*/);
 });
 
+test("edge security headers apply consistently and embeds opt out of framing denial", {
+  skip: built ? false : "run pnpm --filter web build before this test",
+}, () => {
+  for (const pathname of [
+    "/",
+    "/explore/",
+    "/trade/hsn/12345678/",
+    "/api/v1/releases/latest.json",
+  ]) {
+    const headers = appliedHeaders(rules, pathname);
+    assert.deepEqual(headers.get("x-content-type-options"), ["nosniff"], pathname);
+    assert.deepEqual(headers.get("referrer-policy"), ["strict-origin-when-cross-origin"], pathname);
+    assert.deepEqual(
+      headers.get("permissions-policy"),
+      ["camera=(), microphone=(), geolocation=()"],
+      pathname,
+    );
+    assert.deepEqual(headers.get("x-frame-options"), ["DENY"], pathname);
+  }
+
+  const embedPath = "/embed/trade/12345678/";
+  const embed = appliedHeaders(rules, embedPath);
+  assert.equal(embed.get("x-frame-options"), undefined, "embed must detach X-Frame-Options");
+  assert.ok(detachesCsp(rules, embedPath));
+  assert.match(cspFor(rules, embedPath), /frame-ancestors \*/);
+});
+
+test("cache-control rules replace the global value instead of joining it", {
+  skip: built ? false : "run pnpm --filter web build before this test",
+}, () => {
+  const cases: Array<[string, string]> = [
+    ["/", "public, max-age=0, stale-while-revalidate=86400"],
+    ["/_astro/app.js", "public, max-age=31536000, immutable"],
+    ["/api/v1/sectors/chemicals.json", "public, max-age=300, stale-while-revalidate=86400"],
+    ["/og/default.png", "public, max-age=86400, stale-while-revalidate=604800"],
+    ["/explore/", "public, max-age=0, stale-while-revalidate=86400"],
+    [workerPath, "public, max-age=0, must-revalidate"],
+  ];
+  for (const [pathname, expected] of cases) {
+    const values = appliedHeaders(rules, pathname).get("cache-control") ?? [];
+    assert.equal(values.length, 1, `${pathname} must emit exactly one Cache-Control`);
+    assert.equal(values[0], expected, pathname);
+  }
+});
+
 test("the publish workflow keeps _headers and .assetsignore", () => {
   const workflow = readFileSync(workflowPath, "utf8");
   assert.match(workflow, /include-hidden-files:\s*true/);

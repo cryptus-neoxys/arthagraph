@@ -50,9 +50,11 @@ License: NSDL and AMFI-derived fields are Upstream-Attributed-NonCommercial-Rese
     },
     async (input) => {
       try {
-        let raw: unknown;
+        let slice: SectorSlice;
         try {
-          raw = await client.getJson<unknown>(`sectors/${input.sector_slug}.json`);
+          slice = await client.getJson(`sectors/${input.sector_slug}.json`, (value) =>
+            asSectorSlice(value, input.sector_slug),
+          );
         } catch (error) {
           if (error instanceof ArthagraphError && error.code === "NOT_FOUND") {
             return failure(
@@ -64,8 +66,6 @@ License: NSDL and AMFI-derived fields are Upstream-Attributed-NonCommercial-Rese
           }
           throw error;
         }
-
-        const slice = asSectorSlice(raw, input.sector_slug);
         const manifest = await client.getManifest();
         const timeseries = takeRecentMonths(slice.timeseries, input.months);
 

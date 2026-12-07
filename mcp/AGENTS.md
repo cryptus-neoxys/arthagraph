@@ -14,8 +14,11 @@ Read-only stdio MCP server for ArthaGraph data. It is published as
 - No live database, no query server, no DuckDB daemon, no API key, and no
   upstream portal calls at tool runtime.
 - Successful slices are cached in memory and in the OS temp directory
-  (`ARTHAGRAPH_CACHE_DIR`, default `arthagraph-mcp-cache`). Missing slices and
-  errors are never cached.
+  (`ARTHAGRAPH_CACHE_DIR`, default `arthagraph-mcp-cache`). Cached entries keep
+  the response `ETag`; an expired entry revalidates with `If-None-Match` and
+  reuses the body on `304`, which limits R2 Class B reads. A slice is cached
+  only after its schema validator returns; malformed 200 bodies are never
+  persisted. Missing slices and errors are never cached.
 - Load data lazily per tool call and keep memory bounded.
 - Return the release snapshot, license, and source URL with every data response.
 

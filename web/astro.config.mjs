@@ -5,9 +5,10 @@ import { fileURLToPath } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
+import { resolveEnvironment } from "../config/platform.mjs";
 import duckdbWasmDevServer from "./src/components/explore/vite-duckdb-wasm-dev.mjs";
 
-const site = process.env.PUBLIC_SITE_URL?.trim() || "https://arthagraph.dev";
+const site = resolveEnvironment(undefined, process.env).site_origin;
 
 const DUCKDB_WORKER_MODULE = "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js";
 const DUCKDB_WORKER_TARGET = path.join("explore", "duckdb-browser-mvp.worker.js");

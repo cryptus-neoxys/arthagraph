@@ -22,8 +22,22 @@ CI, release automation, issue forms, and bots. `wt/ci-oss-gravity` owns this dir
   `web/dist/.assetsignore` survives, and the publish job restores that file and
   checks `web/dist/_headers` before Wrangler reads the assets directory.
 - `issue-to-pr.yml`: turns a `registry-mapping` Issue Form submission into a
-  draft YAML pull request under `registry/hsn_to_entity/drafts/`.
+  draft YAML pull request under `registry/hsn_to_entity/drafts/`. One global
+  concurrency queue serializes mapping events, and the job stops with a polite
+  comment when five `auto-registry-draft` PRs are already open.
 - `probe.yml`: manual-only single-request upstream health check. Never scheduled.
+- `healthcheck.yml`: every six hours and on manual dispatch, verifies the six
+  production invariants (pages and explore CSP, fresh manifests, WASM headers,
+  Parquet range bytes, OG card, R2 free-tier headroom) and keeps one
+  deduplicated `prod-incident` issue.
+- `rollback.yml`: manual dispatch. Verifies an immutable
+  `v1/snapshots/<release_id>/manifest.json`, repoints both release pointers, and
+  optionally runs `wrangler rollback`.
+- `dependabot.yml`: weekly updates for `github-actions`, `npm`, and `uv`.
+
+R2 publish order is part of the contract: data bodies, immutable snapshot
+objects, WASM, and slices upload first; `/v1/releases/manifest.json` and
+`/api/v1/releases/latest.json` flip strictly last.
 
 Keep workflow names and job names stable. Other worktrees rely on them as branch
 protection checks.
@@ -42,12 +56,13 @@ protection checks.
 
 ## Actions
 
-- Pin third-party actions to a full commit SHA. First-party GitHub actions may
-  use a major tag.
+- Pin every third-party action to a full 40-character commit SHA with a
+  `# vX.Y.Z` comment. First-party GitHub actions use the same full SHA plus a
+  version comment so Dependabot can move both.
 - Do not run `@main` or `@latest`.
 - Set `timeout-minutes` on every job.
 - Use `concurrency` to cancel superseded CI runs on branches, but never cancel a
-  deploy mid-flight.
+  deploy mid-flight. The registry bot uses one non-cancelling queue.
 - Cache `uv` and the pnpm store. Install with `uv sync --frozen` and
   `pnpm install --frozen-lockfile`.
 
@@ -93,6 +108,9 @@ environment dumps as artifacts.
   manifest. The ingest workflow prefers `og-gen generate:notes`, which adds the
   ranked outliers on top of checksums and reconciliation.
 - `.github/scripts/issue_to_registry_draft.py`: Issue Form parser and draft YAML writer.
+- `.github/scripts/healthcheck.py`: six production invariants plus the
+  deduplicated `prod-incident` issue state machine. Tests live in
+  `tests/test_healthcheck.py` and run offline with an injected fetcher.
 
 ## Verification
 

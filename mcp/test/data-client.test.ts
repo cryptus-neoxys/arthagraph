@@ -173,6 +173,115 @@ test("validates ARTHAGRAPH_DATA_URL and parses cache settings", () => {
   assert.equal(custom.requestTimeoutMs, 3_000);
 });
 
+test("revalidates expired slices with If-None-Match and reuses a 304", async () => {
+  let now = 0;
+  const requests: Headers[] = [];
+  const client = new DataClient({
+    baseUrl: TEST_DATA_URL,
+    cacheDir: null,
+    cacheTtlMs: 1_000,
+    now: () => now,
+    fetchImpl: async (_input, init) => {
+      requests.push(new Headers(init?.headers));
+      if (requests.length === 1) {
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "content-type": "application/json", etag: '"slice-v1"' },
+        });
+      }
+      return new Response(null, { status: 304, headers: { etag: '"slice-v1"' } });
+    },
+  });
+
+  assert.deepEqual(await client.getJson("sectors/chemicals.json"), { ok: true });
+  now = 5_000;
+  assert.deepEqual(await client.getJson("sectors/chemicals.json"), { ok: true });
+
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0]?.get("if-none-match"), null);
+  assert.equal(requests[1]?.get("if-none-match"), '"slice-v1"');
+});
+
+test("does not cache a malformed 200 body", async () => {
+  let calls = 0;
+  const client = new DataClient({
+    baseUrl: TEST_DATA_URL,
+    cacheDir: null,
+    cacheTtlMs: 60_000,
+    fetchImpl: async () => {
+      calls += 1;
+      return new Response("{}", {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+
+  await assert.rejects(client.getManifest(), isCode("DATA_UNAVAILABLE"));
+  await assert.rejects(client.getManifest(), isCode("DATA_UNAVAILABLE"));
+  assert.equal(calls, 2, "malformed manifests must be validated before caching");
+});
+
+test("does not cache 404 responses or a 304 without a cached body", async () => {
+  let notFoundCalls = 0;
+  const notFoundClient = new DataClient({
+    baseUrl: TEST_DATA_URL,
+    cacheDir: null,
+    fetchImpl: async () => {
+      notFoundCalls += 1;
+      return new Response("{}", { status: 404 });
+    },
+  });
+  await assert.rejects(notFoundClient.getJson(manifestPath), isCode("NOT_FOUND"));
+  await assert.rejects(notFoundClient.getJson(manifestPath), isCode("NOT_FOUND"));
+  assert.equal(notFoundCalls, 2);
+
+  const bareClient = new DataClient({
+    baseUrl: TEST_DATA_URL,
+    cacheDir: null,
+    fetchImpl: async () => new Response(null, { status: 304 }),
+  });
+  await assert.rejects(bareClient.getJson(manifestPath), isCode("DATA_UNAVAILABLE"));
+});
+
+test("revalidates an expired disk entry and refreshes its TTL", async () => {
+  const cacheDir = await mkdtemp(join(tmpdir(), "arthagraph-mcp-cache-"));
+  try {
+    let now = 0;
+    const first = new DataClient({
+      baseUrl: TEST_DATA_URL,
+      cacheDir,
+      cacheTtlMs: 1_000,
+      now: () => now,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ entries: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json", etag: '"disk-v1"' },
+        }),
+    });
+    await first.getSearchIndex();
+
+    now = 5_000;
+    const requests: Headers[] = [];
+    const second = new DataClient({
+      baseUrl: TEST_DATA_URL,
+      cacheDir,
+      cacheTtlMs: 1_000,
+      now: () => now,
+      fetchImpl: async (_input, init) => {
+        requests.push(new Headers(init?.headers));
+        return new Response(null, { status: 304, headers: { etag: '"disk-v1"' } });
+      },
+    });
+    await second.getSearchIndex();
+    assert.equal(requests[0]?.get("if-none-match"), '"disk-v1"');
+    await second.getSearchIndex();
+    assert.equal(requests.length, 1, "a 304 must refresh the cache TTL");
+  } finally {
+    await rm(cacheDir, { recursive: true, force: true });
+  }
+});
+
 function isCode(code: string): (error: unknown) => boolean {
   return (error: unknown) => error instanceof ArthagraphError && error.code === code;
 }

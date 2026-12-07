@@ -56,9 +56,11 @@ License: entity metadata is ODbL-1.0 registry data; linked TradeStat telemetry i
     async (input) => {
       try {
         const resolution = await resolveEntity(client, input.isin_or_symbol);
-        let raw: unknown;
+        let slice: EntitySlice;
         try {
-          raw = await client.getJson<unknown>(`entities/${resolution.isin}.json`);
+          slice = await client.getJson(`entities/${resolution.isin}.json`, (value) =>
+            asEntitySlice(value, resolution.isin),
+          );
         } catch (error) {
           if (error instanceof ArthagraphError && error.code === "NOT_FOUND") {
             return failure(
@@ -70,8 +72,6 @@ License: entity metadata is ODbL-1.0 registry data; linked TradeStat telemetry i
           }
           throw error;
         }
-
-        const slice = asEntitySlice(raw, resolution.isin);
         const manifest = await client.getManifest();
         const tradeTimeseries = takeRecentMonths(slice.trade_timeseries, input.months);
 
