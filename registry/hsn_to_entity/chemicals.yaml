@@ -1,0 +1,154 @@
+# HSN-to-entity exposure map: chemicals and petrochemicals.
+#
+# Only human-reviewed rows belong in this file. Every row names a public
+# evidence URL, an exposure role, and a confidence tier. Run
+# `uv run python scripts/validate_registry.py --strict` before committing.
+#
+# HSN codes are zero-padded eight-digit ITC-HS 2022 strings. The 2026
+# successor codes live in registry/hsn_concordance.csv.
+
+review_status: human_verified
+reviewer: registry-rosetta
+review_date: "2026-11-20"
+source_title: "Company annual reports FY2025, product and segment disclosures; ITC-HS 2022 schedule"
+
+mappings:
+  - entity_id: ent:reliance-industries
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "29024300"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.ril.com/
+    evidence_note: "Annual report FY2025 petrochemicals segment lists para-xylene production at the Jamnagar and Hazira complexes; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:reliance-industries
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "29173600"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.ril.com/
+    evidence_note: "Annual report FY2025 polyester chain disclosure identifies purified terephthalic acid as an in-house feedstock and merchant product; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:reliance-industries
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "39021000"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.ril.com/
+    evidence_note: "Annual report FY2025 polymer segment identifies polypropylene capacity and grades sold into packaging and automotive markets; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:reliance-industries
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "39012000"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.ril.com/
+    evidence_note: "Annual report FY2025 polymer segment identifies high-density polyethylene production across its olefins complexes; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:tata-chemicals
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "28362000"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.tatachemicals.com/investors
+    evidence_note: "Annual report FY2025 soda ash business discloses disodium carbonate capacity at Mithapur and Cuddalore; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:tata-chemicals
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "31021000"
+    exposure_role: manufacturer
+    is_primary: false
+    confidence_tier: high
+    evidence_url: https://www.tatachemicals.com/investors
+    evidence_note: "Annual report FY2025 fertilizer segment identifies urea production at the Babrala plant; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:deepak-nitrite
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "29071100"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.nseindia.com/get-quotes/equity?symbol=DEEPAKNTR
+    evidence_note: "Annual report FY2025 phenol and acetone segment identifies phenol as a primary product from the Dahej complex; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:deepak-nitrite
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "29141100"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.nseindia.com/get-quotes/equity?symbol=DEEPAKNTR
+    evidence_note: "Annual report FY2025 phenol and acetone segment identifies acetone as a co-product sold to pharma and coatings customers; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:gujarat-fluorochemicals
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "39046100"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.gfl.co.in/
+    evidence_note: "Annual report FY2025 fluoropolymers segment identifies polytetrafluoroethylene as a flagship product; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:atul
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "32041700"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.atul.co.in/investors
+    evidence_note: "Annual report FY2025 colourants business discloses synthetic organic colouring matter and pigment dispersions; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:pidilite-industries
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "35069190"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.pidilite.com/
+    evidence_note: "Annual report FY2025 adhesives and sealants segment identifies synthetic adhesive preparations as its largest product family; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:upl
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "38089199"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.upl-ltd.com/investors
+    evidence_note: "Annual report FY2025 crop protection disclosure lists insecticide formulations among its principal product lines; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:coromandel-international
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "31053000"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.coromandel.biz/investors
+    evidence_note: "Annual report FY2025 nutrient and allied business identifies diammonium phosphate as a core complex fertilizer; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:srf
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "29033990"
+    exposure_role: manufacturer
+    is_primary: false
+    confidence_tier: medium
+    evidence_url: https://www.srf.com/investors
+    evidence_note: "Annual report FY2025 chemicals business describes fluorinated hydrocarbon refrigerants; the eight-digit basket is broader than a single product, so confidence is medium."
+    review_status: human_verified

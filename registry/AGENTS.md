@@ -18,6 +18,7 @@ Key files:
 - Only human-verified mappings are accepted. `ai_draft_needs_human_review` is rejected by `uv run python scripts/validate_registry.py --strict`.
 - Never remove or weaken the strict check to land a row.
 - An AI-drafted candidate stays out of the registry until a named human reviews the source and sets the verified status.
+- AI drafts live under `registry/hsn_to_entity/drafts/` and must never overwrite a verified file. The drafter refuses to write outside that directory.
 - Record reviewer identity and review date in the row metadata where the schema provides fields.
 
 ## Evidence
@@ -60,6 +61,10 @@ uv run pytest
 uv run ruff check scripts
 uv run ty check
 ```
+
+`--strict` is the gate and stays offline. `--check-urls` is an explicit opt-in
+network reachability check; its certificate warnings do not replace a human
+evidence review.
 
 ## Handoff
 
