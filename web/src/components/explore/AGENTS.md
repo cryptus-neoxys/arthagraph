@@ -47,3 +47,18 @@ The search must return no DuckDB-WASM import outside the allowed files. Test ran
 ## Handoff
 
 Report the Parquet files queried, columns projected, range request behavior, bundle size added, fallback behavior, and the isolation check output. Flag any query that needs a new slice or index to the pipeline owner.
+
+## Implementation
+
+- `presets.ts` holds the five one-click SQL presets. World totals use
+  `partner_iso2 = 'WL'`; China slices use `'CN'`.
+- `sources.ts` resolves `PUBLIC_PARQUET_BASE_URL`, falls back to the Vite-served
+  repository fixtures in dev, and defaults to the published R2 `/v1` base in
+  production. `dev-fixtures.ts` is dynamically imported behind `import.meta.env.DEV`
+  and is not emitted in the production build.
+- `engine.ts` is the only module that imports `@duckdb/duckdb-wasm`. It is
+  dynamically imported on the first Run, registers each Parquet object as an HTTP
+  file with direct range reads, and is terminated on `pagehide`.
+- `url-state.ts` stores gzip-compressed, base64url-encoded SQL in `?sql=`.
+- `workbench.ts` owns the DOM, presets, exports, URL sync, and DuckDB CLI
+  command. Result rows render up to 200 rows; exports capture up to 10,000.

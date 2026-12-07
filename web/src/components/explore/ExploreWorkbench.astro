@@ -1,0 +1,1253 @@
+---
+import { DEFAULT_PRESET, PRESETS } from "./presets";
+
+interface Props {
+  parquetBase?: string;
+  sourceLabel?: string;
+}
+
+const { parquetBase = "", sourceLabel = "published release" } = Astro.props;
+const gutterNumbers = Array.from(
+  { length: DEFAULT_PRESET.sql.split("\n").length },
+  (_, index) => String(index + 1),
+).join("\n");
+---
+
+<section
+  class="workbench"
+  id="workbench"
+  aria-labelledby="workbench-heading"
+  data-explore-workbench
+  data-parquet-base={parquetBase}
+  data-source-label={sourceLabel}
+>
+  <div class="wb-top">
+    <div class="wb-command">
+      <span class="prompt-symbol" aria-hidden="true">❯</span>
+      <span class="wb-command-text">duckdb --wasm</span>
+      <span class="wb-sep" aria-hidden="true">/</span>
+      <span class="wb-mode">read-only session</span>
+    </div>
+    <div class="wb-chips">
+      <span class="chip" data-wb-engine data-state="cold">
+        <span class="dot" aria-hidden="true"></span>
+        <span data-wb-engine-label>engine cold</span>
+      </span>
+      <span class="chip chip-quiet">
+        <span class="chip-key">src</span>
+        <span>{sourceLabel}</span>
+      </span>
+    </div>
+  </div>
+
+  <h2 class="sr-only" id="workbench-heading">DuckDB SQL workbench</h2>
+
+  <div class="wb-grid">
+    <aside class="preset-rail" aria-labelledby="preset-heading">
+      <div class="rail-head">
+        <h2 id="preset-heading">Presets</h2>
+        <span class="rail-count" aria-hidden="true">05</span>
+      </div>
+      <p class="rail-note">One click boots the engine and runs the query.</p>
+
+      <ol class="preset-list">
+        {
+          PRESETS.map((preset, index) => (
+            <li>
+              <button
+                type="button"
+                class:list={["preset", index === 0 ? "is-active" : undefined]}
+                data-wb-preset
+                data-preset-id={preset.id}
+                aria-pressed={index === 0 ? "true" : "false"}
+              >
+                <span class="preset-index" aria-hidden="true">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <span class="preset-body">
+                  <span class="preset-title">{preset.title}</span>
+                  <span class="preset-desc">{preset.description}</span>
+                </span>
+                <span class="preset-tag">{preset.tag}</span>
+              </button>
+            </li>
+          ))
+        }
+      </ol>
+
+      <div class="rail-relations">
+        <p class="rail-label">Relations</p>
+        <ul>
+          <li>
+            <code>fact_trade_hsn</code>
+            <span>12 cols</span>
+          </li>
+          <li>
+            <code>fact_institutional_flows</code>
+            <span>9 cols</span>
+          </li>
+          <li>
+            <code>meta_provenance</code>
+            <span>10 cols</span>
+          </li>
+        </ul>
+      </div>
+
+      <p class="rail-foot">
+        World trade uses published <code>partner_iso2 = 'WL'</code> rows. China slices use
+        <code>'CN'</code>. Parquet is read with HTTP range requests, not a full download.
+      </p>
+    </aside>
+
+    <div class="workspace">
+      <section class="editor-panel" aria-labelledby="editor-heading">
+        <div class="panel-bar">
+          <h2 id="editor-heading" class="sr-only">SQL editor</h2>
+          <span class="file-tab"><span class="file-dot" aria-hidden="true"></span>query.sql</span>
+          <span class="bar-spacer"></span>
+          <button type="button" class="ghost-btn" data-wb-share>Share SQL</button>
+          <button type="button" class="ghost-btn" data-wb-clear>Clear</button>
+          <button type="button" class="run-btn" data-wb-run aria-busy="false">
+            <span class="run-icon" aria-hidden="true">▶</span>
+            <span data-wb-run-label>Run</span>
+            <kbd>⌘↵</kbd>
+          </button>
+        </div>
+
+        <div class="editor-shell">
+          <div class="gutter" data-wb-gutter aria-hidden="true">{gutterNumbers}</div>
+          <textarea
+            id="sql-editor"
+            class="sql-editor"
+            data-wb-editor
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            wrap="off"
+            aria-label="DuckDB SQL query"
+            aria-describedby="sql-hint">{DEFAULT_PRESET.sql}</textarea>
+        </div>
+
+        <div class="editor-foot">
+          <p class="editor-hint" id="sql-hint">
+            Tables: <code>fact_trade_hsn</code>, <code>fact_institutional_flows</code>,
+            <code>meta_provenance</code> · <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>↵</kbd> runs
+          </p>
+          <p class="editor-status">
+            <span class="status-caret" aria-hidden="true">›</span>
+            <span data-wb-status>Engine cold · DuckDB-WASM loads on the first run.</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="result-panel" aria-labelledby="results-heading">
+        <div class="panel-bar result-bar">
+          <h2 id="results-heading">Results</h2>
+          <span class="badge" data-wb-rowcount>— rows</span>
+          <span class="timer" data-wb-timer>—</span>
+          <span class="bar-spacer"></span>
+          <button type="button" class="ghost-btn" data-wb-export="csv" disabled>CSV</button>
+          <button type="button" class="ghost-btn" data-wb-export="json" disabled>JSON</button>
+        </div>
+
+        <div class="result-body" data-wb-results aria-busy="false">
+          <div class="preview" data-wb-preview>
+            <div class="preview-head">
+              <p class="preview-label">Static preview · fixture snapshot</p>
+              <p class="preview-note">China imports, latest year-over-year comparison</p>
+            </div>
+            <div class="preview-table-wrap">
+              <table class="preview-table">
+                <caption class="sr-only">
+                  Static preview of China import unit prices from the deterministic fixture
+                  release.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">hsn_code</th>
+                    <th scope="col">unit_code</th>
+                    <th scope="col" class="is-numeric">prior_usd</th>
+                    <th scope="col" class="is-numeric">latest_usd</th>
+                    <th scope="col" class="is-numeric">pct_change</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>38089199</td>
+                    <td>KGM</td>
+                    <td class="is-numeric">4.8390</td>
+                    <td class="is-numeric">4.6737</td>
+                    <td class="is-numeric is-negative">-3.42</td>
+                  </tr>
+                  <tr>
+                    <td>29339990</td>
+                    <td>KGM</td>
+                    <td class="is-numeric">9.1706</td>
+                    <td class="is-numeric">9.4844</td>
+                    <td class="is-numeric">3.42</td>
+                  </tr>
+                  <tr>
+                    <td>29163990</td>
+                    <td>KGM</td>
+                    <td class="is-numeric">2.4419</td>
+                    <td class="is-numeric">2.5417</td>
+                    <td class="is-numeric">4.09</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="preview-foot">
+              Values are from the deterministic fixture release. Run the preset to query the
+              engine.
+            </p>
+          </div>
+
+          <div class="empty-state" data-wb-empty hidden>
+            <p class="empty-glyph" aria-hidden="true">&gt;_</p>
+            <p class="empty-title" data-wb-empty-title>Engine is cold.</p>
+            <p class="empty-copy" data-wb-empty-copy>
+              Pick a preset or press Run. DuckDB-WASM is fetched only when you execute a query.
+            </p>
+          </div>
+
+          <div class="error-box" data-wb-error hidden role="alert">
+            <p class="error-title">Query failed.</p>
+            <pre data-wb-error-message></pre>
+            <p class="error-hint">
+              Range reads need the R2 CORS policy to expose ETag, Content-Length, Content-Range,
+              and Accept-Ranges. WASM failures usually mean the worker or .wasm asset was blocked.
+            </p>
+          </div>
+
+          <div class="table-wrap" data-wb-table-wrap hidden></div>
+          <p class="limit-note" data-wb-limit-note hidden></p>
+        </div>
+
+        <p class="sr-only" data-wb-live aria-live="polite" aria-atomic="true"></p>
+      </section>
+
+      <details class="cli-panel">
+        <summary>
+          <span class="cli-title">DuckDB CLI</span>
+          <span class="cli-note">copy a runnable command</span>
+        </summary>
+        <div class="cli-body">
+          <pre><code data-wb-cli>Resolving published Parquet URLs…</code></pre>
+          <button type="button" class="ghost-btn" data-wb-copy-cli>Copy command</button>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { mountWorkbench } from "./workbench";
+
+  const root = document.querySelector<HTMLElement>("[data-explore-workbench]");
+  if (root) {
+    mountWorkbench(root).catch((error: unknown) => {
+      console.error("Explore workbench failed to mount", error);
+    });
+  }
+</script>
+
+<style is:global>
+  /* Dynamic table rows are created at runtime, so these selectors stay global
+     and namespaced under .workbench instead of using Astro scoping. */
+  .workbench {
+    position: relative;
+    margin-block-start: 2.5rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 32px 90px -56px rgba(0, 0, 0, 0.95);
+    overflow: hidden;
+  }
+
+  .workbench::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(56, 189, 248, 0.5),
+      rgba(16, 185, 129, 0.45),
+      transparent
+    );
+    pointer-events: none;
+  }
+
+  .workbench .wb-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    padding: 0.7rem 0.95rem;
+    border-bottom: 1px solid var(--border);
+    background: #101013;
+    font-size: 0.7rem;
+    color: var(--faint);
+  }
+
+  .workbench .wb-command {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .workbench .prompt-symbol {
+    color: var(--emerald);
+  }
+
+  .workbench .wb-command-text {
+    color: var(--ink);
+  }
+
+  .workbench .wb-sep {
+    color: #3f3f46;
+  }
+
+  .workbench .wb-mode {
+    color: var(--faint);
+  }
+
+  .workbench .wb-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .workbench .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 22rem;
+    padding: 0.18rem 0.48rem;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--muted);
+    font-size: 0.65rem;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .workbench .chip-quiet {
+    color: var(--faint);
+  }
+
+  .workbench .chip-key {
+    color: var(--faint);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .workbench .dot {
+    width: 0.4rem;
+    height: 0.4rem;
+    flex: none;
+    border-radius: 50%;
+    background: #52525b;
+  }
+
+  .workbench .chip[data-state="loading"] {
+    border-color: rgba(56, 189, 248, 0.4);
+    color: var(--accent);
+  }
+
+  .workbench .chip[data-state="loading"] .dot {
+    background: var(--accent);
+    animation: wb-pulse 1s ease-in-out infinite;
+  }
+
+  .workbench .chip[data-state="ready"] {
+    border-color: rgba(16, 185, 129, 0.4);
+    color: var(--emerald);
+  }
+
+  .workbench .chip[data-state="ready"] .dot {
+    background: var(--emerald);
+    outline: 1px solid rgba(16, 185, 129, 0.4);
+    outline-offset: 2px;
+  }
+
+  .workbench .chip[data-state="error"] {
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fca5a5;
+  }
+
+  .workbench .chip[data-state="error"] .dot {
+    background: #f87171;
+  }
+
+  .workbench .wb-grid {
+    display: grid;
+    grid-template-columns: 18.5rem minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .workbench .preset-rail {
+    min-width: 0;
+    padding: 1rem 0.9rem;
+    border-inline-end: 1px solid var(--border);
+    background: #0e0e11;
+  }
+
+  .workbench .rail-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .workbench .rail-head h2 {
+    margin: 0;
+    color: var(--ink);
+    font: 600 0.72rem/1.3 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .workbench .rail-count {
+    color: var(--faint);
+    font-size: 0.65rem;
+  }
+
+  .workbench .rail-note {
+    margin: 0.45rem 0 0.75rem;
+    color: var(--faint);
+    font-size: 0.67rem;
+    line-height: 1.55;
+  }
+
+  .workbench .preset-list {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .workbench .preset {
+    display: grid;
+    grid-template-columns: 1.9rem minmax(0, 1fr) auto;
+    gap: 0.55rem;
+    align-items: start;
+    width: 100%;
+    padding: 0.58rem 0.55rem;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
+  }
+
+  .workbench .preset:hover:not(:disabled) {
+    background: #151519;
+    border-color: #27272a;
+  }
+
+  .workbench .preset.is-active {
+    background: rgba(16, 185, 129, 0.07);
+    border-color: rgba(16, 185, 129, 0.32);
+  }
+
+  .workbench .preset:disabled {
+    opacity: 0.55;
+    cursor: wait;
+  }
+
+  .workbench .preset-index {
+    padding-top: 0.1rem;
+    color: var(--faint);
+    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .workbench .preset.is-active .preset-index {
+    color: var(--emerald);
+  }
+
+  .workbench .preset-body {
+    display: grid;
+    gap: 0.18rem;
+    min-width: 0;
+  }
+
+  .workbench .preset-title {
+    color: var(--ink);
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .workbench .preset-desc {
+    color: var(--faint);
+    font-size: 0.65rem;
+    line-height: 1.45;
+  }
+
+  .workbench .preset-tag {
+    padding: 0.08rem 0.28rem;
+    border: 1px solid #27272a;
+    border-radius: 2px;
+    color: #8b8b94;
+    font-size: 0.55rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .workbench .preset.is-active .preset-tag {
+    border-color: rgba(16, 185, 129, 0.35);
+    color: var(--emerald);
+  }
+
+  .workbench .rail-relations {
+    margin-block-start: 1.1rem;
+    padding-block-start: 0.8rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .workbench .rail-label {
+    margin: 0 0 0.4rem;
+    color: var(--faint);
+    font-size: 0.58rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .workbench .rail-relations ul {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .workbench .rail-relations li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-block-end: 0.25rem;
+    border-bottom: 1px dotted #27272a;
+  }
+
+  .workbench .rail-relations code {
+    color: #c4c4cc;
+    font-size: 0.64rem;
+    overflow-wrap: anywhere;
+  }
+
+  .workbench .rail-relations li span {
+    flex: none;
+    color: var(--faint);
+    font-size: 0.58rem;
+  }
+
+  .workbench .rail-foot {
+    margin: 1rem 0 0;
+    color: var(--faint);
+    font-size: 0.62rem;
+    line-height: 1.6;
+  }
+
+  .workbench .rail-foot code {
+    color: #a1a1aa;
+    font-size: 0.95em;
+  }
+
+  .workbench .workspace {
+    display: grid;
+    min-width: 0;
+  }
+
+  .workbench .editor-panel {
+    min-width: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .workbench .panel-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.9rem;
+    padding: 0.35rem 0.9rem;
+    border-bottom: 1px solid var(--border);
+    background: #111114;
+  }
+
+  .workbench .bar-spacer {
+    flex: 1 1 auto;
+  }
+
+  .workbench .file-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--muted);
+    font-size: 0.66rem;
+  }
+
+  .workbench .file-dot {
+    width: 0.35rem;
+    height: 0.35rem;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .workbench .ghost-btn,
+  .workbench .run-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 1.85rem;
+    padding: 0.28rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--muted);
+    font: 500 0.65rem/1 var(--mono);
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .workbench .ghost-btn:hover:not(:disabled) {
+    border-color: #3f3f46;
+    background: #18181b;
+    color: var(--ink);
+  }
+
+  .workbench .ghost-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .workbench .run-btn {
+    border-color: #34d399;
+    background: var(--emerald);
+    color: #04110b;
+    font-weight: 700;
+  }
+
+  .workbench .run-btn:hover:not(:disabled) {
+    background: #34d399;
+  }
+
+  .workbench .run-btn:disabled {
+    opacity: 0.7;
+    cursor: wait;
+  }
+
+  .workbench .run-icon {
+    font-size: 0.55rem;
+  }
+
+  .workbench .run-btn kbd {
+    border-color: rgba(4, 17, 11, 0.3);
+    background: rgba(4, 17, 11, 0.12);
+    color: #04110b;
+  }
+
+  .workbench kbd {
+    display: inline-block;
+    padding: 0.05rem 0.28rem;
+    border: 1px solid #3f3f46;
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    background: #18181b;
+    color: var(--muted);
+    font: 0.6rem/1.4 var(--mono);
+  }
+
+  .workbench .editor-shell {
+    display: grid;
+    grid-template-columns: 3.1rem minmax(0, 1fr);
+    min-height: 19rem;
+    max-height: 36rem;
+    background: #09090b;
+    border-bottom: 1px solid #1c1c20;
+  }
+
+  .workbench .editor-shell:focus-within {
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.4);
+  }
+
+  .workbench .gutter {
+    min-height: 100%;
+    max-height: 36rem;
+    padding: 0.95rem 0.55rem;
+    border-inline-end: 1px solid #1c1c20;
+    color: var(--faint);
+    font: 0.72rem/1.7 var(--mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: pre;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .workbench .sql-editor {
+    width: 100%;
+    min-height: 19rem;
+    max-height: 36rem;
+    padding: 0.95rem 1rem;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font: 0.8rem/1.7 var(--mono);
+    tab-size: 2;
+    resize: vertical;
+    overflow: auto;
+    caret-color: var(--emerald);
+  }
+
+  .workbench .sql-editor::selection {
+    background: rgba(56, 189, 248, 0.25);
+  }
+
+  .workbench .editor-foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 1.25rem;
+    padding: 0.5rem 0.9rem;
+    background: #101013;
+    font-size: 0.62rem;
+    line-height: 1.5;
+  }
+
+  .workbench .editor-hint {
+    margin: 0;
+    color: #6b6b74;
+    overflow-wrap: anywhere;
+  }
+
+  .workbench .editor-hint code {
+    color: #a1a1aa;
+    font-size: 0.95em;
+  }
+
+  .workbench .editor-status {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin: 0;
+    color: var(--faint);
+    font-size: 0.64rem;
+    text-align: right;
+  }
+
+  .workbench .status-caret {
+    color: var(--emerald);
+  }
+
+  .workbench .result-bar h2 {
+    margin: 0;
+    color: var(--ink);
+    font: 600 0.7rem/1.3 var(--mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .workbench .badge {
+    padding: 0.12rem 0.42rem;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.07);
+    color: var(--emerald);
+    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .workbench .timer {
+    color: var(--accent);
+    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .workbench .result-body {
+    position: relative;
+    min-height: 20rem;
+    max-height: 34rem;
+    overflow: auto;
+    background: #0d0d10;
+  }
+
+  .workbench .result-body.is-busy::before {
+    content: "";
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: block;
+    width: 35%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: wb-scan 1.1s linear infinite;
+  }
+
+  .workbench .preview {
+    padding: 1rem 0.95rem 1.25rem;
+  }
+
+  .workbench .preview-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-block-end: 0.65rem;
+  }
+
+  .workbench .preview-label {
+    margin: 0;
+    color: var(--faint);
+    font-size: 0.58rem;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+
+  .workbench .preview-note {
+    margin: 0;
+    color: var(--faint);
+    font-size: 0.62rem;
+    text-align: right;
+  }
+
+  .workbench .preview-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #1f1f23;
+    border-radius: 3px;
+  }
+
+  .workbench table {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .workbench .preview-table {
+    width: 100%;
+    min-width: 34rem;
+    font-size: 0.7rem;
+  }
+
+  .workbench .preview-table th,
+  .workbench .preview-table td {
+    padding: 0.45rem 0.65rem;
+    border-bottom: 1px solid #1f1f23;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .workbench .preview-table thead th {
+    background: #141417;
+    color: #8b8b94;
+    font-weight: 500;
+    font-size: 0.6rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .workbench .preview-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .workbench .preview-table td {
+    color: #c4c4cc;
+  }
+
+  .workbench .preview-table .is-negative {
+    color: #fca5a5;
+  }
+
+  .workbench .preview-foot {
+    margin: 0.65rem 0 0;
+    color: var(--faint);
+    font-size: 0.62rem;
+  }
+
+  .workbench .table-wrap {
+    max-height: 34rem;
+    overflow: auto;
+  }
+
+  .workbench .result-table {
+    width: 100%;
+    min-width: max-content;
+    font-size: 0.72rem;
+  }
+
+  .workbench .result-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 0.5rem 0.7rem;
+    border-bottom: 1px solid var(--border);
+    background: #141417;
+    color: #a1a1aa;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .workbench .result-table th.is-numeric,
+  .workbench .result-table td.is-numeric {
+    text-align: right;
+  }
+
+  .workbench .result-table .column-name {
+    display: block;
+    color: #d4d4d8;
+    font-size: 0.68rem;
+  }
+
+  .workbench .result-table .column-type {
+    display: block;
+    margin-block-start: 0.1rem;
+    color: var(--faint);
+    font-size: 0.52rem;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+  }
+
+  .workbench .result-table td {
+    max-width: 34ch;
+    padding: 0.42rem 0.7rem;
+    border-bottom: 1px solid #1a1a1e;
+    color: #c4c4cc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .workbench .result-table tbody tr:hover td {
+    background: #151519;
+  }
+
+  .workbench .result-table .row-index {
+    width: 2.75rem;
+    color: var(--faint);
+    font-size: 0.6rem;
+    text-align: right;
+    user-select: none;
+  }
+
+  .workbench .result-table .is-null {
+    color: #8b8b94;
+    font-style: italic;
+  }
+
+  .workbench .result-table .empty-row {
+    padding: 1.25rem 0.7rem;
+    color: var(--faint);
+    text-align: center;
+  }
+
+  .workbench .empty-state {
+    min-height: 20rem;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.45rem;
+    padding: 2rem;
+    text-align: center;
+  }
+
+  .workbench .empty-glyph {
+    margin: 0;
+    color: var(--emerald);
+    font-size: 1.5rem;
+    letter-spacing: 0.08em;
+  }
+
+  .workbench .empty-title {
+    margin: 0;
+    color: var(--ink);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .workbench .empty-copy {
+    max-width: 34rem;
+    margin: 0;
+    color: var(--faint);
+    font-size: 0.72rem;
+    line-height: 1.6;
+    text-wrap: pretty;
+  }
+
+  .workbench .error-box {
+    margin: 1rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid rgba(248, 113, 113, 0.4);
+    border-radius: 3px;
+    background: rgba(248, 113, 113, 0.07);
+    color: #fca5a5;
+  }
+
+  .workbench .error-title {
+    margin: 0 0 0.35rem;
+    color: #fecaca;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .workbench .error-box pre {
+    margin: 0;
+    font: 0.7rem/1.55 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .workbench .error-hint {
+    margin: 0.55rem 0 0;
+    padding-block-start: 0.55rem;
+    border-top: 1px solid rgba(248, 113, 113, 0.2);
+    color: #d4a5a5;
+    font-size: 0.64rem;
+    line-height: 1.55;
+  }
+
+  .workbench .limit-note {
+    margin: 0;
+    padding: 0.5rem 0.9rem;
+    border-top: 1px solid var(--border);
+    background: #101013;
+    color: var(--faint);
+    font-size: 0.62rem;
+  }
+
+  .workbench .cli-panel {
+    border-top: 1px solid var(--border);
+    background: #0e0e11;
+  }
+
+  .workbench .cli-panel summary {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.65rem 0.9rem;
+    color: var(--muted);
+    font-size: 0.68rem;
+    cursor: pointer;
+    list-style-position: inside;
+  }
+
+  .workbench .cli-panel summary::marker {
+    color: var(--emerald);
+  }
+
+  .workbench .cli-title {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .workbench .cli-note {
+    color: var(--faint);
+    font-size: 0.6rem;
+  }
+
+  .workbench .cli-body {
+    position: relative;
+    border-top: 1px solid var(--border);
+  }
+
+  .workbench .cli-body pre {
+    max-height: 17rem;
+    margin: 0;
+    padding: 0.9rem 8rem 0.9rem 0.9rem;
+    overflow: auto;
+    background: #09090b;
+    color: #c4c4cc;
+    font: 0.68rem/1.6 var(--mono);
+    tab-size: 2;
+  }
+
+  .workbench .cli-body .ghost-btn {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+  }
+
+  .workbench .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .workbench :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .workbench .empty-state[hidden],
+  .workbench .preview[hidden],
+  .workbench .error-box[hidden],
+  .workbench .table-wrap[hidden],
+  .workbench .limit-note[hidden] {
+    display: none;
+  }
+
+  @keyframes wb-pulse {
+    0%,
+    100% {
+      opacity: 0.45;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes wb-scan {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(340%);
+    }
+  }
+
+  @media (max-width: 64rem) {
+    .workbench .wb-grid {
+      grid-template-columns: 16.5rem minmax(0, 1fr);
+    }
+
+    .workbench .preset {
+      grid-template-columns: 1.6rem minmax(0, 1fr);
+    }
+
+    .workbench .preset-tag {
+      display: none;
+    }
+  }
+
+  @media (max-width: 56rem) {
+    .workbench .wb-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .workbench .preset-rail {
+      border-inline-end: 0;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .workbench .preset-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .workbench .rail-relations,
+    .workbench .rail-foot {
+      display: none;
+    }
+
+    .workbench .editor-shell,
+    .workbench .gutter,
+    .workbench .sql-editor {
+      min-height: 16rem;
+      max-height: 28rem;
+    }
+  }
+
+  @media (max-width: 42rem) {
+    .workbench .wb-top {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    .workbench .wb-chips {
+      justify-content: flex-start;
+    }
+
+    .workbench .preset-list {
+      display: flex;
+      overflow-x: auto;
+      padding-block-end: 0.25rem;
+      scroll-snap-type: x mandatory;
+    }
+
+    .workbench .preset-list li {
+      min-width: 15rem;
+      scroll-snap-align: start;
+    }
+
+    .workbench .panel-bar {
+      flex-wrap: wrap;
+      padding-block: 0.5rem;
+    }
+
+    .workbench .bar-spacer {
+      display: none;
+    }
+
+    .workbench .result-bar h2 {
+      width: 100%;
+    }
+
+    .workbench .editor-foot {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    .workbench .editor-status {
+      text-align: left;
+    }
+
+    .workbench .result-body,
+    .workbench .table-wrap {
+      max-height: 27rem;
+    }
+
+    .workbench .preview-head {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    .workbench .preview-note {
+      text-align: left;
+    }
+
+    .workbench .cli-body pre {
+      padding-inline-end: 0.9rem;
+      padding-block-end: 3.2rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chip-engine[data-state="loading"] .dot,
+    .result-body.is-busy::before {
+      animation: none;
+    }
+
+    .preset,
+    .editor-shell {
+      transition: none;
+    }
+  }
+</style>
