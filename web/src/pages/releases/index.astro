@@ -1,0 +1,89 @@
+---
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import FreshnessBar from "../../components/FreshnessBar.astro";
+import SectionHeading from "../../components/SectionHeading.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getReleases } from "../../lib/data";
+import { formatBytes, formatDate, formatDateTime, formatMonth, formatNumber } from "../../lib/format";
+
+const releases = getReleases();
+const latest = releases[0];
+---
+
+<BaseLayout
+  title="Releases — data release notes | ArthaGraph"
+  description="Static ArthaGraph data releases with coverage, checksums, reconciliation, and direct downloads."
+  canonicalPath="/releases/"
+  ogKind="release"
+  ogId={latest?.snapshot_date ?? "index"}
+  licenses={latest?.licenses}
+  generatedAt={latest?.generated_at_utc}
+>
+  <div class="page-shell py-8">
+    <Breadcrumbs items={[{ label: "ArthaGraph", href: "/" }, { label: "Releases" }]} />
+    <header class="mt-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <h1>Data releases</h1>
+        <p class="prose mt-3">
+          Each release is immutable and checksummed. Notes list coverage, source families,
+          reconciliation results, taxonomy boundaries, and every download.
+        </p>
+      </div>
+      <a class="btn" href="/datasets/">Open datasets</a>
+    </header>
+
+    {latest && <div class="mt-6"><FreshnessBar /></div>}
+
+    <section class="mt-10" aria-labelledby="release-list-heading">
+      <SectionHeading title="Release history" id="release-list-heading" meta={`${releases.length} release${releases.length === 1 ? "" : "s"}`} />
+      <div class="table-scroll mt-3">
+        <table class="data-table">
+          <caption>Static releases, newest first.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Release</th>
+              <th scope="col">Snapshot</th>
+              <th scope="col">Coverage</th>
+              <th scope="col" class="numeric">Files</th>
+              <th scope="col" class="numeric">Gzip</th>
+              <th scope="col">Reconciliation</th>
+              <th scope="col">Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {releases.map((release) => {
+              const passed = release.reconciliation.filter((check) => check.status === "pass").length;
+              return (
+                <tr>
+                  <th scope="row" class="font-normal">
+                    <span class="num text-[10px] text-ink">{release.release_id}</span>
+                  </th>
+                  <td>{formatDate(release.snapshot_date)}</td>
+                  <td class="text-muted">
+                    {formatMonth(release.coverage.start_month)} – {formatMonth(release.coverage.end_month)}
+                  </td>
+                  <td class="numeric">{formatNumber(release.files.length)}</td>
+                  <td class="numeric">{formatBytes(release.total_gzip_bytes)}</td>
+                  <td>
+                    <span class:list={["chip", passed === release.reconciliation.length ? "chip-inflow" : "chip-warn"]}>
+                      {passed}/{release.reconciliation.length}
+                    </span>
+                  </td>
+                  <td>
+                    <a class="text-accent" href={`/releases/${release.snapshot_date}/`}>Open notes</a>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {latest && (
+        <p class="mt-2 text-[10px] text-muted">
+          Latest manifest generated {formatDateTime(latest.generated_at_utc)}. Release objects are
+          immutable for their release id.
+        </p>
+      )}
+    </section>
+  </div>
+</BaseLayout>

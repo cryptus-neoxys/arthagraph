@@ -1,109 +1,316 @@
 ---
+import DivergenceCard from "../components/DivergenceCard.astro";
+import FreshnessBar from "../components/FreshnessBar.astro";
+import Icon from "../components/Icon.astro";
+import SectionHeading from "../components/SectionHeading.astro";
+import Stat from "../components/Stat.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
+import {
+  getDivergences,
+  getEntities,
+  getFreshness,
+  getHsnSlices,
+  getSectors,
+} from "../lib/data";
+import {
+  DATA_STATUS_LABELS,
+  formatBytes,
+  formatDate,
+  formatInrCr,
+  formatMonth,
+  formatMonthCount,
+} from "../lib/format";
+import { GITHUB_REPO, UPSTREAM_SOURCES } from "../lib/licenses";
+
+const freshness = getFreshness();
+const release = freshness.release;
+const sectors = getSectors();
+const entities = getEntities();
+const hsnSlices = getHsnSlices();
+const divergences = getDivergences().sort(
+  (a, b) =>
+    Math.abs(b.fpi_net_inr_cr - b.domestic_net_inr_cr) -
+    Math.abs(a.fpi_net_inr_cr - a.domestic_net_inr_cr),
+);
+const site = Astro.site ?? new URL("https://arthagraph.dev");
+
+const sectorIndex = sectors.map((sector) => {
+  const latest = sector.timeseries.at(-1) ?? null;
+  return { sector, latest };
+});
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "ArthaGraph",
+    url: site.toString(),
+    description:
+      "Static telemetry for India's foreign portfolio flows, domestic fund flows, and HSN8 trade realisation.",
+    publisher: {
+      "@type": "Organization",
+      name: "ArthaGraph",
+      url: site.toString(),
+      sameAs: [GITHUB_REPO],
+    },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    name: `ArthaGraph snapshot ${release.snapshot_date}`,
+    description:
+      "NSDL FPI sector flows, AMFI monthly domestic flows, and DGFT TradeStat partner-level HSN8 trade, compiled into a static release.",
+    url: new URL(`/releases/${release.snapshot_date}/`, site).toString(),
+    identifier: release.release_id,
+    temporalCoverage: `${release.coverage.start_month}/${release.coverage.end_month}`,
+    spatialCoverage: { "@type": "Place", name: "India" },
+    isAccessibleForFree: true,
+    license: "https://data.gov.in/government-open-data-license-india",
+    creator: { "@type": "Organization", name: "ArthaGraph", url: site.toString() },
+  },
+];
 ---
 
 <BaseLayout
-  title="ArthaGraph — public capital-flow and trade data"
-  description="ArthaGraph is building a static, citable view of Indian capital flows and real trade. Step 0 is the scaffolding release."
+  title="ArthaGraph — India capital flows and trade telemetry"
+  description="Follow NSDL FPI sector flows, AMFI domestic flows, and DGFT TradeStat HSN8 trade through one static, citable snapshot. Instant lookup, direct data, no request-time database."
+  ogKind="home"
+  ogId="index"
+  licenses={release.licenses}
+  jsonLd={jsonLd}
 >
-  <section class="intro" aria-labelledby="intro-heading">
-    <h1 id="intro-heading">Public data, slowly and carefully assembled.</h1>
-    <p class="lede">
-      ArthaGraph is building an open, citable view of India's listed companies, sector capital
-      flows, and trade exposure. This deployment is the Step 0 scaffold: shared contracts, build
-      tooling, and one placeholder page. No data is published here yet.
-    </p>
-  </section>
+  <div class="page-shell">
+    <section class="grid grid-cols-1 gap-8 pt-8 pb-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(19rem,0.8fr)] lg:pt-12">
+      <div class="min-w-0">
+        <h1 class="max-w-[19ch]">India's capital and trade flows, on one ledger.</h1>
+        <p class="prose mt-4 text-[15px]">
+          Follow foreign portfolio flows, domestic fund flows, and real HSN8 trade through one
+          official snapshot. Every figure is static, attributed, and linked back to its source.
+        </p>
 
-  <section class="section" aria-labelledby="now-heading">
-    <h2 id="now-heading">What is here now</h2>
-    <dl class="facts">
-      <div class="fact">
-        <dt>Contracts</dt>
-        <dd>
-          Versioned TypeScript interfaces that mirror the JSON schemas for sectors, entities, HSN
-          trade, releases, and search.
-        </dd>
-      </div>
-      <div class="fact">
-        <dt>Build</dt>
-        <dd>
-          A pnpm workspace that compiles the contracts, the static site, the OG card planner, and a
-          read-only MCP server shell.
-        </dd>
-      </div>
-      <div class="fact">
-        <dt>Site</dt>
-        <dd>
-          One static page with no external fonts, no analytics, and no client-side JavaScript.
-        </dd>
-      </div>
-    </dl>
-  </section>
+        <button
+          type="button"
+          class="panel group mt-6 flex w-full max-w-[38rem] items-center gap-3 px-3.5 py-3 text-left transition-colors hover:border-line-strong"
+          data-search-open
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Meta+K Control+K"
+        >
+          <Icon name="search" size={18} class="shrink-0 text-accent" />
+          <span class="min-w-0 flex-1">
+            <span class="label block">Instant lookup</span>
+            <span class="mt-0.5 block truncate text-sm text-muted group-hover:text-ink">
+              Search sectors, entities, ISINs, HSN8…
+            </span>
+          </span>
+          <kbd>⌘K</kbd>
+        </button>
 
-  <section class="section" aria-labelledby="next-heading">
-    <h2 id="next-heading">What comes next</h2>
-    <p>
-      The first release manifest will be published at
-      <code>/api/v1/releases/latest.json</code>. Until then, that path serves nothing and the
-      numbers above remain promises rather than claims.
-    </p>
-  </section>
+        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <a class="label inline-flex items-center gap-1 text-accent no-underline hover:underline" href="/sectors/">
+            Browse sectors <Icon name="arrow-right" size={11} />
+          </a>
+          <a class="label inline-flex items-center gap-1 text-accent no-underline hover:underline" href="/trade/">
+            Trade index <Icon name="arrow-right" size={11} />
+          </a>
+          <a class="label inline-flex items-center gap-1 text-muted no-underline hover:text-ink" href="/datasets/">
+            Download data <Icon name="arrow-right" size={11} />
+          </a>
+          <a class="label inline-flex items-center gap-1 text-muted no-underline hover:text-ink" href={GITHUB_REPO} target="_blank" rel="noopener noreferrer">
+            Source <Icon name="github" size={11} />
+          </a>
+        </div>
+      </div>
+
+      <aside class="panel self-start p-4" aria-labelledby="snapshot-heading">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="snapshot-heading" class="label text-[9px]">Release pulse</h2>
+          <span class="chip chip-inflow">
+            <span class="status-dot"></span>
+            {DATA_STATUS_LABELS[freshness.latestStatus] ?? freshness.latestStatus}
+          </span>
+        </div>
+        <p class="num mt-3 text-[24px] leading-none text-ink">{formatDate(release.snapshot_date)}</p>
+        <p class="mt-1.5 text-[11px] text-muted">
+          Generated {formatDate(release.generated_at_utc)} · {release.release_id}
+        </p>
+        <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+          <Stat label="Coverage" value={formatMonthCount(release.coverage.month_count)} note={`${formatMonth(release.coverage.start_month)} – ${formatMonth(release.coverage.end_month)}`} />
+          <Stat label="Sources" value={String(release.coverage.source_ids.length)} note="NSDL · AMFI · TradeStat" />
+          <Stat label="Slices" value={String(freshness.fileCount)} note={`${formatBytes(freshness.jsonGzipBytes)} gzip`} />
+          <Stat
+            label="Reconciliation"
+            value={`${freshness.reconciliationPassed}/${freshness.reconciliationTotal}`}
+            tone={freshness.reconciliationPassed === freshness.reconciliationTotal ? "inflow" : "warn"}
+            note="trade checks pass"
+          />
+        </dl>
+        <div class="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+          <a class="btn btn-sm" href={`/releases/${release.snapshot_date}/`}>
+            Release notes
+            <Icon name="arrow-right" size={12} />
+          </a>
+          <a class="btn btn-sm" href="/datasets/">
+            <Icon name="database" size={12} />
+            Datasets
+          </a>
+        </div>
+      </aside>
+    </section>
+
+    <FreshnessBar />
+
+    <section id="divergences" class="mt-12" aria-labelledby="divergences-heading">
+      <SectionHeading
+        title="Fortnight's top divergences"
+        id="divergences-heading"
+        meta={`Ranked by six-month FPI/domestic gap · ${formatMonth(release.coverage.end_month)}`}
+        href="/sectors/"
+        action="All sectors"
+      />
+      <p class="prose mt-3 text-[12px]">
+        The lead card is the widest gap in the snapshot. Open the monthly path to inspect every
+        month; copy the canonical link or a responsive embed without leaving the page.
+      </p>
+      <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-12">
+        {
+          divergences.map((card, index) => (
+            <div
+              class:list={[
+                "min-w-0",
+                divergences.length === 1
+                  ? "lg:col-span-12"
+                  : index === 0
+                    ? "lg:col-span-7"
+                    : "lg:col-span-5",
+              ]}
+            >
+              <DivergenceCard card={card} index={index} />
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section id="coverage" class="mt-12" aria-labelledby="coverage-heading">
+      <SectionHeading
+        title="Covered in this snapshot"
+        id="coverage-heading"
+        meta={`${sectors.length} sectors · ${entities.length} entities · ${hsnSlices.length} HSN8 codes`}
+      />
+      <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <div class="panel p-4">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3>Sectors</h3>
+            <a class="label text-accent no-underline hover:underline" href="/sectors/">Index <Icon name="arrow-right" size={10} class="inline" /></a>
+          </div>
+          <dl class="mt-3 grid grid-cols-1 gap-3">
+            {sectorIndex.map(({ sector, latest }) => (
+              <div class="border-t border-line pt-2">
+                <dt>
+                  <a class="text-[13px] font-medium" href={`/sector/${sector.slug}/`}>{sector.canonical_name}</a>
+                </dt>
+                <dd class="m-0 mt-1 grid grid-cols-2 gap-2">
+                  <span class="label">
+                    FPI
+                    <span class:list={["num mt-0.5 block text-[12px]", (latest?.fpi_net_inr_cr ?? 0) >= 0 ? "text-inflow" : "text-outflow"]}>
+                      {latest ? formatInrCr(latest.fpi_net_inr_cr ?? 0, true) : "—"}
+                    </span>
+                  </span>
+                  <span class="label">
+                    Domestic
+                    <span class:list={["num mt-0.5 block text-[12px]", (latest?.amfi_net_inr_cr ?? 0) >= 0 ? "text-inflow" : "text-outflow"]}>
+                      {latest ? formatInrCr(latest.amfi_net_inr_cr ?? 0, true) : "—"}
+                    </span>
+                  </span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div class="panel p-4">
+          <div class="flex items-baseline justify-between gap-2">
+            <h3>Trade index</h3>
+            <a class="label text-accent no-underline hover:underline" href="/trade/">All HSN8 <Icon name="arrow-right" size={10} class="inline" /></a>
+          </div>
+          <ul class="mt-3 grid grid-cols-1 gap-2">
+            {hsnSlices.map((hsn) => (
+              <li class="border-t border-line pt-2">
+                <a class="group flex items-baseline justify-between gap-3" href={`/trade/hsn/${hsn.hsn_code}/`}>
+                  <span class="num text-[12px] text-accent">{hsn.hsn_code}</span>
+                  <span class="line-clamp-2 min-w-0 text-[11px] leading-snug text-muted group-hover:text-ink">{hsn.description}</span>
+                </a>
+                <p class="mt-1 label text-[9px]">{hsn.unit_code} · {hsn.hs_taxonomy.replaceAll("_", " ")}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div class="panel p-4">
+          <h3>Release files</h3>
+          <p class="mt-2 text-[12px] leading-relaxed text-muted">
+            The release ships {freshness.fileCount} JSON slices plus Parquet, SQLite, and a diff
+            object. Every file carries a SHA-256 in the manifest.
+          </p>
+          <dl class="mt-4 grid grid-cols-2 gap-3">
+            <Stat label="JSON gzip" value={formatBytes(freshness.jsonGzipBytes)} />
+            <Stat label="Pipeline" value={release.pipeline_git_sha.slice(0, 10)} note="git sha" />
+          </dl>
+          <div class="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+            <a class="btn btn-sm" href={`/releases/${release.snapshot_date}/`}>Release notes</a>
+            <a class="btn btn-sm" href="/datasets/#parquet">Parquet</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sources" class="mt-12" aria-labelledby="sources-heading">
+      <SectionHeading
+        title="Source ledger"
+        id="sources-heading"
+        meta="One license tag per upstream row"
+        href="/licenses/"
+        action="Licensing"
+      />
+      <div class="panel mt-4 overflow-hidden">
+        <div class="table-scroll">
+          <table class="data-table">
+            <caption>Official upstream sources used by this release.</caption>
+            <thead>
+              <tr>
+                <th scope="col">Source</th>
+                <th scope="col">What enters the ledger</th>
+                <th scope="col">License</th>
+                <th scope="col">Refresh basis</th>
+              </tr>
+            </thead>
+            <tbody>
+              {UPSTREAM_SOURCES.map((source) => (
+                <tr>
+                  <th scope="row" class="font-normal">
+                    <a class="text-ink" href={source.url} target="_blank" rel="noopener noreferrer">
+                      {source.label}
+                      <Icon name="arrow-up-right" size={10} class="inline align-baseline text-muted" />
+                    </a>
+                  </th>
+                  <td class="wrap-cell whitespace-normal text-muted">{source.note}</td>
+                  <td>
+                    <span class="chip chip-accent">
+                      {source.license === "GODL-India" ? "GODL-India" : "Upstream-Attributed"}
+                    </span>
+                  </td>
+                  <td class="text-muted">{source.key === "tradestat" ? "Monthly" : "Monthly / fortnightly"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="prose mt-3 text-[11px]">
+        Each fact row keeps a provenance id and a license tag. Missing slices fail the build. No
+        upstream portal is contacted at request time. Attribution and non-endorsement text are in
+        the footer of every page.
+      </p>
+    </section>
+  </div>
 </BaseLayout>
-
-<style>
-  .intro {
-    display: grid;
-    gap: 1.5rem;
-    max-width: 52rem;
-  }
-
-  .lede {
-    max-width: 62ch;
-    color: var(--muted);
-    font-size: clamp(1.1rem, 2vw, 1.25rem);
-    line-height: 1.6;
-    text-wrap: pretty;
-  }
-
-  .section {
-    display: grid;
-    grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.25fr);
-    gap: 1.5rem 3rem;
-    margin-block-start: clamp(3.5rem, 8vw, 5.5rem);
-    padding-block-start: 1.5rem;
-    border-top: 1px solid var(--rule);
-  }
-
-  .section p {
-    max-width: 65ch;
-  }
-
-  .facts {
-    display: grid;
-    gap: 1.5rem;
-    margin: 0;
-  }
-
-  .fact {
-    display: grid;
-    gap: 0.35rem;
-  }
-
-  .fact dt {
-    font-weight: 600;
-  }
-
-  .fact dd {
-    margin: 0;
-    max-width: 62ch;
-    color: var(--muted);
-  }
-
-  @media (max-width: 48rem) {
-    .section {
-      grid-template-columns: 1fr;
-      gap: 1rem;
-    }
-  }
-</style>

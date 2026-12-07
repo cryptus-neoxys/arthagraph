@@ -1,0 +1,36 @@
+---
+import Icon from "../components/Icon.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Page not found | ArthaGraph"
+  description="The requested ArthaGraph page does not exist. Search the ledger or browse sectors and HSN8 trade."
+  canonicalPath="/404/"
+  ogKind="home"
+  ogId="404"
+  noindex
+>
+  <div class="page-shell grid min-h-[52vh] content-center py-12">
+    <p class="label text-warn">404 · no matching route</p>
+    <h1 class="mt-3 max-w-[18ch]">This page is not in the ledger.</h1>
+    <p class="prose mt-3">
+      The URL may have moved, or a slice may not exist in this snapshot. Search by sector, company,
+      ISIN, or HSN8. The canonical routes live under sectors, trade, entities, datasets, and
+      releases.
+    </p>
+    <div class="mt-5 flex flex-wrap gap-2">
+      <button type="button" class="btn btn-primary" data-search-open>
+        <Icon name="search" size={13} />
+        Search the ledger
+      </button>
+      <a class="btn" href="/sectors/">Sectors</a>
+      <a class="btn" href="/trade/">Trade</a>
+      <a class="btn" href="/datasets/">Datasets</a>
+    </div>
+    <p class="mt-6 text-[11px] text-muted">
+      If a valid record is missing, open the repository issue tracker rather than guessing a new
+      URL. Public routes are preserved across releases.
+    </p>
+  </div>
+</BaseLayout>

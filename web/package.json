@@ -3,17 +3,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
+    "dev": "node scripts/publish-data.mjs && astro dev",
+    "build": "node scripts/publish-data.mjs && astro build",
     "preview": "astro preview",
     "typecheck": "astro check"
   },
   "dependencies": {
     "@arthagraph/contracts": "workspace:*",
-    "astro": "7.4.14"
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "7.4.14",
+    "minisearch": "^7.2.0",
+    "tailwindcss": "^4.3.5",
+    "uplot": "^1.6.32"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@types/node": "25.9.12",
     "typescript": "5.9.3"
   }
 }

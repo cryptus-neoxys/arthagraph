@@ -1,0 +1,284 @@
+---
+import type { LicenseId } from "@arthagraph/contracts";
+import Icon from "../../../components/Icon.astro";
+import MiniFlowBars from "../../../components/MiniFlowBars.astro";
+import MiniTradeBars from "../../../components/MiniTradeBars.astro";
+import Stat from "../../../components/Stat.astro";
+import EmbedLayout from "../../../layouts/EmbedLayout.astro";
+import {
+  getDivergences,
+  getEntities,
+  getEntityByIsin,
+  getEntityTradeSummary,
+  getHsnByCode,
+  getHsnCodes,
+  getSectorBySlug,
+  getSectors,
+  getSectorsForEntity,
+} from "../../../lib/data";
+import {
+  formatInrCr,
+  formatMonth,
+  formatPct,
+  formatRatio,
+  formatUsdMn,
+  formatUsdPerUnit,
+  unitLabel,
+} from "../../../lib/format";
+import { LICENSE_DEFINITIONS, SOURCES } from "../../../lib/licenses";
+
+type EmbedType = "sector" | "hsn" | "entity" | "divergence";
+
+interface StatItem {
+  label: string;
+  value: string;
+  tone?: "ink" | "muted" | "inflow" | "outflow" | "warn" | "accent";
+  note?: string;
+}
+
+interface EmbedModel {
+  kicker: string;
+  title: string;
+  subtitle: string;
+  asOf: string;
+  canonical: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  license: LicenseId;
+  disclaimerSources: string;
+  stats: StatItem[];
+  flowBars?: {
+    points: Array<{ month: string; fpi_net_inr_cr: number | null; amfi_net_inr_cr: number | null }>;
+    label: string;
+  };
+  tradeBars?: {
+    points: Array<{ month: string; exportUsdMn: number; importUsdMn: number }>;
+    label: string;
+  };
+}
+
+export function getStaticPaths() {
+  const sectors = getSectors().map((sector) => ({
+    params: { type: "sector", id: sector.slug },
+  }));
+  const hsns = getHsnCodes().map((code) => ({
+    params: { type: "hsn", id: code },
+  }));
+  const entities = getEntities().map((entity) => ({
+    params: { type: "entity", id: entity.isin },
+  }));
+  const divergences = getDivergences().map((card) => ({
+    params: { type: "divergence", id: card.slug },
+  }));
+  return [...sectors, ...hsns, ...entities, ...divergences];
+}
+
+const { type, id } = Astro.params as { type: EmbedType; id: string };
+const site = Astro.site ?? new URL("https://arthagraph.dev");
+
+let model: EmbedModel;
+
+if (type === "sector") {
+  const sector = getSectorBySlug(id);
+  const latest = sector.timeseries.at(-1) ?? null;
+  const divergence = getDivergences().find((card) => card.slug === sector.slug) ?? null;
+  model = {
+    kicker: "Sector",
+    title: sector.canonical_name,
+    subtitle: sector.description,
+    asOf: sector.as_of_month,
+    canonical: `/sector/${sector.slug}/`,
+    sourceLabel: "NSDL FPI · AMFI monthly",
+    sourceUrl: SOURCES.nsdl.url,
+    license: "Upstream-Attributed-NonCommercial-Research",
+    disclaimerSources: "NSDL, AMFI, or the Government of India",
+    stats: [
+      { label: "FPI net · latest", value: formatInrCr(latest?.fpi_net_inr_cr ?? null, true), tone: (latest?.fpi_net_inr_cr ?? 0) < 0 ? "outflow" : "inflow" },
+      { label: "Domestic net · latest", value: formatInrCr(latest?.amfi_net_inr_cr ?? null, true), tone: (latest?.amfi_net_inr_cr ?? 0) < 0 ? "outflow" : "inflow" },
+      { label: "FPI net · 12m", value: formatInrCr(sector.metrics.fpi_net_12m_inr_cr, true), note: "NSDL" },
+      { label: "Absorption", value: divergence?.absorption_ratio != null ? formatRatio(divergence.absorption_ratio) : "—", note: "six-month divergence" },
+    ],
+    flowBars: {
+      points: sector.timeseries.slice(-6).map((point) => ({
+        month: point.month,
+        fpi_net_inr_cr: point.fpi_net_inr_cr,
+        amfi_net_inr_cr: point.amfi_net_inr_cr,
+      })),
+      label: `${sector.canonical_name} six-month FPI and domestic net flows`,
+    },
+  };
+} else if (type === "divergence") {
+  const card = getDivergences().find((candidate) => candidate.slug === id);
+  if (!card) throw new Error(`Missing divergence embed: ${id}`);
+  model = {
+    kicker: "Divergence",
+    title: card.sector_name,
+    subtitle: card.headline,
+    asOf: card.as_of_month,
+    canonical: `/sector/${card.slug}/`,
+    sourceLabel: "NSDL FPI · AMFI monthly",
+    sourceUrl: SOURCES.nsdl.url,
+    license: "Upstream-Attributed-NonCommercial-Research",
+    disclaimerSources: "NSDL, AMFI, or the Government of India",
+    stats: [
+      { label: `FPI net · ${card.window_months}m`, value: formatInrCr(card.fpi_net_inr_cr, true), tone: card.fpi_net_inr_cr < 0 ? "outflow" : "inflow" },
+      { label: `Domestic net · ${card.window_months}m`, value: formatInrCr(card.domestic_net_inr_cr, true), tone: card.domestic_net_inr_cr < 0 ? "outflow" : "inflow" },
+      { label: "Absorption", value: card.absorption_ratio === null ? "—" : formatRatio(card.absorption_ratio) },
+      { label: "FPI direction", value: card.fpi_direction, tone: card.fpi_direction === "outflow" ? "outflow" : "inflow" },
+    ],
+    flowBars: {
+      points: card.monthly.map((point) => ({
+        month: point.month,
+        fpi_net_inr_cr: point.fpi_net_inr_cr,
+        amfi_net_inr_cr: point.domestic_net_inr_cr,
+      })),
+      label: `${card.sector_name} six-month FPI and domestic net flows`,
+    },
+  };
+} else if (type === "hsn") {
+  const hsn = getHsnByCode(id);
+  const latest = hsn.timeseries.at(-1) ?? null;
+  const imports = hsn.partners_12m.filter((row) => row.flow_direction === "import");
+  const china = imports.find((row) => row.partner_iso2.toUpperCase() === "CN") ?? null;
+  model = {
+    kicker: "HSN8 trade",
+    title: `HS ${hsn.hsn_code}`,
+    subtitle: hsn.description,
+    asOf: hsn.as_of_month,
+    canonical: `/trade/hsn/${hsn.hsn_code}/`,
+    sourceLabel: "DGFT TradeStat (MoCI)",
+    sourceUrl: SOURCES.tradestat.url,
+    license: "GODL-India",
+    disclaimerSources: "DGFT, DGCI&S, or the Government of India",
+    stats: [
+      { label: "Latest exports", value: formatUsdMn(latest?.export_value_usd_mn ?? null), tone: "inflow" },
+      { label: "Latest imports", value: formatUsdMn(latest?.import_value_usd_mn ?? null), tone: "outflow" },
+      { label: "China import share", value: china ? formatPct(china.share_pct) : "—", tone: "warn" },
+      { label: "China landed price", value: formatUsdPerUnit(china?.unit_price_usd ?? null, hsn.unit_code), note: `per ${unitLabel(hsn.unit_code)}` },
+    ],
+    tradeBars: {
+      points: hsn.timeseries.slice(-6).map((point) => ({
+        month: point.month,
+        exportUsdMn: point.export_value_usd_mn,
+        importUsdMn: point.import_value_usd_mn,
+      })),
+      label: `HS ${hsn.hsn_code} six-month exports and imports`,
+    },
+  };
+} else if (type === "entity") {
+  const entity = getEntityByIsin(id);
+  const summary = getEntityTradeSummary(entity);
+  const sector = getSectorsForEntity(entity)[0] ?? null;
+  const months = new Map<string, { exportUsdMn: number; importUsdMn: number }>();
+  for (const point of entity.trade_timeseries) {
+    const entry = months.get(point.month) ?? { exportUsdMn: 0, importUsdMn: 0 };
+    entry.exportUsdMn += point.export_value_usd_mn;
+    entry.importUsdMn += point.import_value_usd_mn;
+    months.set(point.month, entry);
+  }
+  const latestMonth = [...months.keys()].sort().at(-1) ?? null;
+  model = {
+    kicker: "Listed entity",
+    title: entity.display_name,
+    subtitle: sector ? `${entity.legal_name} · ${sector.canonical_name}` : entity.legal_name,
+    asOf: latestMonth ?? entity.generated_at_utc,
+    canonical: `/entity/isin/${entity.isin}/`,
+    sourceLabel: "DGFT TradeStat · ArthaGraph registry",
+    sourceUrl: SOURCES.tradestat.url,
+    license: "GODL-India",
+    disclaimerSources: "DGFT, DGCI&S, or the Government of India",
+    stats: [
+      { label: "Trade exports · 12m", value: formatUsdMn(summary.exportUsdMn), tone: "inflow" },
+      { label: "Trade imports · 12m", value: formatUsdMn(summary.importUsdMn), tone: "outflow" },
+      { label: "Net balance", value: formatUsdMn(summary.netUsdMn, true), tone: summary.netUsdMn < 0 ? "outflow" : "inflow" },
+      { label: "Mapped HSN8", value: String(entity.hsn_codes.length), note: `ISIN ${entity.isin}` },
+    ],
+    tradeBars: {
+      points: [...months.entries()]
+        .sort(([a], [b]) => a.localeCompare(b, "en"))
+        .slice(-6)
+        .map(([month, value]) => ({
+          month,
+          exportUsdMn: value.exportUsdMn,
+          importUsdMn: value.importUsdMn,
+        })),
+      label: `${entity.display_name} six-month exports and imports`,
+    },
+  };
+} else {
+  throw new Error(`Unknown embed type: ${type}`);
+}
+
+const backlink = new URL(model.canonical, site).toString();
+const license = LICENSE_DEFINITIONS[model.license];
+---
+
+<EmbedLayout
+  title={`${model.title} — ArthaGraph embed`}
+  description={`${model.kicker} widget for ${model.title}. Live Govt Data via ArthaGraph.`}
+  canonicalPath={model.canonical}
+>
+  <article class="mx-auto w-full max-w-3xl p-3.5 sm:p-4" data-embed={type}>
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+      <span class="font-mono text-[10px] font-semibold tracking-[0.08em] text-ink">ARTHAGRAPH</span>
+      <span class="chip chip-accent">{model.kicker}</span>
+      <span class="label">{formatMonth(model.asOf)}</span>
+    </div>
+
+    <h1 class="mt-3 text-[18px] leading-tight">{model.title}</h1>
+    <p class="mt-1 max-w-[64ch] text-[11px] leading-relaxed text-muted">{model.subtitle}</p>
+
+    <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
+      {model.stats.map((stat) => (
+        <Stat label={stat.label} value={stat.value} tone={stat.tone} note={stat.note} />
+      ))}
+    </dl>
+
+    {model.flowBars && (
+      <div class="mt-3 max-w-[32rem] border-t border-line pt-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="label">Monthly net flows</span>
+          <span class="flex items-center gap-2 text-[9px] text-muted">
+            <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 bg-accent"></span>FPI</span>
+            <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 bg-muted"></span>Domestic</span>
+          </span>
+        </div>
+        <MiniFlowBars points={model.flowBars.points} label={model.flowBars.label} height={74} />
+      </div>
+    )}
+
+    {model.tradeBars && (
+      <div class="mt-3 max-w-[32rem] border-t border-line pt-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="label">Monthly value</span>
+          <span class="flex items-center gap-2 text-[9px] text-muted">
+            <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 bg-inflow"></span>Exports</span>
+            <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 bg-outflow"></span>Imports</span>
+          </span>
+        </div>
+        <MiniTradeBars points={model.tradeBars.points} label={model.tradeBars.label} height={74} />
+      </div>
+    )}
+
+    <footer class="mt-4 border-t border-line pt-2">
+      <div class="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+        <a class="text-[11px] font-medium text-accent no-underline hover:underline" href={backlink} target="_top">
+          Live Govt Data via ArthaGraph
+        </a>
+        <span class="text-[10px] text-muted">· Source:</span>
+        <a class="text-[10px] text-muted" href={model.sourceUrl} target="_blank" rel="noopener noreferrer">
+          {model.sourceLabel}
+          <Icon name="arrow-up-right" size={9} class="inline align-baseline" />
+        </a>
+      </div>
+      <p class="mt-1 text-[9px] leading-relaxed text-muted">
+        <a class="text-muted" href={license.url} target="_blank" rel="noopener noreferrer">{license.short}</a>
+        {" · "}
+        {license.label}. Figures reproduced from the {formatMonth(model.asOf)} snapshot.
+      </p>
+      <p class="mt-1 text-[9px] leading-relaxed text-muted">
+        Independent project. Not affiliated with or endorsed by {model.disclaimerSources}.
+      </p>
+    </footer>
+  </article>
+</EmbedLayout>

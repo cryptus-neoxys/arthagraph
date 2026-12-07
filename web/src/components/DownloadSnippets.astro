@@ -1,0 +1,57 @@
+---
+import type { ReleaseLinks } from "../lib/types";
+import Icon from "./Icon.astro";
+
+interface Props {
+  links: ReleaseLinks;
+}
+
+const { links } = Astro.props;
+
+const duckdb = [
+  "INSTALL httpfs; LOAD httpfs;",
+  `SELECT * FROM read_parquet('${links.parquet.tradeHsn}') LIMIT 10;`,
+  `DESCRIBE SELECT * FROM read_parquet('${links.parquet.institutionalFlows}');`,
+].join("\n");
+
+const python = [
+  "import duckdb",
+  "con = duckdb.connect()",
+  `con.sql("SELECT * FROM read_parquet('${links.parquet.tradeHsn}') LIMIT 10").show()`,
+].join("\n");
+
+const curl = [
+  `curl -sL '${links.diff}' -o diff.json`,
+  `curl -sL '${links.parquet.tradeHsn}' -o fact_trade_hsn.parquet`,
+  `curl -sL '${links.checksums}' -o SHA256SUMS`,
+].join("\n");
+
+const samples = [
+  { id: "duckdb", label: "DuckDB", code: duckdb },
+  { id: "python", label: "Python", code: python },
+  { id: "curl", label: "curl", code: curl },
+];
+---
+
+<div class="grid min-w-0 gap-3">
+  {
+    samples.map((sample) => (
+      <div class="panel min-w-0 overflow-hidden">
+        <div class="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5">
+          <span class="label">{sample.label}</span>
+          <button
+            type="button"
+            class="btn btn-sm"
+            data-copy={sample.code}
+            data-copy-message={`${sample.label} snippet copied.`}
+            aria-label={`Copy ${sample.label} snippet`}
+          >
+            <Icon name="copy" size={12} />
+            Copy
+          </button>
+        </div>
+        <pre class="code-block m-0 overflow-x-auto border-0"><code>{sample.code}</code></pre>
+      </div>
+    ))
+  }
+</div>

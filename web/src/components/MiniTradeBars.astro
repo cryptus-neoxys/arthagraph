@@ -1,0 +1,84 @@
+---
+import { formatMonth, formatUsdMn } from "../lib/format";
+
+interface Point {
+  month: string;
+  exportUsdMn: number;
+  importUsdMn: number;
+}
+
+interface Props {
+  points: readonly Point[];
+  label: string;
+  height?: number;
+}
+
+const { points, label, height = 78 } = Astro.props;
+const width = 260;
+const svgHeight = height + 10;
+const zeroY = 64;
+const amplitude = 52;
+const maxValue = Math.max(1, ...points.flatMap((point) => [point.exportUsdMn, point.importUsdMn]));
+const groupWidth = width / Math.max(points.length, 1);
+const barWidth = Math.min(10, Math.max(4, groupWidth / 4));
+
+const summary = points
+  .map(
+    (point) =>
+      `${formatMonth(point.month)}: exports ${formatUsdMn(point.exportUsdMn)}, imports ${formatUsdMn(
+        point.importUsdMn,
+      )}`,
+  )
+  .join(". ");
+---
+
+<svg
+  viewBox={`0 0 ${width} ${svgHeight}`}
+  width="100%"
+  height={svgHeight}
+  role="img"
+  aria-label={`${label}. ${summary}`}
+  class="overflow-visible"
+  preserveAspectRatio="none"
+>
+  <line x1="0" y1={zeroY} x2={width} y2={zeroY} stroke="var(--color-line-strong)" stroke-width="1"></line>
+  {
+    points.map((point, index) => {
+      const center = index * groupWidth + groupWidth / 2;
+      const exportHeight = Math.max(1, (point.exportUsdMn / maxValue) * amplitude);
+      const importHeight = Math.max(1, (point.importUsdMn / maxValue) * amplitude);
+      const month = formatMonth(point.month).slice(0, 3);
+      return (
+        <g>
+          <title>{`${formatMonth(point.month)} — exports ${formatUsdMn(
+            point.exportUsdMn,
+          )}; imports ${formatUsdMn(point.importUsdMn)}`}</title>
+          <rect
+            x={center - barWidth - 1}
+            y={zeroY - exportHeight}
+            width={barWidth}
+            height={exportHeight}
+            fill="var(--color-inflow)"
+          ></rect>
+          <rect
+            x={center + 1}
+            y={zeroY - importHeight}
+            width={barWidth}
+            height={importHeight}
+            fill="var(--color-outflow)"
+          ></rect>
+          <text
+            x={center}
+            y={height - 1}
+            text-anchor="middle"
+            fill="var(--color-muted)"
+            font-size="8"
+            font-family="var(--font-mono)"
+          >
+            {month}
+          </text>
+        </g>
+      );
+    })
+  }
+</svg>

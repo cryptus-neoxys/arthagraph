@@ -1,0 +1,127 @@
+---
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import Icon from "../../components/Icon.astro";
+import SectionHeading from "../../components/SectionHeading.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getRelease } from "../../lib/data";
+import { GITHUB_REPO, LICENSE_DEFINITIONS, UPSTREAM_SOURCES } from "../../lib/licenses";
+
+const release = getRelease();
+---
+
+<BaseLayout
+  title="Licensing and attribution | ArthaGraph"
+  description="How ArthaGraph attributes NSDL FPI, AMFI monthly, and DGFT TradeStat data, and what GODL-India and upstream-attributed terms require."
+  canonicalPath="/licenses/"
+  ogKind="dataset"
+  ogId="licenses"
+  licenses={release.licenses}
+>
+  <div class="page-shell py-8">
+    <Breadcrumbs items={[{ label: "ArthaGraph", href: "/" }, { label: "Licensing" }]} />
+    <header class="mt-4 max-w-[72ch]">
+      <h1>Licensing and attribution</h1>
+      <p class="prose mt-3">
+        ArthaGraph combines three official upstreams under two license tags. The site does not
+        relicense third-party data and does not imply upstream endorsement. Every fact page carries
+        its source and license block.
+      </p>
+    </header>
+
+    <section class="mt-10" aria-labelledby="license-tags-heading">
+      <SectionHeading title="The two tags" id="license-tags-heading" meta="One per upstream family" />
+      <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+        {Object.values(LICENSE_DEFINITIONS).map((license) => (
+          <article class="panel p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <a class="chip chip-accent" href={license.url} target="_blank" rel="noopener noreferrer">
+                {license.short}
+                <Icon name="arrow-up-right" size={10} />
+              </a>
+              <span class="label">JSON field: license</span>
+            </div>
+            <h2 class="mt-2 text-[16px]">{license.label}</h2>
+            <p class="mt-2 text-[12px] leading-relaxed text-muted">{license.note}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="source-table-heading">
+      <SectionHeading title="Source-by-source duty" id="source-table-heading" meta="Attribution, not endorsement" />
+      <div class="table-scroll mt-3">
+        <table class="data-table">
+          <caption>Upstream source, license tag, and the attribution carried into every derived file.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Upstream</th>
+              <th scope="col">What enters</th>
+              <th scope="col">License</th>
+              <th scope="col">Obligation</th>
+            </tr>
+          </thead>
+          <tbody>
+            {UPSTREAM_SOURCES.map((source) => (
+              <tr>
+                <th scope="row" class="font-normal">
+                  <a class="text-ink" href={source.url} target="_blank" rel="noopener noreferrer">
+                    {source.label}
+                    <Icon name="arrow-up-right" size={10} class="inline align-baseline text-muted" />
+                  </a>
+                </th>
+                <td class="wrap-cell whitespace-normal text-muted">{source.note}</td>
+                <td><span class="chip chip-accent">{source.license === "GODL-India" ? "GODL-India" : "Upstream-Attributed"}</span></td>
+                <td class="text-muted">Keep source attribution and the license tag with any redistribution.</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="nonendorsement-heading">
+      <SectionHeading title="Non-endorsement" id="nonendorsement-heading" meta="Independent project" />
+      <div class="prose mt-3">
+        <p>
+          ArthaGraph is not affiliated with, endorsed by, or acting on behalf of NSDL, AMFI, DGFT,
+          DGCI&amp;S, or the Government of India. Source links point to the originating publisher.
+          Inclusion of a data point does not imply that the publisher endorses this site, its
+          analysis, or its presentation.
+        </p>
+        <p>
+          Data is offered for research and public-interest reporting. It is not investment advice.
+          Verify a figure against the linked upstream before relying on it for a decision.
+        </p>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="code-heading">
+      <SectionHeading title="Site and data are separate" id="code-heading" meta="Attribution travels with the data" />
+      <p class="prose mt-3 text-[12px]">
+        The static site code, build scripts, and contracts live in the{" "}
+        <a class="text-accent" href={GITHUB_REPO} target="_blank" rel="noopener noreferrer">ArthaGraph repository</a>.
+        Upstream data does not become open source because a repository is public. Keep the license
+        tag in each slice and in any page that renders the facts.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <a class="btn" href={GITHUB_REPO} target="_blank" rel="noopener noreferrer">
+          <Icon name="github" size={13} />
+          Repository
+        </a>
+        <a class="btn" href="/datasets/">Datasets and licenses</a>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="contact-heading">
+      <SectionHeading title="Corrections" id="contact-heading" meta="Attribution or mapping issue" />
+      <p class="prose mt-3 text-[12px]">
+        Report a wrong license tag, missing attribution, or bad mapping in the issue tracker. Do not
+        paste portal credentials, cookies, or personal data into an issue.
+      </p>
+      <a class="btn mt-3" href={`${GITHUB_REPO}/issues`} target="_blank" rel="noopener noreferrer">
+        Open an issue
+        <Icon name="arrow-up-right" size={12} />
+      </a>
+    </section>
+  </div>
+</BaseLayout>

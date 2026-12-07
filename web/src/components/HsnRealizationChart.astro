@@ -1,0 +1,207 @@
+---
+import type { SectorTradeHsn } from "../lib/types";
+
+/**
+ * Island justification: uPlot renders the mapped HSN8 realisation bars. The
+ * page's visible table (id passed below) is the text equivalent.
+ */
+interface Props {
+  id: string;
+  rows: readonly SectorTradeHsn[];
+  tableId: string;
+}
+
+const { id, rows, tableId } = Astro.props;
+const chartId = `hsn-bars-${id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+const dataJson = JSON.stringify(rows).replaceAll("<", "\\u003c");
+const summary =
+  rows.length === 0
+    ? "No mapped HSN8 trade slices are present."
+    : `12-month exports and imports for ${rows.length} mapped HSN8 codes. Bars are per code and are not summed into a national total.`;
+---
+
+<figure class="panel m-0 overflow-hidden" id={chartId} data-hsn-bars-root>
+  <figcaption class="border-b border-line px-3.5 py-3">
+    <h3>Mapped HSN8 realisation</h3>
+    <p class="mt-1 max-w-[70ch] text-[12px] leading-relaxed text-muted">
+      TradeStat values for the mapped eight-digit codes, last twelve months. Bars are per code:
+      the chart does not add predecessor and successor codes into a synthetic total.
+    </p>
+  </figcaption>
+  <div class="px-3 pt-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="label text-accent">USD million · 12-month value</span>
+      <span class="label">Per HSN8 · no cross-code sum</span>
+    </div>
+    <div
+      class="chart-host"
+      data-hsn-bars-host
+      role="img"
+      aria-label={summary}
+      aria-describedby={tableId}
+      style="min-height:280px"
+    ></div>
+    <p class="mb-2 text-xs text-warn" data-hsn-bars-error hidden>
+      Chart unavailable. The mapped HSN8 table below carries every value.
+    </p>
+    <noscript>
+      <p class="mb-2 text-xs text-muted">
+        This chart needs JavaScript. The mapped HSN8 table below carries every value.
+      </p>
+    </noscript>
+  </div>
+  <script type="application/json" data-hsn-bars-data set:html={dataJson}></script>
+</figure>
+
+<script>
+  import uPlot from "uplot";
+  import "uplot/dist/uPlot.min.css";
+  import { formatCompact, formatUsdMn } from "../lib/format";
+  import type { SectorTradeHsn } from "../lib/types";
+
+  function alpha(hex: string, opacity: number): string {
+    if (/^#[0-9a-f]{6}$/i.test(hex)) {
+      return `${hex}${Math.round(opacity * 255)
+        .toString(16)
+        .padStart(2, "0")}`;
+    }
+    return hex;
+  }
+
+  document.querySelectorAll<HTMLElement>("[data-hsn-bars-root]").forEach((root) => {
+    if (root.dataset.ready === "true") return;
+    const host = root.querySelector<HTMLElement>("[data-hsn-bars-host]");
+    const dataNode = root.querySelector<HTMLScriptElement>("[data-hsn-bars-data]");
+    const errorNode = root.querySelector<HTMLElement>("[data-hsn-bars-error]");
+    if (!host || !dataNode) return;
+    const hostEl = host;
+
+    let rows: SectorTradeHsn[];
+    try {
+      rows = JSON.parse(dataNode.textContent ?? "[]") as SectorTradeHsn[];
+    } catch {
+      if (errorNode) errorNode.hidden = false;
+      return;
+    }
+    if (rows.length === 0) {
+      host.hidden = true;
+      if (errorNode) {
+        errorNode.hidden = false;
+        errorNode.textContent = "No mapped HSN8 trade slices are present in this release.";
+      }
+      return;
+    }
+
+    root.dataset.ready = "true";
+    const styles = getComputedStyle(document.documentElement);
+    const read = (token: string, fallback: string) =>
+      styles.getPropertyValue(token).trim() || fallback;
+    const colors = {
+      inflow: read("--color-inflow", "#10b981"),
+      outflow: read("--color-outflow", "#f43f5e"),
+      muted: read("--color-muted", "#a1a1aa"),
+      line: read("--color-line", "#27272a"),
+      surface: read("--color-surface", "#111114"),
+      mono: read("--font-mono", "ui-monospace, monospace"),
+    };
+    const axisFont = `10px ${colors.mono}`;
+    let chart: uPlot | null = null;
+
+    function render(): void {
+      chart?.destroy();
+      const width = Math.max(280, hostEl.clientWidth || 640);
+      const options: uPlot.Options = {
+        width,
+        height: 280,
+        pxAlign: 0,
+        padding: [10, 10, 0, 0],
+        scales: {
+          x: { time: false, range: [-0.6, rows.length - 0.4] },
+          y: { range: [0, Math.max(...rows.map((row) => Math.max(row.export_usd_mn, row.import_usd_mn))) * 1.08] },
+        },
+        axes: [
+          {
+            stroke: colors.muted,
+            font: axisFont,
+            size: 34,
+            gap: 6,
+            splits: () => rows.map((_, index) => index),
+            values: (_u, splits) => splits.map((value) => rows[Math.round(value)]?.code ?? ""),
+            grid: { show: false },
+            ticks: { stroke: colors.line, width: 1 },
+          },
+          {
+            stroke: colors.muted,
+            font: axisFont,
+            size: 46,
+            gap: 8,
+            values: (_u, splits) => splits.map((value) => formatCompact(value)),
+            grid: { stroke: colors.line, width: 1 },
+            ticks: { stroke: colors.line, width: 1 },
+          },
+        ],
+        series: [
+          { label: "HSN8" },
+          {
+            label: "Exports",
+            fill: alpha(colors.inflow, 0.5),
+            stroke: colors.inflow,
+            width: 1,
+            points: { show: false },
+            paths: uPlot.paths.bars?.({ align: -1, size: [0.62, 18], gap: 2 }),
+            value: (_u, value) => (value == null ? "—" : formatUsdMn(Number(value), false, 1)),
+          },
+          {
+            label: "Imports",
+            fill: alpha(colors.outflow, 0.5),
+            stroke: colors.outflow,
+            width: 1,
+            points: { show: false },
+            paths: uPlot.paths.bars?.({ align: 1, size: [0.62, 18], gap: 2 }),
+            value: (_u, value) => (value == null ? "—" : formatUsdMn(Number(value), false, 1)),
+          },
+        ],
+        legend: { show: true, live: true },
+        cursor: { points: { show: false } },
+        hooks: {
+          draw: [
+            (self) => {
+              // A subtle baseline keeps zero visible without a chart-wide grid.
+              const { ctx, bbox } = self;
+              const y = self.valToPos(0, "y");
+              ctx.save();
+              ctx.strokeStyle = colors.muted;
+              ctx.globalAlpha = 0.5;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(bbox.left, bbox.top + y);
+              ctx.lineTo(bbox.left + bbox.width, bbox.top + y);
+              ctx.stroke();
+              ctx.restore();
+            },
+          ],
+        },
+      };
+
+      try {
+        chart = new uPlot(options, [rows.map((_, index) => index), rows.map((row) => row.export_usd_mn), rows.map((row) => row.import_usd_mn)], hostEl);
+        if (errorNode) errorNode.hidden = true;
+      } catch {
+        if (errorNode) errorNode.hidden = false;
+      }
+    }
+
+    const observer = new ResizeObserver(() => {
+      if (chart) chart.setSize({ width: Math.max(280, hostEl.clientWidth), height: 280 });
+    });
+    observer.observe(hostEl);
+
+    if (document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (chart) chart.setSize({ width: Math.max(280, hostEl.clientWidth), height: 280 });
+      });
+    }
+
+    render();
+  });
+</script>

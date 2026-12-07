@@ -1,0 +1,57 @@
+/**
+ * Publish the build-time JSON slices as static files under public/api/v1 so the
+ * site, search palette, and external consumers share one origin.
+ *
+ * Runs before `astro dev` and `astro build`. The directory is generated output
+ * and is gitignored; PUBLIC_DATA_DIR may point at a pipeline release.
+ */
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import path from "node:path";
+
+const webRoot = process.cwd();
+const configured = process.env.PUBLIC_DATA_DIR?.trim();
+const candidates = configured
+  ? [path.isAbsolute(configured) ? configured : path.resolve(webRoot, configured)]
+  : [
+      path.resolve(webRoot, "../contracts/fixtures/api/v1"),
+      path.resolve(webRoot, "contracts/fixtures/api/v1"),
+    ];
+
+const source = candidates.find((candidate) => existsSync(candidate));
+if (!source) {
+  console.error(
+    `[web] Public data directory not found. Tried:\n${candidates.map((entry) => `  - ${entry}`).join("\n")}`,
+  );
+  process.exit(1);
+}
+
+const required = ["search-index.json", "releases/latest.json"];
+for (const relative of required) {
+  if (!existsSync(path.join(source, relative))) {
+    console.error(`[web] Missing required slice: ${relative} in ${source}`);
+    process.exit(1);
+  }
+}
+
+const destination = path.join(webRoot, "public/api/v1");
+rmSync(destination, { recursive: true, force: true });
+mkdirSync(destination, { recursive: true });
+
+function copyJsonTree(from, to) {
+  let copied = 0;
+  mkdirSync(to, { recursive: true });
+  for (const entry of readdirSync(from, { withFileTypes: true })) {
+    const sourcePath = path.join(from, entry.name);
+    const destinationPath = path.join(to, entry.name);
+    if (entry.isDirectory()) {
+      copied += copyJsonTree(sourcePath, destinationPath);
+    } else if (entry.isFile() && entry.name.endsWith(".json")) {
+      cpSync(sourcePath, destinationPath);
+      copied += 1;
+    }
+  }
+  return copied;
+}
+
+const count = copyJsonTree(source, destination);
+console.log(`[web] Published ${count} JSON slices from ${source} to public/api/v1.`);

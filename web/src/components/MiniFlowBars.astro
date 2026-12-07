@@ -1,0 +1,95 @@
+---
+import { formatInrCr, formatMonth } from "../lib/format";
+
+interface Point {
+  month: string;
+  fpi_net_inr_cr: number | null;
+  amfi_net_inr_cr: number | null;
+}
+
+interface Props {
+  points: readonly Point[];
+  label: string;
+  height?: number;
+}
+
+const { points, label, height = 84 } = Astro.props;
+const width = 260;
+const svgHeight = height + 8;
+const zeroY = 42;
+const amplitude = 28;
+const maxAbs = Math.max(
+  1,
+  ...points.map((point) => Math.abs(point.fpi_net_inr_cr ?? 0)),
+  ...points.map((point) => Math.abs(point.amfi_net_inr_cr ?? 0)),
+);
+
+const groupWidth = width / Math.max(points.length, 1);
+const barWidth = Math.min(10, Math.max(4, groupWidth / 4));
+
+const summary = points
+  .map(
+    (point) =>
+      `${formatMonth(point.month)}: FPI ${formatInrCr(point.fpi_net_inr_cr, true)}, domestic ${formatInrCr(
+        point.amfi_net_inr_cr,
+        true,
+      )}`,
+  )
+  .join(". ");
+---
+
+<svg
+  viewBox={`0 0 ${width} ${svgHeight}`}
+  width="100%"
+  height={svgHeight}
+  role="img"
+  aria-label={`${label}. ${summary}`}
+  class="overflow-visible"
+  preserveAspectRatio="none"
+>
+  <line x1="0" y1={zeroY} x2={width} y2={zeroY} stroke="var(--color-line-strong)" stroke-width="1"></line>
+  {
+    points.map((point, index) => {
+      const center = index * groupWidth + groupWidth / 2;
+      const fpi = point.fpi_net_inr_cr ?? 0;
+      const domestic = point.amfi_net_inr_cr ?? 0;
+      const fpiHeight = Math.max(1, (Math.abs(fpi) / maxAbs) * amplitude);
+      const domesticHeight = Math.max(1, (Math.abs(domestic) / maxAbs) * amplitude);
+      const fpiY = fpi >= 0 ? zeroY - fpiHeight : zeroY;
+      const domesticY = domestic >= 0 ? zeroY - domesticHeight : zeroY;
+      const month = formatMonth(point.month).slice(0, 3);
+      return (
+        <g>
+          <title>{`${formatMonth(point.month)} — FPI ${formatInrCr(
+            point.fpi_net_inr_cr,
+            true,
+          )}; domestic ${formatInrCr(point.amfi_net_inr_cr, true)}`}</title>
+          <rect
+            x={center - barWidth - 1}
+            y={fpiY}
+            width={barWidth}
+            height={fpiHeight}
+            fill="var(--color-accent)"
+          ></rect>
+          <rect
+            x={center + 1}
+            y={domesticY}
+            width={barWidth}
+            height={domesticHeight}
+            fill="var(--color-muted)"
+          ></rect>
+          <text
+            x={center}
+            y={height - 1}
+            text-anchor="middle"
+            fill="var(--color-muted)"
+            font-size="7"
+            font-family="var(--font-mono)"
+          >
+            {month}
+          </text>
+        </g>
+      );
+    })
+  }
+</svg>
