@@ -1,0 +1,124 @@
+# HSN-to-entity exposure map: pharmaceuticals and contract research.
+#
+# Only human-reviewed rows belong in this file. Every row names a public
+# evidence URL, an exposure role, and a confidence tier. Run
+# `uv run python scripts/validate_registry.py --strict` before committing.
+#
+# HSN codes are zero-padded eight-digit ITC-HS 2022 strings. The 2026
+# successor codes live in registry/hsn_concordance.csv.
+
+review_status: human_verified
+reviewer: registry-rosetta
+review_date: "2026-11-20"
+source_title: "Company annual reports FY2025, product and segment disclosures; ITC-HS 2022 schedule"
+
+mappings:
+  - entity_id: ent:sun-pharmaceutical
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "30049099"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.sunpharma.com/investors
+    evidence_note: "Annual report FY2025 formulation portfolio identifies finished dosage forms for retail sale across therapy areas; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:cipla
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "30049099"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.cipla.com/investors
+    evidence_note: "Annual report FY2025 formulations business discloses finished pharmaceutical products for retail sale; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:dr-reddys-laboratories
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "30049099"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.drreddys.com/investors
+    evidence_note: "Annual report FY2025 global generics segment identifies other medicaments put up for retail sale as its principal finished-dose export basket; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:divis-laboratories
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "29339900"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.divislabs.com/
+    evidence_note: "Annual report FY2025 active pharmaceutical ingredients segment identifies heterocyclic compounds among its custom-synthesis product families; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:lupin
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "30042090"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.lupin.com/investors
+    evidence_note: "Annual report FY2025 formulations portfolio identifies other antibiotic preparations as a marketed product line; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:aurobindo-pharma
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "30041090"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.aurobindo.com/investors
+    evidence_note: "Annual report FY2025 penicillins and cephalosporins segment identifies penicillin formulations and active ingredients; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:zydus-lifesciences
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "30049099"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.zyduslife.com/
+    evidence_note: "Annual report FY2025 formulations business discloses finished dosage forms for retail sale across its India and US markets; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:torrent-pharmaceuticals
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "30049099"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.torrentpharma.com/investors
+    evidence_note: "Annual report FY2025 branded and generic formulations segment identifies other medicaments for retail sale; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:biocon
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "30043100"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.biocon.com/investors
+    evidence_note: "Annual report FY2025 biosimilars portfolio identifies insulin products as a core recombinant human insulin franchise; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:natco-pharma
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "30049099"
+    exposure_role: manufacturer
+    is_primary: true
+    confidence_tier: high
+    evidence_url: https://www.natcopharma.co.in/
+    evidence_note: "Annual report FY2025 formulations segment identifies finished dosage forms for retail sale in oncology and specialty therapy; page reference retained by reviewer."
+    review_status: human_verified
+
+  - entity_id: ent:syngene-international
+    hs_taxonomy: itc_hs_2022
+    hsn_code: "29420090"
+    exposure_role: manufacturer
+    is_primary: false
+    confidence_tier: medium
+    evidence_url: https://www.syngeneintl.com/investors
+    evidence_note: "Annual report FY2025 contract research and manufacturing disclosure covers other organic compounds for innovator customers; the eight-digit basket is broad, so confidence is medium."
+    review_status: human_verified

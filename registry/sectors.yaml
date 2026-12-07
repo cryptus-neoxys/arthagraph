@@ -1,0 +1,501 @@
+# ArthaGraph canonical sector taxonomy.
+#
+# The 23 canonical `sec:<slug>` keys below are the only sector identifiers allowed
+# in the registry and in fact rows. NSDL publishes sector labels for FPI flows,
+# AMFI publishes monthly portfolio sector categories, and SEBI uses broad macro
+# labels in its industry classification. Aliases are historical or upstream
+# spellings that normalise deterministically to the canonical key.
+#
+# Every row is human-reviewed metadata. Evidence URLs are public landing pages,
+# not paywalled mirrors or search-result URLs.
+
+taxonomy_version: "2026.1"
+review_status: human_verified
+reviewer: registry-rosetta
+review_date: "2026-11-20"
+source_title: "NSDL FPI sector disclosure, AMFI monthly portfolio categories, and SEBI industry classification"
+
+sectors:
+  - sector_id: sec:financial-services
+    canonical_name: Financial Services
+    slug: financial-services
+    description: Banks, non-banking financial companies, insurers, asset managers, and capital-market intermediaries.
+    parent_sector_id: null
+    aliases:
+      - Banking
+      - Financials
+      - Finance
+      - Insurance
+      - Capital Markets
+    nsdl_labels:
+      - Financial Services
+    amfi_labels:
+      - Banks
+      - Finance
+      - Insurance
+      - Capital Markets
+    sebi_macro_label: Financials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:information-technology
+    canonical_name: Information Technology
+    slug: information-technology
+    description: Software products, IT services, engineering research and development, and digital platforms sold to enterprises.
+    parent_sector_id: null
+    aliases:
+      - IT
+      - Technology
+      - Software
+      - IT Services
+    nsdl_labels:
+      - Information Technology
+    amfi_labels:
+      - IT - Software
+      - IT Services
+    sebi_macro_label: Information Technology
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:oil-gas
+    canonical_name: Oil and Gas
+    slug: oil-gas
+    description: Upstream exploration, refining, marketing, pipelines, and natural-gas distribution.
+    parent_sector_id: null
+    aliases:
+      - Oil & Gas
+      - Petroleum
+      - Refining
+    nsdl_labels:
+      - Oil & Gas
+    amfi_labels:
+      - Oil & Gas
+      - Petroleum Products
+    sebi_macro_label: Energy
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:automobiles
+    canonical_name: Automobiles and Auto Components
+    slug: automobiles
+    description: Passenger and commercial vehicles, two-wheelers, tyres, and automotive component manufacturers.
+    parent_sector_id: null
+    aliases:
+      - Automobile
+      - Auto
+      - Auto Components
+      - Automotive
+    nsdl_labels:
+      - Automobile
+      - Auto Ancillaries
+    amfi_labels:
+      - Automobile
+      - Auto Components
+    sebi_macro_label: Consumer Discretionary
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:pharmaceuticals
+    canonical_name: Pharmaceuticals
+    slug: pharmaceuticals
+    description: Formulations, active pharmaceutical ingredients, biosimilars, and contract development and manufacturing.
+    parent_sector_id: null
+    aliases:
+      - Pharma
+      - Pharmaceutical
+      - Formulations
+      - Active Pharmaceutical Ingredients
+      - API
+      - CDMO
+    nsdl_labels:
+      - Pharmaceuticals
+    amfi_labels:
+      - Pharmaceuticals
+      - Pharma
+    sebi_macro_label: Health Care
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:fast-moving-consumer-goods
+    canonical_name: Fast Moving Consumer Goods
+    slug: fast-moving-consumer-goods
+    description: Packaged foods, beverages, household products, personal care, and other high-turnover consumer staples.
+    parent_sector_id: null
+    aliases:
+      - FMCG
+      - Consumer Staples
+      - Packaged Foods
+      - Household Products
+    nsdl_labels:
+      - Fast Moving Consumer Goods
+      - FMCG
+    amfi_labels:
+      - FMCG
+      - Consumer Staples
+    sebi_macro_label: Consumer Staples
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:capital-goods
+    canonical_name: Capital Goods
+    slug: capital-goods
+    description: Industrial machinery, electrical equipment, heavy engineering, and factory automation.
+    parent_sector_id: null
+    aliases:
+      - Industrial Machinery
+      - Electrical Equipment
+      - Engineering
+    nsdl_labels:
+      - Capital Goods
+      - Engineering
+    amfi_labels:
+      - Capital Goods
+      - Electrical Equipment
+    sebi_macro_label: Industrials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:metals-mining
+    canonical_name: Metals and Mining
+    slug: metals-mining
+    description: Ferrous and non-ferrous metals, mined ores, coal, and metal processing.
+    parent_sector_id: null
+    aliases:
+      - Metals & Mining
+      - Mining
+      - Steel
+      - Aluminium
+    nsdl_labels:
+      - Metals & Mining
+      - Metals
+    amfi_labels:
+      - Metals & Mining
+      - Metals
+    sebi_macro_label: Materials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:power
+    canonical_name: Power and Utilities
+    slug: power
+    description: Electricity generation, transmission, distribution, and renewable-energy utilities.
+    parent_sector_id: null
+    aliases:
+      - Power
+      - Utilities
+      - Electricity
+      - Renewable Energy
+    nsdl_labels:
+      - Power
+      - Utilities
+    amfi_labels:
+      - Power
+      - Utilities
+    sebi_macro_label: Utilities
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:telecommunications
+    canonical_name: Telecommunications
+    slug: telecommunications
+    description: Mobile and fixed-line network operators, tower infrastructure, and enterprise connectivity.
+    parent_sector_id: null
+    aliases:
+      - Telecommunication
+      - Telecom
+      - Communication Services
+    nsdl_labels:
+      - Telecommunication
+      - Telecom
+    amfi_labels:
+      - Telecom
+      - Telecommunication
+    sebi_macro_label: Communication Services
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:construction
+    canonical_name: Construction
+    slug: construction
+    description: Civil construction, building materials, paints, pipes, and allied construction inputs.
+    parent_sector_id: null
+    aliases:
+      - Building Materials
+      - Construction Materials
+    nsdl_labels:
+      - Construction
+      - Construction Materials
+    amfi_labels:
+      - Construction
+      - Construction Materials
+    sebi_macro_label: Industrials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:chemicals
+    canonical_name: Chemicals
+    slug: chemicals
+    description: Basic and specialty chemicals, petrochemicals, agrochemicals, paints, and industrial gases.
+    parent_sector_id: null
+    aliases:
+      - Specialty Chemicals
+      - Petrochemicals
+      - Agrochemicals
+      - Paints
+    nsdl_labels:
+      - Chemicals
+      - Fertilisers & Chemicals
+    amfi_labels:
+      - Chemicals
+      - Paints
+    sebi_macro_label: Materials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:consumer-durables
+    canonical_name: Consumer Durables
+    slug: consumer-durables
+    description: Appliances, electronics, furniture, jewellery, and other long-lived household goods.
+    parent_sector_id: null
+    aliases:
+      - Consumer Electronics
+      - Durables
+      - Appliances
+    nsdl_labels:
+      - Consumer Durables
+      - Consumer Electronics
+    amfi_labels:
+      - Consumer Durables
+      - Consumer Electronics
+    sebi_macro_label: Consumer Discretionary
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:textiles
+    canonical_name: Textiles and Apparel
+    slug: textiles
+    description: Yarn, fabric, garments, home textiles, and branded apparel manufacturing.
+    parent_sector_id: null
+    aliases:
+      - Apparel
+      - Garments
+      - Textile Products
+    nsdl_labels:
+      - Textiles
+      - Textile Products
+    amfi_labels:
+      - Textiles
+      - Apparel
+    sebi_macro_label: Consumer Discretionary
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:cement
+    canonical_name: Cement
+    slug: cement
+    description: Cement, clinker, and ready-mix concrete producers.
+    parent_sector_id: null
+    aliases:
+      - Cement & Cement Products
+    nsdl_labels:
+      - Cement
+      - Cement & Cement Products
+    amfi_labels:
+      - Cement
+    sebi_macro_label: Materials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:infrastructure
+    canonical_name: Infrastructure
+    slug: infrastructure
+    description: Ports, roads, airports, logistics corridors, and other long-lived public infrastructure assets.
+    parent_sector_id: null
+    aliases:
+      - Infrastructure Development
+      - Ports
+      - Logistics Infrastructure
+    nsdl_labels:
+      - Infrastructure
+      - Infrastructure Development
+    amfi_labels:
+      - Infrastructure
+    sebi_macro_label: Industrials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:agriculture
+    canonical_name: Agriculture and Allied Activities
+    slug: agriculture
+    description: Crop inputs, seeds, irrigation, agri-processing, and allied rural value chains.
+    parent_sector_id: null
+    aliases:
+      - Agriculture & Allied Activities
+      - Agri
+      - Agri-inputs
+    nsdl_labels:
+      - Agriculture & Allied Activities
+      - Agriculture
+    amfi_labels:
+      - Agriculture
+      - Agri
+    sebi_macro_label: Consumer Staples
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:services
+    canonical_name: Services
+    slug: services
+    description: Retail, hospitality, food service, travel, e-commerce, and other consumer and business services.
+    parent_sector_id: null
+    aliases:
+      - Consumer Services
+      - Retail
+      - Hospitality
+    nsdl_labels:
+      - Services
+    amfi_labels:
+      - Services
+      - Retail
+    sebi_macro_label: Consumer Discretionary
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:healthcare
+    canonical_name: Healthcare
+    slug: healthcare
+    description: Hospitals, diagnostics, medical devices, and contract research organisations.
+    parent_sector_id: null
+    aliases:
+      - Health Care
+      - Hospitals
+      - Diagnostics
+      - CRO
+    nsdl_labels:
+      - Healthcare
+      - Health Care
+    amfi_labels:
+      - Healthcare
+      - Hospitals
+    sebi_macro_label: Health Care
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:real-estate
+    canonical_name: Real Estate
+    slug: real-estate
+    description: Residential and commercial property developers and real-estate investment platforms.
+    parent_sector_id: null
+    aliases:
+      - Realty
+      - Property
+    nsdl_labels:
+      - Real Estate
+      - Realty
+    amfi_labels:
+      - Realty
+      - Real Estate
+    sebi_macro_label: Real Estate
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:media-entertainment
+    canonical_name: Media and Entertainment
+    slug: media-entertainment
+    description: Broadcasting, publishing, film production, gaming, and digital entertainment.
+    parent_sector_id: null
+    aliases:
+      - Media & Entertainment
+      - Entertainment
+      - Broadcasting
+    nsdl_labels:
+      - Media & Entertainment
+      - Media
+    amfi_labels:
+      - Media & Entertainment
+      - Media
+    sebi_macro_label: Communication Services
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:fertilizers
+    canonical_name: Fertilizers
+    slug: fertilizers
+    description: Urea, phosphatic, potassic, and complex fertilizer producers and marketers.
+    parent_sector_id: null
+    aliases:
+      - Fertilizer
+    nsdl_labels:
+      - Fertilizers
+      - Fertilisers
+    amfi_labels:
+      - Fertilizers
+      - Fertilisers
+    sebi_macro_label: Materials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:defence
+    canonical_name: Defence and Aerospace
+    slug: defence
+    description: Defence electronics, aerospace manufacturing, ordnance, and allied defence supply chains.
+    parent_sector_id: null
+    aliases:
+      - Defense
+      - Aerospace & Defence
+      - Aerospace and Defence
+    nsdl_labels:
+      - Defence
+      - Aerospace & Defence
+    amfi_labels:
+      - Defence
+      - Aerospace
+    sebi_macro_label: Industrials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
