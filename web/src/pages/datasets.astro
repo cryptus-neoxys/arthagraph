@@ -1,0 +1,350 @@
+---
+import DownloadSnippets from "../components/DownloadSnippets.astro";
+import FreshnessBar from "../components/FreshnessBar.astro";
+import Icon from "../components/Icon.astro";
+import SectionHeading from "../components/SectionHeading.astro";
+import Stat from "../components/Stat.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import {
+  getFreshness,
+  getHsnSlices,
+  getRelease,
+  getReleaseLinks,
+  getSectors,
+} from "../lib/data";
+import {
+  formatBytes,
+  formatDate,
+  formatDateTime,
+  formatMonth,
+  formatNumber,
+} from "../lib/format";
+import { GITHUB_REPO, LICENSE_DEFINITIONS, SOURCES } from "../lib/licenses";
+
+const release = getRelease();
+const freshness = getFreshness();
+const links = getReleaseLinks(release);
+const sectors = getSectors();
+const hsnSlices = getHsnSlices();
+const site = Astro.site ?? new URL("https://arthagraph.dev");
+const latestJson = (path: string) => `/api/v1/${path}`;
+
+const sources = [
+  {
+    ...SOURCES.nsdl,
+    coverage: `${formatMonth(release.coverage.start_month)} – ${formatMonth(release.coverage.end_month)}`,
+    endpoints: ["/api/v1/sectors/<slug>.json", "/api/v1/divergence/<slug>.json"],
+    sample: `/api/v1/sectors/${sectors[0]?.slug ?? "chemicals"}.json`,
+    detail: `${sectors.length} sector slices, monthly FPI net flow, AUC, and six-month divergence cards.`,
+  },
+  {
+    ...SOURCES.amfi,
+    coverage: `${formatMonth(release.coverage.start_month)} – ${formatMonth(release.coverage.end_month)}`,
+    endpoints: ["embedded in sector slices"],
+    sample: `/api/v1/sectors/${sectors[0]?.slug ?? "chemicals"}.json`,
+    detail: "Monthly domestic net flow and AUM beside the NSDL series. SIP and category fields are optional and may be absent.",
+  },
+  {
+    ...SOURCES.tradestat,
+    coverage: `${formatMonth(release.coverage.start_month)} – ${formatMonth(release.coverage.end_month)}`,
+    endpoints: ["/api/v1/hsn/<code>.json"],
+    sample: `/api/v1/hsn/${hsnSlices[0]?.hsn_code ?? "29163990"}.json`,
+    detail: `${hsnSlices.length} HSN8 slices with monthly value, quantity, unit price, partner shares, and taxonomy transitions.`,
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "DataCatalog",
+    name: "ArthaGraph static data releases",
+    url: new URL("/datasets/", site).toString(),
+    description:
+      "Static JSON, Parquet, and SQLite releases covering NSDL FPI, AMFI monthly, and DGFT TradeStat HSN8 trade.",
+    publisher: { "@type": "Organization", name: "ArthaGraph", url: site.toString() },
+  },
+  ...sources.map((source) => ({
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    name: `${source.label} — ArthaGraph static release`,
+    description: source.detail,
+    url: new URL("/datasets/", site).toString(),
+    identifier: `${release.release_id}:${source.key}`,
+    temporalCoverage: `${release.coverage.start_month}/${release.coverage.end_month}`,
+    spatialCoverage: { "@type": "Place", name: "India" },
+    isAccessibleForFree: true,
+    license: source.license
+      ? source.license === "GODL-India"
+        ? "https://data.gov.in/government-open-data-license-india"
+        : source.url
+      : "https://data.gov.in/government-open-data-license-india",
+    creator: { "@type": "Organization", name: "ArthaGraph", url: site.toString() },
+    distribution: [
+      {
+        "@type": "DataDownload",
+        name: "JSON slices",
+        contentUrl: new URL("/api/v1/releases/latest.json", site).toString(),
+        encodingFormat: "application/json",
+      },
+      {
+        "@type": "DataDownload",
+        name: "Parquet",
+        contentUrl: links.parquet.tradeHsn,
+        encodingFormat: "application/vnd.apache.parquet",
+      },
+      {
+        "@type": "DataDownload",
+        name: "SQLite snapshot",
+        contentUrl: links.sqlite,
+        encodingFormat: "application/vnd.sqlite3",
+      },
+    ],
+  })),
+];
+---
+
+<BaseLayout
+  title="Datasets — static JSON, Parquet, and SQLite | ArthaGraph"
+  description="Direct downloads for NSDL FPI, AMFI monthly, and DGFT TradeStat HSN8 data. Static JSON slices, Parquet, SQLite, and release diffs, all attributed and checksummed."
+  canonicalPath="/datasets/"
+  ogKind="dataset"
+  ogId="index"
+  licenses={release.licenses}
+  generatedAt={release.generated_at_utc}
+  jsonLd={jsonLd}
+>
+  <div class="page-shell py-8">
+    <header class="flex flex-col gap-5 border-b border-line pb-6 lg:flex-row lg:items-start lg:justify-between">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="chip chip-accent">Static release</span>
+          <span class="chip">{formatDate(release.snapshot_date)}</span>
+          <span class="label">{release.release_id}</span>
+        </div>
+        <h1 class="mt-3">Datasets</h1>
+        <p class="prose mt-3">
+          Every published fact is available as a static JSON slice, a columnar Parquet file, and a
+          portable SQLite snapshot. No request-time database is involved. Release objects are
+          immutable per release id.
+        </p>
+      </div>
+      <div class="flex flex-col gap-2 lg:items-end">
+        <a class="btn btn-primary" href={`/releases/${release.snapshot_date}/`}>
+          <Icon name="file" size={13} />
+          Release notes
+        </a>
+        <a class="btn btn-sm" href=`${links.checksums}` target="_blank" rel="noopener noreferrer">
+          <Icon name="download" size={12} />
+          SHA-256 manifest
+        </a>
+      </div>
+    </header>
+
+    <FreshnessBar compact />
+
+    <section id="sources" class="mt-10" aria-labelledby="sources-heading">
+      <SectionHeading
+        title="Source datasets"
+        id="sources-heading"
+        meta={`${release.coverage.source_ids.length} official upstream sources · ${release.coverage.month_count} months`}
+      />
+      <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
+        {sources.map((source) => (
+          <article class="panel flex flex-col p-4">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-[14px]">{source.label}</h3>
+              <a class="label text-accent no-underline hover:underline" href={source.url} target="_blank" rel="noopener noreferrer">
+                <span class="inline-flex items-center gap-1">Source <Icon name="arrow-up-right" size={10} /></span>
+              </a>
+            </div>
+            <p class="mt-2 text-[11px] leading-relaxed text-muted">{source.detail}</p>
+            <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-2">
+              <div>
+                <dt class="label">Coverage</dt>
+                <dd class="num m-0 mt-0.5 text-[11px]">{source.coverage}</dd>
+              </div>
+              <div>
+                <dt class="label">License</dt>
+                <dd class="m-0 mt-0.5">
+                  <span class="chip chip-accent">{source.license ? LICENSE_DEFINITIONS[source.license].short : "See upstream"}</span>
+                </dd>
+              </div>
+            </dl>
+            <div class="mt-3 border-t border-line pt-2">
+              <p class="label">Static endpoints</p>
+              <ul class="mt-1 grid grid-cols-1 gap-1">
+                {source.endpoints.map((endpoint) => (
+                  <li class="num break-all text-[10px] text-muted">{endpoint}</li>
+                ))}
+              </ul>
+            </div>
+            <a class="btn btn-sm mt-4 w-fit" href={source.sample}>
+              <Icon name="download" size={12} />
+              Sample slice
+            </a>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section id="parquet" class="mt-10" aria-labelledby="bulk-heading">
+      <SectionHeading
+        title="Bulk artifacts"
+        id="bulk-heading"
+        meta="R2 · direct HTTPS · release-versioned"
+        href={GITHUB_REPO}
+        action="Source and schema"
+      />
+      <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+        {[
+          {
+            name: "fact_trade_hsn.parquet",
+            label: "TradeStat partner-level HSN8 facts",
+            href: links.parquet.tradeHsn,
+            format: "Parquet · ZSTD",
+            note: "Sorted by (period_date, primary_id). Partner rows, value, quantity, unit, taxonomy.",
+          },
+          {
+            name: "fact_institutional_flows.parquet",
+            label: "NSDL and AMFI institution flows",
+            href: links.parquet.institutionalFlows,
+            format: "Parquet · ZSTD",
+            note: "Monthly sector flows, AUC, AUM, and data status.",
+          },
+          {
+            name: "meta_provenance.parquet",
+            label: "Provenance records",
+            href: links.parquet.provenance,
+            format: "Parquet · ZSTD",
+            note: "Snapshot dates, source ids, upstream URLs, and license tags.",
+          },
+          {
+            name: "arthagraph.sqlite",
+            label: "Portable SQLite snapshot",
+            href: links.sqlite,
+            format: "SQLite",
+            note: "The same release tables in one file for offline analysis.",
+          },
+          {
+            name: "diff.json",
+            label: "Release diff",
+            href: links.diff,
+            format: "JSON",
+            note: "Machine-readable change set between this release and the prior snapshot.",
+          },
+          {
+            name: "SHA256SUMS",
+            label: "Release checksums",
+            href: links.checksums,
+            format: "text/plain",
+            note: "Verify every bulk object before use.",
+          },
+        ].map((artifact) => (
+          <a
+            class="panel flex min-w-0 flex-wrap items-start justify-between gap-4 p-3.5 no-underline hover:border-line-strong hover:bg-surface-raised"
+            href={artifact.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span class="min-w-0">
+              <span class="flex min-w-0 flex-wrap items-center gap-2">
+                <Icon name="download" size={14} class="text-accent" />
+                <span class="num break-all text-[12px] text-ink">{artifact.name}</span>
+                <span class="chip">{artifact.format}</span>
+              </span>
+              <span class="mt-1 block text-[11px] text-muted">{artifact.label}</span>
+              <span class="mt-1 block text-[10px] leading-relaxed text-muted">{artifact.note}</span>
+            </span>
+            <Icon name="arrow-up-right" size={14} class="mt-0.5 shrink-0 text-muted" />
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section id="files" class="mt-10" aria-labelledby="files-heading">
+      <SectionHeading
+        title="Release files"
+        id="files-heading"
+        meta={`${release.files.length} JSON slices · ${formatBytes(freshness.jsonGzipBytes)} gzip`}
+      />
+      <div class="table-scroll mt-3">
+        <table class="data-table">
+          <caption>Files in {release.release_id}, with schema, record count, compressed size, and checksum.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Path</th>
+              <th scope="col">Schema</th>
+              <th scope="col" class="numeric">Records</th>
+              <th scope="col" class="numeric">Bytes</th>
+              <th scope="col" class="numeric">Gzip</th>
+              <th scope="col">SHA-256</th>
+              <th scope="col">Slice</th>
+            </tr>
+          </thead>
+          <tbody>
+            {release.files.map((file) => (
+              <tr>
+                <th scope="row" class="font-normal">
+                  <a class="text-accent" href={latestJson(file.path)}>{file.path}</a>
+                </th>
+                <td class="text-muted">{file.schema_name}</td>
+                <td class="numeric">{formatNumber(file.records)}</td>
+                <td class="numeric">{formatBytes(file.bytes)}</td>
+                <td class="numeric">{formatBytes(file.gzip_bytes)}</td>
+                <td>
+                  <span class="num text-[10px] text-muted">{file.sha256.slice(0, 14)}…</span>
+                  <button
+                    type="button"
+                    class="btn btn-sm ml-1"
+                    data-copy={file.sha256}
+                    data-copy-message={`SHA-256 for ${file.path} copied.`}
+                    aria-label={`Copy SHA-256 for ${file.path}`}
+                  >
+                    <Icon name="copy" size={10} />
+                  </button>
+                </td>
+                <td>
+                  <a class="label text-accent no-underline hover:underline" href={latestJson(file.path)}>open</a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="access" class="mt-10" aria-labelledby="access-heading">
+      <SectionHeading
+        title="Three-line access"
+        id="access-heading"
+        meta="DuckDB · Python · curl"
+      />
+      <div class="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[1fr_0.7fr]">
+        <DownloadSnippets links={links} />
+        <aside class="panel p-4">
+          <h3 class="text-[13px]">Release policy</h3>
+          <ul class="mt-2 grid grid-cols-1 gap-2 text-[11px] leading-relaxed text-muted">
+            <li class="border-t border-line pt-2">Release ids and object keys are stable. A release is never rewritten in place.</li>
+            <li class="border-t border-line pt-2">Every JSON slice has a schema name, record count, gzip size, and SHA-256 in the manifest.</li>
+            <li class="border-t border-line pt-2">Parquet is ZSTD-compressed and sorted by <span class="num">(period_date, primary_id)</span>.</li>
+            <li class="border-t border-line pt-2">License and attribution are carried in the slice and shown on the page that renders it.</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="catalog-heading">
+      <SectionHeading title="Catalogue metadata" id="catalog-heading" meta="schema.org/Dataset JSON-LD" />
+      <p class="prose mt-2 text-[12px]">
+        This page carries one <code>schema.org/DataCatalog</code> and one <code>Dataset</code> object
+        per upstream source. The JSON-LD is generated from the same manifest as the visible table.
+      </p>
+      <dl class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Stat label="Release" value={release.release_id} note={formatDateTime(release.generated_at_utc)} />
+        <Stat label="Coverage" value={`${release.coverage.month_count} months`} note={`${formatMonth(release.coverage.start_month)} – ${formatMonth(release.coverage.end_month)}`} />
+        <Stat label="Total gzip" value={formatBytes(release.total_gzip_bytes)} note="manifest total" />
+        <Stat label="Pipeline" value={release.pipeline_git_sha.slice(0, 10)} note="git sha" />
+      </dl>
+    </section>
+  </div>
+</BaseLayout>

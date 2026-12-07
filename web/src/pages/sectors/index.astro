@@ -1,0 +1,80 @@
+---
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import Icon from "../../components/Icon.astro";
+import SectionHeading from "../../components/SectionHeading.astro";
+import Stat from "../../components/Stat.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getRelease, getSectors } from "../../lib/data";
+import { formatInrCr, formatMonth, formatPct, formatUsdMn } from "../../lib/format";
+
+const sectors = getSectors();
+const release = getRelease();
+---
+
+<BaseLayout
+  title="Sectors — FPI, domestic flows and trade | ArthaGraph"
+  description="Browse the sectors covered by the ArthaGraph release, with 12-month FPI and domestic flows, trade realisation, and mapped entity counts."
+  canonicalPath="/sectors/"
+  ogKind="dataset"
+  ogId="sectors"
+  licenses={release.licenses}
+>
+  <div class="page-shell py-8">
+    <Breadcrumbs items={[{ label: "ArthaGraph", href: "/" }, { label: "Sectors" }]} />
+    <header class="mt-4">
+      <h1>Sectors</h1>
+      <p class="prose mt-3">
+        The published sector pack joins NSDL FPI flows, AMFI domestic flows, and mapped TradeStat
+        HSN8 realisation. Every row links to the underlying slice and its provenance ledger.
+      </p>
+    </header>
+
+    <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {sectors.map((sector) => (
+        <a class="panel p-4 no-underline hover:border-line-strong hover:bg-surface-raised" href={`/sector/${sector.slug}/`}>
+          <div class="flex items-start justify-between gap-2">
+            <h2 class="text-[16px]">{sector.canonical_name}</h2>
+            <span class="chip">{sector.metrics.entity_count} entities</span>
+          </div>
+          <p class="mt-2 text-[12px] leading-relaxed text-muted">{sector.description}</p>
+          <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-2">
+            <div>
+              <dt class="label">FPI net 12m</dt>
+              <dd class:list={["num m-0 text-[12px]", sector.metrics.fpi_net_12m_inr_cr < 0 ? "text-outflow" : "text-inflow"]}>
+                {formatInrCr(sector.metrics.fpi_net_12m_inr_cr, true)}
+              </dd>
+            </div>
+            <div>
+              <dt class="label">Domestic net 12m</dt>
+              <dd class:list={["num m-0 text-[12px]", sector.metrics.amfi_net_12m_inr_cr < 0 ? "text-outflow" : "text-inflow"]}>
+                {formatInrCr(sector.metrics.amfi_net_12m_inr_cr, true)}
+              </dd>
+            </div>
+            <div>
+              <dt class="label">Trade exports 12m</dt>
+              <dd class="num m-0 text-[12px]">{formatUsdMn(sector.metrics.trade_export_12m_usd_mn)}</dd>
+            </div>
+            <div>
+              <dt class="label">China import share</dt>
+              <dd class="num m-0 text-[12px] text-warn">{formatPct(sector.metrics.china_import_share_pct)}</dd>
+            </div>
+          </dl>
+          <div class="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2">
+            <span class="label">As of {formatMonth(sector.as_of_month)} · {sector.coverage_months} months</span>
+            <span class="label inline-flex items-center gap-1 text-accent">Open <Icon name="arrow-right" size={10} /></span>
+          </div>
+        </a>
+      ))}
+    </div>
+
+    <section class="mt-10" aria-labelledby="coverage-heading">
+      <SectionHeading title="Coverage" id="coverage-heading" meta="Release-level counts" />
+      <dl class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Stat label="Sectors" value={String(sectors.length)} />
+        <Stat label="Mapped HSN8" value={String(sectors.reduce((sum, sector) => sum + sector.metrics.hsn_count, 0))} />
+        <Stat label="Mapped entities" value={String(sectors.reduce((sum, sector) => sum + sector.metrics.entity_count, 0))} />
+        <Stat label="Snapshot" value={formatMonth(release.coverage.end_month)} />
+      </dl>
+    </section>
+  </div>
+</BaseLayout>

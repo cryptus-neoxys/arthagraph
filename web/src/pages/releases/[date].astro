@@ -1,0 +1,375 @@
+---
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import DownloadSnippets from "../../components/DownloadSnippets.astro";
+import Icon from "../../components/Icon.astro";
+import SectionHeading from "../../components/SectionHeading.astro";
+import Stat from "../../components/Stat.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import {
+  getDataStatusCounts,
+  getHsnSlices,
+  getReleaseByDate,
+  getReleaseLinks,
+  getReleases,
+} from "../../lib/data";
+import {
+  formatBytes,
+  formatDate,
+  formatDateTime,
+  formatMonth,
+  formatNumber,
+} from "../../lib/format";
+import { GITHUB_REPO, LICENSE_DEFINITIONS, SOURCES } from "../../lib/licenses";
+
+export function getStaticPaths() {
+  return getReleases().map((release) => ({
+    params: { date: release.snapshot_date },
+    props: { date: release.snapshot_date },
+  }));
+}
+
+interface Props {
+  date: string;
+}
+
+const { date } = Astro.props as Props;
+const release = getReleaseByDate(date);
+const links = getReleaseLinks(release);
+const hsnSlices = getHsnSlices();
+const statusCounts = getDataStatusCounts();
+const site = Astro.site ?? new URL("https://arthagraph.dev");
+const taxonomySlices = hsnSlices.filter((hsn) => hsn.taxonomy_transitions.length > 0);
+const unitChangeSlices = hsnSlices.filter((hsn) =>
+  hsn.taxonomy_transitions.some((transition) => transition.unit_code_changed),
+);
+const allPass = release.reconciliation.every((check) => check.status === "pass");
+const sourceLabels: Record<string, string> = {
+  nsdl_fpi_sectoral: SOURCES.nsdl.label,
+  amfi_monthly: SOURCES.amfi.label,
+  tradestat_meidb: SOURCES.tradestat.label,
+};
+const citation = `ArthaGraph. (${new Date(release.snapshot_date).getUTCFullYear()}). ArthaGraph data release ${release.release_id} [Data set]. ${site.toString().replace(/\/$/, "")}/releases/${release.snapshot_date}/`;
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "ArthaGraph", item: site.toString() },
+      { "@type": "ListItem", position: 2, name: "Releases", item: new URL("/releases/", site).toString() },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: `Release ${release.snapshot_date}`,
+        item: new URL(`/releases/${release.snapshot_date}/`, site).toString(),
+      },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    name: `ArthaGraph data release ${release.snapshot_date}`,
+    description:
+      "NSDL FPI sector flows, AMFI monthly domestic flows, and DGFT TradeStat partner-level HSN8 trade compiled into a deterministic static release.",
+    url: new URL(`/releases/${release.snapshot_date}/`, site).toString(),
+    identifier: release.release_id,
+    version: release.release_id,
+    datePublished: release.snapshot_date,
+    temporalCoverage: `${release.coverage.start_month}/${release.coverage.end_month}`,
+    spatialCoverage: { "@type": "Place", name: "India" },
+    isAccessibleForFree: true,
+    license: [
+      "https://data.gov.in/government-open-data-license-india",
+      "https://www.nsdl.co.in/",
+    ],
+    creator: { "@type": "Organization", name: "ArthaGraph", url: site.toString() },
+    distribution: [
+      ...release.files.map((file) => ({
+        "@type": "DataDownload",
+        name: file.path,
+        contentUrl: new URL(`/api/v1/${file.path}`, site).toString(),
+        encodingFormat: "application/json",
+      })),
+      {
+        "@type": "DataDownload",
+        name: "fact_trade_hsn.parquet",
+        contentUrl: links.parquet.tradeHsn,
+        encodingFormat: "application/vnd.apache.parquet",
+      },
+      {
+        "@type": "DataDownload",
+        name: "arthagraph.sqlite",
+        contentUrl: links.sqlite,
+        encodingFormat: "application/vnd.sqlite3",
+      },
+      {
+        "@type": "DataDownload",
+        name: "diff.json",
+        contentUrl: links.diff,
+        encodingFormat: "application/json",
+      },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  title={`Data release ${formatDate(release.snapshot_date)} — ${release.release_id} | ArthaGraph`}
+  description={`Human-readable release notes for ArthaGraph ${release.release_id}: coverage, reconciliation, static slice checksums, Parquet, SQLite, and release diff links.`}
+  canonicalPath={`/releases/${release.snapshot_date}/`}
+  ogKind="release"
+  ogId={release.snapshot_date}
+  ogType="article"
+  licenses={release.licenses}
+  generatedAt={release.generated_at_utc}
+  jsonLd={jsonLd}
+>
+  <div class="page-shell py-8">
+    <Breadcrumbs
+      items={[
+        { label: "ArthaGraph", href: "/" },
+        { label: "Releases", href: "/releases/" },
+        { label: formatDate(release.snapshot_date) },
+      ]}
+    />
+
+    <header class="mt-4 flex flex-col gap-5 border-b border-line pb-6 lg:flex-row lg:items-start lg:justify-between">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="chip chip-accent">Data release</span>
+          <span class:list={["chip", allPass ? "chip-inflow" : "chip-warn"]}>
+            {allPass ? "Reconciled" : "Review checks"}
+          </span>
+          <span class="num text-[10px] text-muted">{release.release_id}</span>
+        </div>
+        <h1 class="mt-3">Release {formatDate(release.snapshot_date)}</h1>
+        <p class="prose mt-3">
+          This release compiles {formatMonth(release.coverage.start_month)} through{" "}
+          {formatMonth(release.coverage.end_month)} into a deterministic static snapshot. Every
+          JSON file has a schema name, record count, gzip size, and SHA-256. Parquet, SQLite, and a
+          release diff are published as direct R2 objects.
+        </p>
+        <p class="mt-2 text-[11px] text-muted">
+          Generated {formatDateTime(release.generated_at_utc)} · pipeline{" "}
+          <span class="num text-ink">{release.pipeline_git_sha.slice(0, 12)}</span>
+        </p>
+      </div>
+      <div class="flex flex-col gap-2 lg:items-end">
+        <a class="btn btn-primary" href={`/api/v1/releases/latest.json`}>
+          <Icon name="download" size={13} />
+          Manifest JSON
+        </a>
+        <a class="btn btn-sm" href="/datasets/">
+          <Icon name="database" size={12} />
+          All datasets
+        </a>
+      </div>
+    </header>
+
+    <dl class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Stat label="Coverage" value={`${formatNumber(release.coverage.month_count)} months`} note={`${formatMonth(release.coverage.start_month)} – ${formatMonth(release.coverage.end_month)}`} />
+      <Stat label="Files" value={String(release.files.length)} note={`${formatBytes(release.total_gzip_bytes)} total gzip`} />
+      <Stat label="Sources" value={String(release.coverage.source_ids.length)} note={release.coverage.source_ids.map((id) => sourceLabels[id] ?? id).join(" · ")} />
+      <Stat label="Reconciliation" value={`${release.reconciliation.filter((check) => check.status === "pass").length}/${release.reconciliation.length}`} tone={allPass ? "inflow" : "warn"} note="published vs computed totals" />
+    </dl>
+
+    <section class="mt-10" aria-labelledby="notes-heading">
+      <SectionHeading title="Release notes" id="notes-heading" meta="Human-readable summary" />
+      <div class="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_1fr]">
+        <div class="prose">
+          <p>
+            <strong>Coverage.</strong> {formatNumber(release.coverage.month_count)} monthly periods,
+            starting {formatMonth(release.coverage.start_month)} and ending{" "}
+            {formatMonth(release.coverage.end_month)}. NSDL FPI and AMFI rows are monthly; TradeStat
+            rows are partner-level monthly exports and imports.
+          </p>
+          <p>
+            <strong>Taxonomy hygiene.</strong> {taxonomySlices.length} HSN8 slices carry a recorded
+            taxonomy transition, and {unitChangeSlices.length} record a unit change. Year-on-year
+            values are suppressed when the prior-year unit or taxonomy differs. April 2026 rows are
+            marked provisional in the fixture contract; May 2026 carries revised data.
+          </p>
+          <p>
+            <strong>Data status.</strong> The slice pool contains {statusCounts.final} final,{" "}
+            {statusCounts.provisional} provisional, and {statusCounts.revised} revised monthly
+            observations. Status travels with each sector flow point and remains visible in every
+            chart table.
+          </p>
+          <p>
+            <strong>Build.</strong> The pipeline commit is <span class="num break-all">{release.pipeline_git_sha}</span>.
+            Identical inputs produce identical bytes and checksums. No wall-clock timestamp or
+            random identifier enters a fact row.
+          </p>
+        </div>
+        <div class="panel p-3.5">
+          <h3 class="text-[13px]">What is in this release</h3>
+          <ul class="mt-2 grid grid-cols-1 gap-2">
+            {release.notes.map((note) => (
+              <li class="border-t border-line pt-2 text-[11px] leading-relaxed text-muted">{note}</li>
+            ))}
+            <li class="border-t border-line pt-2 text-[11px] leading-relaxed text-muted">
+              R2 release prefix: <span class="num break-all text-ink">{links.base}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="reconciliation-heading">
+      <SectionHeading
+        title="Reconciliation"
+        id="reconciliation-heading"
+        meta="Published totals vs computed totals"
+      />
+      <div class="table-scroll mt-3">
+        <table class="data-table">
+          <caption>Trade reconciliation checks attached to release {release.release_id}.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Dataset</th>
+              <th scope="col" class="numeric">Published</th>
+              <th scope="col" class="numeric">Computed</th>
+              <th scope="col" class="numeric">Delta</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {release.reconciliation.map((check) => (
+              <tr>
+                <th scope="row" class="font-normal">{check.dataset}</th>
+                <td class="numeric">{check.published_total_usd_mn.toLocaleString("en-IN")} USD mn</td>
+                <td class="numeric">{check.computed_total_usd_mn.toLocaleString("en-IN")} USD mn</td>
+                <td class="numeric">{check.delta_pct.toFixed(2)}%</td>
+                <td>
+                  <span class:list={["chip", check.status === "pass" ? "chip-inflow" : check.status === "warn" ? "chip-warn" : "chip-outflow"]}>
+                    {check.status}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mt-10" id="downloads" aria-labelledby="downloads-heading">
+      <SectionHeading
+        title="Direct R2 downloads"
+        id="downloads-heading"
+        meta="Release-scoped prefix"
+      />
+      <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[
+          { label: "Trade Parquet", href: links.parquet.tradeHsn, note: "fact_trade_hsn.parquet" },
+          { label: "Institutional Parquet", href: links.parquet.institutionalFlows, note: "fact_institutional_flows.parquet" },
+          { label: "Provenance Parquet", href: links.parquet.provenance, note: "meta_provenance.parquet" },
+          { label: "SQLite snapshot", href: links.sqlite, note: "arthagraph.sqlite" },
+          { label: "Release diff", href: links.diff, note: "diff.json" },
+          { label: "Checksums", href: links.checksums, note: "SHA256SUMS" },
+        ].map((artifact) => (
+          <a class="panel min-w-0 p-3 no-underline hover:border-line-strong hover:bg-surface-raised" href={artifact.href} target="_blank" rel="noopener noreferrer">
+            <span class="flex items-center justify-between gap-2">
+              <span class="text-[12px] text-ink">{artifact.label}</span>
+              <Icon name="download" size={13} class="text-accent" />
+            </span>
+            <span class="mt-1 block num text-[10px] text-muted">{artifact.note}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="snippets-heading">
+      <SectionHeading title="Three-line access" id="snippets-heading" meta="DuckDB · Python · curl" />
+      <div class="mt-4">
+        <DownloadSnippets links={links} />
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="files-heading">
+      <SectionHeading
+        title="Static JSON slices"
+        id="files-heading"
+        meta={`${release.files.length} files · ${formatBytes(release.total_gzip_bytes)} gzip`}
+      />
+      <div class="table-scroll mt-3">
+        <table class="data-table">
+          <caption>Static files in release {release.release_id} with checksums.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Path</th>
+              <th scope="col">Schema</th>
+              <th scope="col" class="numeric">Records</th>
+              <th scope="col" class="numeric">Bytes</th>
+              <th scope="col" class="numeric">Gzip</th>
+              <th scope="col">SHA-256</th>
+            </tr>
+          </thead>
+          <tbody>
+            {release.files.map((file) => (
+              <tr>
+                <th scope="row" class="font-normal">
+                  <a class="text-accent" href={`/api/v1/${file.path}`}>{file.path}</a>
+                </th>
+                <td class="text-muted">{file.schema_name}</td>
+                <td class="numeric">{formatNumber(file.records)}</td>
+                <td class="numeric">{formatBytes(file.bytes)}</td>
+                <td class="numeric">{formatBytes(file.gzip_bytes)}</td>
+                <td>
+                  <span class="num text-[10px] text-muted">{file.sha256.slice(0, 14)}…</span>
+                  <button
+                    type="button"
+                    class="btn btn-sm ml-1"
+                    data-copy={file.sha256}
+                    data-copy-message={`SHA-256 for ${file.path} copied.`}
+                    aria-label={`Copy SHA-256 for ${file.path}`}
+                  >
+                    <Icon name="copy" size={10} />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="cite-heading">
+      <SectionHeading title="Cite this release" id="cite-heading" meta="Stable identifier and URL" />
+      <div class="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.4fr_1fr]">
+        <div class="panel p-3.5">
+          <p class="text-[11px] leading-relaxed text-muted">
+            ArthaGraph. ({new Date(release.snapshot_date).getUTCFullYear()}). <em>ArthaGraph data
+            release {release.release_id}</em> [Data set].{" "}
+            <span class="break-all">{site.toString().replace(/\/$/, "")}/releases/{release.snapshot_date}/</span>
+          </p>
+          <button
+            type="button"
+            class="btn btn-sm mt-3"
+            data-copy={citation}
+            data-copy-message="Citation copied."
+          >
+            <Icon name="copy" size={12} />
+            Copy citation
+          </button>
+        </div>
+        <div class="panel p-3.5">
+          <h3 class="text-[13px]">Licensing</h3>
+          <ul class="mt-2 grid grid-cols-1 gap-2">
+            {release.licenses.map((licenseId) => {
+              const license = LICENSE_DEFINITIONS[licenseId];
+              return (
+                <li>
+                  <a class="chip chip-accent" href={license.url} target="_blank" rel="noopener noreferrer">{license.short}</a>
+                  <p class="mt-1 text-[10px] leading-relaxed text-muted">{license.label}</p>
+                </li>
+              );
+            })}
+          </ul>
+          <a class="label mt-2 inline-flex text-accent no-underline hover:underline" href={`${GITHUB_REPO}/issues`} target="_blank" rel="noopener noreferrer">
+            Report an attribution issue
+          </a>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

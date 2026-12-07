@@ -19,10 +19,42 @@ Static Astro consumer site. `wt/web-core` owns this tree except the explore isla
 ## Data
 
 - Read prebuilt `/api/v1` JSON from `web/public/api/v1/` or import built slices at build time.
+- The build-time loader lives in `src/lib/data.ts`. It resolves `PUBLIC_DATA_DIR` (default
+  `../contracts/fixtures/api/v1`) and fails the build on a missing slice. `scripts/publish-data.mjs`
+  copies the JSON tree to the gitignored `public/api/v1/` before dev and build, so browser islands
+  and external consumers share the same static files. `PUBLIC_R2_BASE_URL` overrides the R2 base
+  used for Parquet, SQLite, diff, and checksum links.
 - Never query a live database and never start a database server.
 - Never import DuckDB-WASM here. That is exclusive to the explore island.
 - Treat missing slices as a build error, not as an empty state.
 - Keep `license`, `source_url`, and `snapshot` visible on pages that render facts.
+- Optional AMFI SIP/category fields and nullable entity CIN/LEI are read defensively; absent data
+  is labelled “Not in this release” or “Not published”, never estimated.
+- `WL` and `ALL` partner rows are rendered as World Total and are never treated as a country.
+
+## Implemented surface
+
+- `/` — Cmd/Ctrl+K MiniSearch palette, divergence bento, freshness bar, source ledger.
+- `/sector/[slug]/` — NSDL FPI vs AMFI flows, SIP-absent fund detail, mapped HSN8 realization.
+- `/entity/isin/[isin]/` — mapped sector flows, linked HSN8 curves, evidence links, GitHub CTA.
+- `/c/[slug]/`, `/entities/[isin]/`, `/sectors/[slug]/` — static canonical redirects.
+- `/entity` canonical pages are driven by ISIN; legacy entity URLs remain valid.
+- `/trade/hsn/[code]/` — value, volume, unit-price curves, taxonomy callout, China focus.
+- `/releases/[date]/` and `/datasets/` — notes, checksums, R2 links, DuckDB/Python/curl snippets,
+  schema.org Dataset JSON-LD.
+- `/embed/[type]/[id]/` — chromeless iframe widget with mandatory live backlink and disclaimer.
+- `/sectors/`, `/trade/`, `/entities/`, `/releases/`, `/licenses/` — browse and provenance pages.
+
+Islands:
+
+- `SearchPalette.astro` — MiniSearch is dynamically imported on first use; the 6 KB index is
+  prefetched during idle. No search dependency is in the initial page bundle.
+- `Chart.astro` / `HsnRealizationChart.astro` — uPlot for financial series. Every chart ships a
+  server-rendered data table; window/metric/partner state lives in the query string.
+- `copy.ts` — one event-delegated clipboard handler for all share controls.
+
+`public/_headers` sets immutable caching for `_astro/*`, stale-while-revalidate for HTML and JSON,
+CORS on `/api/v1/*`, and a frame-friendly CSP plus `noindex` for `/embed/*`.
 
 ## Accessibility
 
@@ -37,7 +69,7 @@ Static Astro consumer site. `wt/web-core` owns this tree except the explore isla
 
 ## Design
 
-- Follow `DESIGN.md` once it exists. Do not invent a parallel token system.
+- Follow `DESIGN.md`. Do not invent a parallel token system.
 - Use the `impeccable` skill for layout, hierarchy, and polish reviews.
 - Keep typography and spacing on shared tokens. No one-off hex colors in components.
 - Test at 320 px, 768 px, and desktop widths.

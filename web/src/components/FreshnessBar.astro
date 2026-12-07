@@ -1,0 +1,69 @@
+---
+import { getFreshness } from "../lib/data";
+import { DATA_STATUS_LABELS, formatBytes, formatDate, formatMonth, formatMonthCount } from "../lib/format";
+import Icon from "./Icon.astro";
+
+interface Props {
+  compact?: boolean;
+}
+
+const { compact = false } = Astro.props;
+const freshness = getFreshness();
+const release = freshness.release;
+const allPass = freshness.reconciliationPassed === freshness.reconciliationTotal;
+---
+
+<section
+  class:list={[
+    "panel flex flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2.5",
+    compact ? "text-[11px]" : "text-xs",
+  ]}
+  aria-label="Data freshness and release status"
+  data-freshness
+>
+  <span class="flex items-center gap-2">
+    <span class:list={["status-dot", allPass ? "" : "status-dot-warn"]}></span>
+    <span class="label text-[9px]">Snapshot</span>
+    <span class="num text-ink">{formatDate(release.snapshot_date)}</span>
+  </span>
+
+  <span class="flex items-center gap-2">
+    <span class="label text-[9px]">Coverage</span>
+    <span class="num text-muted">
+      {formatMonth(release.coverage.start_month)} – {formatMonth(release.coverage.end_month)}
+    </span>
+    <span class="text-muted">({formatMonthCount(release.coverage.month_count)})</span>
+  </span>
+
+  <span class="flex items-center gap-2">
+    <span class="label text-[9px]">Sources</span>
+    <span class="num text-muted">{release.coverage.source_ids.length}</span>
+  </span>
+
+  <span class="flex items-center gap-2">
+    <span class="label text-[9px]">Slices</span>
+    <span class="num text-muted">{freshness.fileCount}</span>
+    <span class="text-muted">· {formatBytes(freshness.jsonGzipBytes)} gzip</span>
+  </span>
+
+  <span class="flex items-center gap-2">
+    <span class="label text-[9px]">Reconciliation</span>
+    <span
+      class:list={[
+        "num",
+        allPass ? "text-inflow" : "text-warn",
+      ]}
+    >
+      {freshness.reconciliationPassed}/{freshness.reconciliationTotal} pass
+    </span>
+  </span>
+
+  <span class="chip" title="Latest data status in the snapshot">
+    {DATA_STATUS_LABELS[freshness.latestStatus] ?? freshness.latestStatus}
+  </span>
+
+  <a href={`/releases/${release.snapshot_date}/`} class="ml-auto inline-flex items-center gap-1 font-mono text-[10px] text-accent no-underline hover:underline">
+    Release notes
+    <Icon name="arrow-right" size={12} />
+  </a>
+</section>

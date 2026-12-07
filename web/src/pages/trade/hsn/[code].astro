@@ -1,0 +1,603 @@
+---
+import Breadcrumbs from "../../../components/Breadcrumbs.astro";
+import Chart from "../../../components/Chart.astro";
+import CopyActions from "../../../components/CopyActions.astro";
+import Icon from "../../../components/Icon.astro";
+import SectionHeading from "../../../components/SectionHeading.astro";
+import Stat from "../../../components/Stat.astro";
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import type {
+  ChartMetricDefinition,
+  ChartPayload,
+  ChartRow,
+  ChartSeriesDefinition,
+  ChartTableDefinition,
+} from "../../../lib/chart-types";
+import {
+  getChinaImportSummary,
+  getEntitiesForHsn,
+  getHsnByCode,
+  getHsnCodes,
+  getPartnerSummaries,
+  getSectorsForHsn,
+  getUnitSegments,
+} from "../../../lib/data";
+import {
+  CONCORDANCE_LABELS,
+  formatDate,
+  formatMonth,
+  formatPct,
+  formatQuantity,
+  formatShare,
+  formatUsdMn,
+  formatUsdPerUnit,
+  TAXONOMY_LABELS,
+  unitLabel,
+} from "../../../lib/format";
+import { GITHUB_REPO } from "../../../lib/licenses";
+import { partnerName } from "../../../lib/partners";
+
+interface Props {
+  code: string;
+}
+
+export function getStaticPaths() {
+  return getHsnCodes().map((code) => ({
+    params: { code },
+    props: { code },
+  }));
+}
+
+const { code } = Astro.props as Props;
+const hsn = getHsnByCode(code);
+const site = Astro.site ?? new URL("https://arthagraph.dev");
+const latest = hsn.timeseries.at(-1) ?? null;
+const sectors = getSectorsForHsn(hsn);
+const entities = getEntitiesForHsn(hsn);
+const imports = getPartnerSummaries(hsn, "import");
+const exports = getPartnerSummaries(hsn, "export");
+const china = getChinaImportSummary(hsn);
+const existingCodes = new Set(getHsnCodes());
+const transitions = hsn.taxonomy_transitions.filter((transition) =>
+  transition.effective_from.startsWith("2026-04"),
+);
+const otherTransitions = hsn.taxonomy_transitions.filter(
+  (transition) => !transition.effective_from.startsWith("2026-04"),
+);
+const partnerOptions = [...imports, ...exports]
+  .filter((partner, index, list) => list.findIndex((item) => item.code === partner.code) === index)
+  .filter((partner) => !partner.isWorld)
+  .sort((a, b) => a.label.localeCompare(b.label, "en"));
+const defaultPartner = partnerOptions.find((partner) => partner.code === "CN")?.code ?? partnerOptions[0]?.code ?? "";
+
+const segments = getUnitSegments(hsn);
+const chartRows: ChartRow[] = hsn.timeseries.map((point) => {
+  const row: ChartRow = {
+    month: point.month,
+    export_value: point.export_value_usd_mn,
+    import_value: point.import_value_usd_mn,
+  };
+  const unit = point.unit_code;
+  row[`export_price_${unit}`] = point.export_unit_price_usd;
+  row[`import_price_${unit}`] = point.import_unit_price_usd;
+  row[`export_qty_${unit}`] = point.export_quantity;
+  row[`import_qty_${unit}`] = point.import_quantity;
+  return row;
+});
+
+const priceSeries: ChartSeriesDefinition[] = segments.flatMap((segment, index) => [
+  {
+    key: `export_price_${segment.unitCode}`,
+    label: `Export · ${unitLabel(segment.unitCode)}`,
+    color: "inflow",
+    dashed: index > 0,
+  },
+  {
+    key: `import_price_${segment.unitCode}`,
+    label: `Import · ${unitLabel(segment.unitCode)}`,
+    color: "outflow",
+    dashed: index > 0,
+  },
+]);
+
+const volumeSeries: ChartSeriesDefinition[] = segments.flatMap((segment, index) => [
+  {
+    key: `export_qty_${segment.unitCode}`,
+    label: `Export · ${unitLabel(segment.unitCode)}`,
+    color: "inflow",
+    dashed: index > 0,
+  },
+  {
+    key: `import_qty_${segment.unitCode}`,
+    label: `Import · ${unitLabel(segment.unitCode)}`,
+    color: "outflow",
+    dashed: index > 0,
+  },
+]);
+
+const valueMetric: ChartMetricDefinition = {
+  id: "value",
+  label: "Value",
+  unit: "USD million · monthly",
+  zeroBaseline: true,
+  series: [
+    { key: "export_value", label: "Exports", color: "inflow" },
+    { key: "import_value", label: "Imports", color: "outflow" },
+  ],
+};
+
+const priceMetric: ChartMetricDefinition = {
+  id: "unit_price",
+  label: "Unit price",
+  unit: "USD per reported unit",
+  zeroBaseline: false,
+  series: priceSeries,
+};
+
+const volumeMetric: ChartMetricDefinition = {
+  id: "volume",
+  label: "Volume",
+  unit: `Reported units · ${segments.map((segment) => unitLabel(segment.unitCode)).join(" / ")}`,
+  zeroBaseline: true,
+  series: volumeSeries,
+};
+
+const chartPayload: ChartPayload = {
+  rows: chartRows,
+  metrics: [valueMetric, volumeMetric, priceMetric],
+  defaultMetric: "value",
+  defaultWindow: "12m",
+  marker: transitions[0]
+    ? { date: transitions[0].effective_from, label: "ITC-HS 2026" }
+    : null,
+};
+
+const chartTable: ChartTableDefinition = {
+  caption: `${hsn.hsn_code} monthly export/import value, quantity, unit price, and YoY comparability.`,
+  columns: [
+    { label: "Month" },
+    { label: "Exports", numeric: true },
+    { label: "Imports", numeric: true },
+    { label: "Export qty", numeric: true },
+    { label: "Import qty", numeric: true },
+    { label: "Unit" },
+    { label: "Export price", numeric: true },
+    { label: "Import price", numeric: true },
+    { label: "Export YoY", numeric: true },
+    { label: "Import YoY", numeric: true },
+  ],
+  rows: hsn.timeseries.map((point) => ({
+    month: point.month,
+    cells: [
+      formatMonth(point.month),
+      formatUsdMn(point.export_value_usd_mn),
+      formatUsdMn(point.import_value_usd_mn),
+      formatQuantity(point.export_quantity, point.unit_code),
+      formatQuantity(point.import_quantity, point.unit_code),
+      unitLabel(point.unit_code),
+      formatUsdPerUnit(point.export_unit_price_usd, point.unit_code),
+      formatUsdPerUnit(point.import_unit_price_usd, point.unit_code),
+      point.comparable_yoy && point.yoy_export_pct !== null
+        ? formatPct(point.yoy_export_pct, true)
+        : "n/c",
+      point.comparable_yoy && point.yoy_import_pct !== null
+        ? formatPct(point.yoy_import_pct, true)
+        : "n/c",
+    ],
+  })),
+};
+
+const netLatest =
+  latest === null ? null : latest.export_value_usd_mn - latest.import_value_usd_mn;
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "ArthaGraph", item: site.toString() },
+      { "@type": "ListItem", position: 2, name: "Trade", item: new URL("/trade/", site).toString() },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: `HS ${hsn.hsn_code}`,
+        item: new URL(`/trade/hsn/${hsn.hsn_code}/`, site).toString(),
+      },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    name: `HSN8 ${hsn.hsn_code} — ${hsn.description}`,
+    description: hsn.description,
+    url: new URL(`/trade/hsn/${hsn.hsn_code}/`, site).toString(),
+    identifier: hsn.hsn_code,
+    temporalCoverage: `${hsn.timeseries[0]?.month ?? ""}/${hsn.as_of_month}`,
+    spatialCoverage: { "@type": "Place", name: "India" },
+    isAccessibleForFree: true,
+    license: "https://data.gov.in/government-open-data-license-india",
+    creator: { "@type": "Organization", name: "ArthaGraph", url: site.toString() },
+  },
+];
+---
+
+<BaseLayout
+  title={`HS ${hsn.hsn_code} — ${hsn.description} | ArthaGraph`}
+  description={`Monthly volume, USD value, partner-country breakdown, and China landed-price context for HSN8 ${hsn.hsn_code}. Snapshot ${hsn.as_of_month}.`}
+  canonicalPath={`/trade/hsn/${hsn.hsn_code}/`}
+  ogKind="hsn"
+  ogId={hsn.hsn_code}
+  ogType="article"
+  licenses={hsn.licenses}
+  provenanceIds={hsn.provenance_ids}
+  generatedAt={hsn.generated_at_utc}
+  jsonLd={jsonLd}
+>
+  <div class="page-shell py-8">
+    <Breadcrumbs
+      items={[
+        { label: "ArthaGraph", href: "/" },
+        { label: "Trade", href: "/trade/" },
+        { label: `HS ${hsn.hsn_code}` },
+      ]}
+    />
+
+    <header class="mt-4 grid grid-cols-1 gap-6 border-b border-line pb-6 lg:grid-cols-[1.4fr_0.6fr] lg:items-start">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="chip chip-accent">HSN8</span>
+          <span class="chip">Chapter {hsn.chapter}</span>
+          <span class="chip">{TAXONOMY_LABELS[hsn.hs_taxonomy] ?? hsn.hs_taxonomy}</span>
+          <span class="chip">{unitLabel(hsn.unit_code)}</span>
+          <span class="label">As of {formatMonth(hsn.as_of_month)}</span>
+          <span class="label">{hsn.coverage_months} months</span>
+        </div>
+        <h1 class="mt-3">
+          <span class="num text-accent">HS {hsn.hsn_code}</span>
+        </h1>
+        <p class="mt-2 max-w-[72ch] text-[14px] leading-relaxed text-muted">{hsn.description}</p>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          {sectors.map((sector) => (
+            <a class="chip no-underline" href={`/sector/${sector.slug}/`}>{sector.canonical_name}</a>
+          ))}
+        </div>
+      </div>
+      <div class="flex flex-col gap-2 lg:items-end">
+        <CopyActions
+          url={new URL(`/trade/hsn/${hsn.hsn_code}/`, site).toString()}
+          embedUrl={new URL(`/embed/hsn/${hsn.hsn_code}/`, site).toString()}
+          title={`HS ${hsn.hsn_code} trade`}
+        />
+        <div class="flex flex-wrap gap-1.5 lg:justify-end">
+          <a class="btn btn-sm" href={`/api/v1/hsn/${hsn.hsn_code}.json`}>
+            <Icon name="download" size={12} />
+            JSON slice
+          </a>
+          <button type="button" class="btn btn-sm" data-copy-current data-copy-message="Filtered URL copied.">
+            <Icon name="link" size={12} />
+            Copy filtered URL
+          </button>
+        </div>
+      </div>
+    </header>
+
+    {transitions.length > 0 && (
+      <section class="mt-6 border border-warn/50 bg-warn/5 p-3.5" aria-labelledby="taxonomy-callout-heading">
+        <div class="flex items-start gap-2.5">
+          <Icon name="alert" size={16} class="mt-0.5 shrink-0 text-warn" />
+          <div class="min-w-0">
+            <h2 id="taxonomy-callout-heading" class="text-[13px] text-warn">
+              April 2026 taxonomy / unit-change callout
+            </h2>
+            {transitions.map((transition) => (
+              <div class="mt-1.5">
+                <p class="text-[11px] leading-relaxed text-muted">
+                  <strong class="text-ink">{CONCORDANCE_LABELS[transition.change_type] ?? transition.change_type}</strong>
+                  {" "}effective {formatDate(transition.effective_from)}: {transition.notes}
+                </p>
+                <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted">
+                  <span>{TAXONOMY_LABELS[transition.from_taxonomy]} → {TAXONOMY_LABELS[transition.to_taxonomy]}</span>
+                  {transition.unit_code_changed && <span class="chip chip-warn">Unit changed</span>}
+                  {transition.predecessor_codes.length > 0 && (
+                    <span>
+                      Predecessor: {transition.predecessor_codes.map((predecessor) =>
+                        existingCodes.has(predecessor) ? (
+                          <a class="num text-accent" href={`/trade/hsn/${predecessor}/`}>{predecessor}</a>
+                        ) : (
+                          <span class="num">{predecessor}</span>
+                        ),
+                      )}
+                    </span>
+                  )}
+                  {transition.successor_codes.length > 0 && (
+                    <span>
+                      Successor: {transition.successor_codes.map((successor) =>
+                        existingCodes.has(successor) ? (
+                          <a class="num text-accent" href={`/trade/hsn/${successor}/`}>{successor}</a>
+                        ) : (
+                          <span class="num">{successor}</span>
+                        ),
+                      )}
+                    </span>
+                  )}
+                </p>
+              </div>
+            ))}
+            <p class="mt-2 text-[10px] leading-relaxed text-muted">
+              Year-on-year values are suppressed across mismatched unit codes. The chart and table
+              mark non-comparable rows with <span class="num">n/c</span>.
+            </p>
+          </div>
+        </div>
+      </section>
+    )}
+
+    <dl class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Stat label="Export value" value={formatUsdMn(latest?.export_value_usd_mn ?? 0)} tone="inflow" note={latest ? formatMonth(latest.month) : "—"} />
+      <Stat label="Import value" value={formatUsdMn(latest?.import_value_usd_mn ?? 0)} tone="outflow" note={latest ? formatMonth(latest.month) : "—"} />
+      <Stat
+        label="Net balance"
+        value={formatUsdMn(netLatest ?? 0, true)}
+        tone={(netLatest ?? 0) >= 0 ? "inflow" : "outflow"}
+        note="Latest month"
+      />
+      <Stat
+        label="Export / import price"
+        value={`${formatUsdPerUnit(latest?.export_unit_price_usd ?? null, hsn.unit_code)} / ${formatUsdPerUnit(latest?.import_unit_price_usd ?? null, hsn.unit_code)}`}
+        note={`per ${unitLabel(hsn.unit_code)}`}
+      />
+    </dl>
+
+    <section class="mt-10" aria-labelledby="series-heading">
+      <SectionHeading
+        title="Monthly series"
+        id="series-heading"
+        meta="Value, volume, and unit price · export vs import"
+      />
+      <div class="mt-3">
+        <Chart
+          id={`hsn-${hsn.hsn_code}-series`}
+          title={`HS ${hsn.hsn_code} monthly trade`}
+          summary="Exports and imports in USD value, reported quantity, and unit price. A unit change splits the volume and price series; no comparison is drawn across mismatched units."
+          payload={chartPayload}
+          table={chartTable}
+          height={300}
+        />
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="partners-heading">
+      <SectionHeading
+        title="Partner breakdown"
+        id="partners-heading"
+        meta="12-month totals · partner rows summarise published months"
+      />
+      <div class="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.1fr_1fr]">
+        <div class="panel border-warn/40 bg-warn/5 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="chip chip-warn">China import focus</span>
+            <span class="label">Landed price = declared unit price</span>
+          </div>
+          {china.show ? (
+            <>
+              <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+                <div>
+                  <p class="label">Share of import value</p>
+                  <p class="num mt-0.5 text-[20px] text-warn">{formatShare(china.sharePct)}</p>
+                </div>
+                <div>
+                  <p class="label">China landed price</p>
+                  <p class="num mt-0.5 text-[20px] text-ink">
+                    {formatUsdPerUnit(china.landedPriceUsd, china.unitCode)}
+                  </p>
+                </div>
+              </div>
+              <div class="mt-3 h-1 w-full bg-line" aria-hidden="true">
+                <div class="h-full bg-warn" style={`width:${Math.min(100, Math.max(0, china.sharePct ?? 0))}%`}></div>
+              </div>
+              <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[10px]">
+                <div>
+                  <dt class="label">All-source import price</dt>
+                  <dd class="num m-0 text-ink">{formatUsdPerUnit(china.averageImportPriceUsd, china.unitCode)}</dd>
+                </div>
+                <div>
+                  <dt class="label">China vs all-source</dt>
+                  <dd class="num m-0 text-warn">{formatPct(china.premiumPct, true)}</dd>
+                </div>
+              </dl>
+              <p class="mt-2 text-[10px] leading-relaxed text-muted">
+                China import value {formatUsdMn(china.valueUsdMn ?? 0)} over the 12-month partner
+                window. The comparison uses quantity-weighted reported prices and never crosses a
+                unit change.
+              </p>
+            </>
+          ) : (
+            <p class="mt-3 text-[11px] text-muted">
+              No China import row appears in this slice. The partner tables below still list every
+              published row.
+            </p>
+          )}
+        </div>
+
+        <div class="panel p-3.5" data-partner-section>
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <label for="partner-focus" class="label block">Focus a partner row</label>
+              <select
+                id="partner-focus"
+                class="mt-1 min-h-8 border border-line bg-surface px-2 font-mono text-[11px] text-ink"
+              >
+                {partnerOptions.map((partner) => (
+                  <option value={partner.code} selected={partner.code === defaultPartner}>
+                    {partner.label} ({partner.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p class="label max-w-[24ch] text-right" data-partner-note>
+              {defaultPartner ? `Focused: ${partnerName(defaultPartner)}` : "No partner rows"}
+            </p>
+          </div>
+          <p class="mt-3 text-[10px] leading-relaxed text-muted">
+            The focus updates <code>?partner=</code> in the URL and highlights matching rows in
+            both flows. It does not filter or reweight the published series.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {[
+          { title: "Imports", rows: imports, direction: "import" as const },
+          { title: "Exports", rows: exports, direction: "export" as const },
+        ].map((table) => (
+          <div class="panel overflow-hidden">
+            <div class="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2">
+              <h3 class="text-[13px]">{table.title}</h3>
+              <span class="label">12 months · {table.direction}</span>
+            </div>
+            <div class="table-scroll" data-partner-section>
+              <table class="data-table">
+                <caption>{table.title} by partner for HSN8 {hsn.hsn_code}, sorted by value.</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Partner</th>
+                    <th scope="col">Code</th>
+                    <th scope="col" class="numeric">Share</th>
+                    <th scope="col" class="numeric">Value</th>
+                    <th scope="col" class="numeric">Quantity</th>
+                    <th scope="col" class="numeric">Landed price</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {table.rows.map((partner) => (
+                    <tr
+                      data-partner-row={partner.code}
+                      class:list={[
+                        table.direction === "import" && partner.code === "CN" ? "is-focused" : "",
+                      ]}
+                    >
+                      <th scope="row" class="font-normal">
+                        {partner.label}
+                        {partner.isWorld && <span class="ml-1 text-muted">(world)</span>}
+                      </th>
+                      <td class="num">{partner.code}</td>
+                      <td class="numeric">{formatShare(partner.sharePct)}</td>
+                      <td class="numeric">{formatUsdMn(partner.valueUsdMn)}</td>
+                      <td class="numeric">
+                        {formatQuantity(partner.quantity, partner.unitCode)}
+                      </td>
+                      <td class="numeric">
+                        {formatUsdPerUnit(partner.unitPriceUsd, partner.unitCode)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="linked-entities-heading">
+      <SectionHeading
+        title="Linked listed entities"
+        id="linked-entities-heading"
+        meta={`${entities.length} registry rows`}
+        href={GITHUB_REPO}
+        action="Fix or add mapping"
+      />
+      <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {entities.map((entity) => (
+          <a class="panel p-3 no-underline hover:border-line-strong hover:bg-surface-raised" href={`/entity/isin/${entity.isin}/`}>
+            <span class="flex items-baseline justify-between gap-2">
+              <span class="text-[12px] text-ink">{entity.display_name}</span>
+              <span class="num text-[10px] text-accent">{entity.isin}</span>
+            </span>
+            <span class="mt-1 block text-[10px] text-muted">
+              {entity.exposures.length} evidence rows · {entity.listing_status}
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    {otherTransitions.length > 0 && (
+      <section class="mt-10" aria-labelledby="other-transitions-heading">
+        <SectionHeading title="Other taxonomy transitions" id="other-transitions-heading" meta="Recorded beside the current schedule" />
+        <div class="table-scroll mt-3">
+          <table class="data-table">
+            <caption>Taxonomy transitions attached to HSN8 {hsn.hsn_code}.</caption>
+            <thead>
+              <tr>
+                <th scope="col">Effective</th>
+                <th scope="col">Change</th>
+                <th scope="col">From</th>
+                <th scope="col">To</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {otherTransitions.map((transition) => (
+                <tr>
+                  <td>{formatDate(transition.effective_from)}</td>
+                  <td>{CONCORDANCE_LABELS[transition.change_type] ?? transition.change_type}</td>
+                  <td>{TAXONOMY_LABELS[transition.from_taxonomy]}</td>
+                  <td>{TAXONOMY_LABELS[transition.to_taxonomy]}</td>
+                  <td class="wrap-cell whitespace-normal">{transition.notes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
+
+    <section class="mt-10" aria-labelledby="hsn-notes-heading">
+      <SectionHeading title="Method notes" id="hsn-notes-heading" meta="From the HSN slice" />
+      <ul class="mt-3 grid max-w-[80ch] gap-2 text-[11px] leading-relaxed text-muted">
+        {hsn.notes.map((note) => (
+          <li class="border-t border-line pt-2">{note}</li>
+        ))}
+        <li class="border-t border-line pt-2">
+          Partner values are monthly TradeStat rows aggregated over the published 12-month window.
+          World totals are labelled, never treated as a country.
+        </li>
+      </ul>
+    </section>
+  </div>
+
+  <script>
+    const partnerSelect = document.getElementById("partner-focus") as HTMLSelectElement | null;
+    if (partnerSelect) {
+      const sections = document.querySelectorAll<HTMLElement>("[data-partner-section]");
+      const note = document.querySelector<HTMLElement>("[data-partner-note]");
+      const select = partnerSelect;
+      const allowed = new Set([...select.options].map((option) => option.value));
+      const initial = (new URLSearchParams(window.location.search).get("partner") ?? "CN").toUpperCase();
+      const value = allowed.has(initial) ? initial : select.value;
+
+      function applyPartner(code: string, write: boolean): void {
+        sections.forEach((section) => {
+          section.querySelectorAll<HTMLElement>("[data-partner-row]").forEach((row) => {
+            const rowCode = (row.dataset.partnerRow ?? "").toUpperCase();
+            row.classList.toggle("is-focused", rowCode === code);
+          });
+        });
+        if (note) {
+          const option = [...select.options].find((candidate) => candidate.value === code);
+          note.textContent = option ? `Focused: ${option.text}` : `Focused: ${code}`;
+        }
+        if (write) {
+          const url = new URL(window.location.href);
+          url.searchParams.set("partner", code);
+          window.history.replaceState(null, "", url);
+        }
+      }
+
+      select.value = value;
+      applyPartner(value, false);
+      select.addEventListener("change", () => applyPartner(select.value, true));
+    }
+  </script>
+</BaseLayout>

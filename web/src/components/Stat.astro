@@ -1,0 +1,28 @@
+---
+interface Props {
+  label: string;
+  value: string;
+  note?: string;
+  tone?: "ink" | "muted" | "inflow" | "outflow" | "warn" | "accent";
+  valueClass?: string;
+}
+
+const { label, value, note, tone = "ink", valueClass = "" } = Astro.props;
+
+const toneClass: Record<NonNullable<Props["tone"]>, string> = {
+  ink: "text-ink",
+  muted: "text-muted",
+  inflow: "text-inflow",
+  outflow: "text-outflow",
+  warn: "text-warn",
+  accent: "text-accent",
+};
+---
+
+<div class="min-w-0 border-t border-line pt-2">
+  <dt class="label">{label}</dt>
+  <dd class={`num m-0 mt-1 text-[15px] leading-tight ${toneClass[tone]} ${valueClass}`}>
+    {value}
+  </dd>
+  {note && <p class="mt-1 text-[10px] leading-relaxed text-muted">{note}</p>}
+</div>

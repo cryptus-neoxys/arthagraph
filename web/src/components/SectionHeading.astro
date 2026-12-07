@@ -1,0 +1,29 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+  title: string;
+  id?: string;
+  meta?: string;
+  href?: string;
+  action?: string;
+}
+
+const { title, id, meta, href, action } = Astro.props;
+---
+
+<div class="section-rule">
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <h2 id={id}>{title}</h2>
+    {meta && <span class="label">{meta}</span>}
+  </div>
+  {
+    href && action && (
+      <a class="label inline-flex items-center gap-1 text-accent no-underline hover:underline" href={href}>
+        {action}
+        <Icon name="arrow-right" size={12} />
+      </a>
+    )
+  }
+  <slot name="action" />
+</div>

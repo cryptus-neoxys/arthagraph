@@ -1,0 +1,89 @@
+---
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import SectionHeading from "../../components/SectionHeading.astro";
+import Stat from "../../components/Stat.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getEntities, getRelease, getSectorsForEntity } from "../../lib/data";
+import { LISTING_STATUS_LABELS } from "../../lib/format";
+
+const entities = getEntities();
+const release = getRelease();
+const withCin = entities.filter((entity) => entity.cin?.trim()).length;
+---
+
+<BaseLayout
+  title="Entities — mapped listed companies | ArthaGraph"
+  description="Browse listed entities with human-reviewed sector and HSN8 mappings, nullable CIN handling, and evidence links."
+  canonicalPath="/entities/"
+  ogKind="dataset"
+  ogId="entities"
+  licenses={release.licenses}
+>
+  <div class="page-shell py-8">
+    <Breadcrumbs items={[{ label: "ArthaGraph", href: "/" }, { label: "Entities" }]} />
+    <header class="mt-4">
+      <h1>Entities</h1>
+      <p class="prose mt-3">
+        Every entity row is human-reviewed in the registry. ISINs are canonical; CINs are nullable
+        when a verified company identifier is not published. Entity-to-HSN mappings require an
+        evidence URL before they enter a release.
+      </p>
+    </header>
+
+    <dl class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <Stat label="Entities" value={String(entities.length)} />
+      <Stat label="With CIN" value={String(withCin)} note="nullable field" />
+      <Stat label="With evidence" value={String(entities.filter((entity) => entity.exposures.length > 0).length)} />
+      <Stat label="Snapshot" value={release.snapshot_date} />
+    </dl>
+
+    <section class="mt-10" aria-labelledby="entity-index-heading">
+      <SectionHeading title="Entity index" id="entity-index-heading" meta="ISIN, CIN state, mapped HSN8" />
+      <div class="table-scroll mt-3">
+        <table class="data-table">
+          <caption>Listed entities in the current static release.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Entity</th>
+              <th scope="col">ISIN</th>
+              <th scope="col">CIN</th>
+              <th scope="col">Listing</th>
+              <th scope="col">Sectors</th>
+              <th scope="col" class="numeric">HSN8</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entities.map((entity) => {
+              const sectors = getSectorsForEntity(entity);
+              return (
+                <tr>
+                  <th scope="row" class="font-normal">
+                    <a class="text-ink" href={`/entity/isin/${entity.isin}/`}>{entity.display_name}</a>
+                  </th>
+                  <td><a class="text-accent" href={`/entity/isin/${entity.isin}/`}>{entity.isin}</a></td>
+                  <td class:list={entity.cin ? "num" : "text-muted"}>{entity.cin?.trim() || "Not published"}</td>
+                  <td>{LISTING_STATUS_LABELS[entity.listing_status] ?? entity.listing_status}</td>
+                  <td>
+                    {sectors.map((sector) => (
+                      <a class="mr-2 text-accent no-underline hover:underline" href={`/sector/${sector.slug}/`}>{sector.canonical_name}</a>
+                    ))}
+                  </td>
+                  <td class="numeric">{entity.hsn_codes.length}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="registry-note-heading">
+      <SectionHeading title="Registry note" id="registry-note-heading" meta="Human review is the gate" />
+      <p class="prose mt-3 text-[12px]">
+        Draft mappings never ship. A mapping enters this index only after a reviewer records an
+        evidence URL and a confidence value. CIN and LEI remain nullable; the site uses an em dash
+        and the label <span class="num">Not published</span> instead of guessing an identifier.
+      </p>
+    </section>
+  </div>
+</BaseLayout>
