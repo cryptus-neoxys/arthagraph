@@ -21,6 +21,7 @@ fmt:
 test:
     @if [ -f pyproject.toml ]; then uv run pytest; fi
     @if [ -d mcp ]; then pnpm --filter mcp test; fi
+    @if [ -f web/package.json ]; then pnpm --filter web test; fi
 
 # Regenerate frozen JSON Schemas from Pydantic models
 schemas:

@@ -12,21 +12,24 @@ pages, saved HTML artifacts, and parser tests. It does not write Gold data.
 
 The portal serves one report per request: US dollar million (`ddReportVal=1`),
 quantity (`2`), or rupee crore (`3`). Fetch downloads all three and the parser
-merges them by row key. It refuses periods spanning more than one calendar month
-so `published_grand_totals` cannot collide across periods.
+merges them by row key. A multi-month range is split into one manifest per
+calendar month so `published_grand_totals` never collide across periods.
 
 ## Fetch contract
 
 `fetch.py` uses one `httpx.Client` per run so Laravel session cookies survive.
 Each POST is preceded by a fresh GET for `input[name="_token"]`; a token is never
-reused. Requests wait at least four seconds plus jitter, retry at most twice on
-transport or 5xx failures, and never run in parallel.
+reused. A 419 on the POST re-fetches the form and retries with a new token.
+Requests wait at least four seconds plus jitter, retry at most twice on
+transport, 408/425/429, or 5xx failures, and never run in parallel.
 
 `fetch_checkpoint.json` records completed downloads by task key and SHA-256. A
-rerun skips every page whose bytes still match. Successful runs write
-`meidb_<start>_<end>.json`, which lists each HTML page, its report kind, page
-kind, period, flow, and checksum. `parse()` accepts that manifest or a single
-HTML page with an optional `<stem>.meta.json` sidecar.
+rerun skips every page whose bytes still match. `fetch_many()` processes a range
+month by month and writes one completed-month manifest
+`meidb_<month-start>_<month-end>.json` before starting the next month, so a
+mid-run failure leaves every completed month stageable and resumes from the
+first missing page. `parse()` accepts each monthly manifest or a single HTML
+page with an optional `<stem>.meta.json` sidecar.
 
 `--probe` makes one request and prints exactly:
 
@@ -37,7 +40,9 @@ HTML page with an optional `<stem>.meta.json` sidecar.
 The CLI loads unique 8-digit `hsn_code` values from
 `registry/hsn_to_entity/*.yaml` for partner splits by default. `--hsn` overrides
 that list. `--latest` reads the portal's published range and fetches the newest
-month; `--start` and `--end` must span one calendar month.
+month. `--start` and `--end` accept an inclusive multi-month window for a manual
+historical backfill; each completed month gets its own manifest. A failed run
+exits non-zero with a JSON error and resumes from the checkpoint on the next run.
 
 ## Parser invariants
 

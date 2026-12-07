@@ -6,6 +6,7 @@
     "dev": "node scripts/publish-data.mjs && astro dev",
     "build": "node scripts/publish-data.mjs && astro build",
     "preview": "astro preview",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
     "typecheck": "astro check"
   },
   "dependencies": {

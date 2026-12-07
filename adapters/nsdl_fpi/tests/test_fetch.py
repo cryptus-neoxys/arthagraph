@@ -7,6 +7,7 @@ import json
 import os
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -17,6 +18,7 @@ from adapters.nsdl_fpi.fetch import (
     FetchError,
     NsdlFpiAdapter,
     PoliteRateLimiter,
+    ReportLink,
     parse_selection_page,
     probe,
 )
@@ -347,3 +349,82 @@ def test_output_is_not_written_outside_requested_directory(tmp_path: Path) -> No
         artifact.path.name,
         artifact.path.name + ".meta.json",
     }
+
+
+def test_fetch_range_downloads_every_report_in_the_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _client(httpx.MockTransport(lambda request: httpx.Response(200, text="ok")))
+    adapter = _adapter(client)
+    links = parse_selection_page(SELECTION_HTML)
+    monkeypatch.setattr(adapter, "discover", lambda: links)
+    downloaded: list[date] = []
+
+    def fake_download(link: ReportLink, out_dir: Path) -> SimpleNamespace:
+        downloaded.append(link.period_end)
+        return SimpleNamespace(path=Path(out_dir) / f"{link.period_end}.html", sha256="0" * 64)
+
+    monkeypatch.setattr(adapter, "download", fake_download)
+    try:
+        results = adapter.fetch_range(date(2025, 1, 1), date(2026, 12, 31), tmp_path)
+    finally:
+        adapter.close()
+
+    assert downloaded == [date(2025, 7, 31), date(2026, 11, 15), date(2026, 11, 30)]
+    assert [link.period_end for link, _ in results] == downloaded
+
+
+def test_cli_range_prints_every_artifact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    links = parse_selection_page(SELECTION_HTML)
+
+    class FakeAdapter:
+        def __init__(self, **_kwargs: object) -> None:
+            pass
+
+        def __enter__(self) -> FakeAdapter:
+            return self
+
+        def __exit__(self, *_exc: object) -> bool:
+            return False
+
+        def fetch_range(
+            self, start: date, end: date, out_dir: Path
+        ) -> tuple[tuple[ReportLink, SimpleNamespace], ...]:
+            assert (start, end) == (date(2025, 1, 1), date(2026, 12, 31))
+            link = links[date(2026, 11, 30)]
+            return (
+                (
+                    link,
+                    SimpleNamespace(
+                        path=Path(out_dir) / "report.html",
+                        sha256="a" * 64,
+                        size_bytes=1,
+                    ),
+                ),
+            )
+
+    monkeypatch.setattr(fetch_module, "NsdlFpiAdapter", FakeAdapter)
+    exit_code = fetch_module.main(
+        [
+            "--start",
+            "2025-01-01",
+            "--end",
+            "2026-12-31",
+            "--out-dir",
+            str(tmp_path),
+        ]
+    )
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is True
+    assert payload["count"] == 1
+    assert payload["artifacts"][0]["period_end"] == "2026-11-30"
+
+
+def test_cli_range_requires_both_bounds() -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        fetch_module.main(["--start", "2025-01-01"])
+    assert excinfo.value.code == 2

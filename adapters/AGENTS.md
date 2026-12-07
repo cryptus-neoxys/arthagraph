@@ -35,8 +35,9 @@ Adapters produce Bronze or Silver outputs only. The pipeline owns Gold Parquet, 
 
 ## Fetching
 
-- Make one logical request per invocation. Use a clear User-Agent with the repository URL and a contact address.
-- Set explicit timeouts. Retry at most twice, with backoff, and only after a transient network or 5xx failure.
+- Automated ingest makes one logical period per invocation. A manual historical backfill may pass `--start` and `--end`; it must reuse one rate limiter and one checkpoint, write one manifest per completed period, and stop cleanly on the first failure so a rerun resumes.
+- Use a clear User-Agent with the repository URL and a contact address.
+- Set explicit timeouts. Retry at most twice, with backoff, and only after a transient network, 408/425/429, or 5xx failure.
 - Never run parallel crawls against a portal. Never bypass authentication, captchas, or rate limits.
 - Cache downloads under `raw_cache/` and reuse them for offline tests.
 - `just probe` is a manual single-request check. Do not call live portals from unit tests or CI.

@@ -49,6 +49,7 @@ from arthagraph_contracts import (
     FACT_TRADE_HSN_TABLE,
     META_PROVENANCE_TABLE,
     ConfidenceFlag,
+    DataStatus,
     FactInstitutionalFlow,
     FactTradeHsn,
     LicenseId,
@@ -73,6 +74,11 @@ TRADESTAT_SOURCE_ID: Final = "tradestat_meidb"
 DEFAULT_PARSER_VERSION: Final = "0.1.0"
 
 _MIN_DATETIME: Final = datetime.min.replace(tzinfo=UTC)
+_STATUS_PRECEDENCE: Final[dict[DataStatus, int]] = {
+    DataStatus.PROVISIONAL: 0,
+    DataStatus.FINAL: 1,
+    DataStatus.REVISED: 2,
+}
 
 SOURCE_AUTHORITY_FALLBACK: Final[dict[str, str]] = {
     NSDL_SOURCE_ID: NSDL_SOURCE_AUTHORITY,
@@ -915,12 +921,14 @@ def _dedupe_rows[RowT](
     *,
     key: Callable[[RowT], tuple[Any, ...]],
     provenance_id: Callable[[RowT], str],
+    status: Callable[[RowT], DataStatus],
     freshness: Mapping[str, tuple[date, datetime, str]],
 ) -> tuple[list[RowT], list[tuple[Any, ...]]]:
-    """Keep one row per primary key, preferring the freshest provenance.
+    """Keep one row per primary key, preferring the strongest revision status.
 
-    Overlapping snapshots can repeat a fact key. The winner is deterministic: the
-    provenance with the latest upstream update date, then retrieval time, then id.
+    Overlapping snapshots can repeat a fact key. A ``(R)`` revised row always
+    beats an ``(F)`` final row for the same key, then the winner is deterministic
+    by latest upstream update date, retrieval time, and provenance id.
     """
     winners: dict[tuple[Any, ...], RowT] = {}
     duplicates: list[tuple[Any, ...]] = []
@@ -931,8 +939,14 @@ def _dedupe_rows[RowT](
             winners[row_key] = row
             continue
         duplicates.append(row_key)
-        row_rank = freshness.get(provenance_id(row), (date.min, _MIN_DATETIME, ""))
-        current_rank = freshness.get(provenance_id(current), (date.min, _MIN_DATETIME, ""))
+        row_rank = (
+            _STATUS_PRECEDENCE.get(status(row), 0),
+            *freshness.get(provenance_id(row), (date.min, _MIN_DATETIME, "")),
+        )
+        current_rank = (
+            _STATUS_PRECEDENCE.get(status(current), 0),
+            *freshness.get(provenance_id(current), (date.min, _MIN_DATETIME, "")),
+        )
         if row_rank > current_rank:
             winners[row_key] = row
     return list(winners.values()), duplicates
@@ -1128,12 +1142,14 @@ def stage_bronze(
         flows,
         key=_flow_primary_key,
         provenance_id=lambda row: row.provenance_id,
+        status=lambda row: row.data_status,
         freshness=freshness,
     )
     trades, trade_duplicates = _dedupe_rows(
         trades,
         key=_trade_primary_key,
         provenance_id=lambda row: row.provenance_id,
+        status=lambda row: row.data_status,
         freshness=freshness,
     )
     if flow_duplicates:

@@ -7,7 +7,7 @@ explicitly; the default run is fully offline and deterministic.
 
 Checks:
 
-* sectors: exactly 23 canonical ``sec:<slug>`` keys, unique aliases, FK integrity,
+* sectors: exactly 26 canonical ``sec:<slug>`` keys, unique aliases, FK integrity,
   HTTPS evidence, human review status;
 * entities: ISO 6166 ISIN Luhn checksum, ISO 17442 LEI checksum, CIN shape,
   Wikidata QID shape, unique identifiers, and sector foreign keys;
@@ -52,7 +52,7 @@ from arthagraph_contracts.models import (
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_REGISTRY_DIR = REPO_ROOT / "registry"
 
-CANONICAL_SECTOR_COUNT = 23
+CANONICAL_SECTOR_COUNT = 26
 MIN_ENTITY_COUNT = 40
 MIN_MAPPING_COUNT = 25
 

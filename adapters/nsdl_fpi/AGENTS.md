@@ -10,13 +10,13 @@ Scope: `wt/adapter-nsdl`. Edit only this folder. Do not change `contracts/`, `re
 - `cadence = Cadence.FORTNIGHTLY`
 - `license_id = LicenseId.UPSTREAM_ATTRIBUTED_NONCOMMERCIAL_RESEARCH`
 
-`fetch(period, out_dir)` discovers and downloads one report. `parse(raw_path, provenance_id)` returns typed `FactInstitutionalFlow` rows plus published totals.
+`fetch(period, out_dir)` discovers and downloads one report. `fetch_range(start, end, out_dir)` downloads every published report in the inclusive window with the same rate limiter; a rerun revalidates each completed report with `ETag` / `If-Modified-Since`, so a mid-run failure resumes from the missing report. `parse(raw_path, provenance_id)` returns typed `FactInstitutionalFlow` rows plus published totals.
 
 ## Fetch
 
 - Discovery reads `https://www.fpi.nsdl.co.in/web/Reports/FPI_Fortnightly_Selection.aspx`.
 - Report URLs follow `https://www.fpi.nsdl.co.in/web/StaticReports/Fortnightly_Sector_wise_FII_Investment_Data/FIIInvestSector_<MON><DD><YYYY>.html`. Some older files omit the underscore after `FIIInvestSector`; discovery accepts both.
-- Each invocation makes one selection-page request and one report request. The report request sends `ETag` and `If-Modified-Since` from the existing sidecar and reuses the cached body on HTTP 304.
+- Each single-period invocation makes one selection-page request and one report request. A `--start`/`--end` backfill makes one selection-page request and one report request per published period in the window. The report request sends `ETag` and `If-Modified-Since` from the existing sidecar and reuses the cached body on HTTP 304.
 - Requests are spaced at least three seconds apart. Only transient network errors, HTTP 408/425/429, and 5xx responses retry, at most twice, with exponential backoff.
 - Downloads land in the requested output directory. The adjacent `<report>.html.meta.json` sidecar records `raw_payload_sha256`, source URL, period end, retrieval time, HTTP validators, upstream date, size, content type, adapter and parser versions, license, and authority.
 - `--probe` makes a single request and prints `{reachable, status_code, latest_period, geo_blocked_suspected}` as JSON. It does not download a report and does not retry.
@@ -24,6 +24,7 @@ Scope: `wt/adapter-nsdl`. Edit only this folder. Do not change `contracts/`, `re
 
 ```bash
 uv run python -m adapters.nsdl_fpi.fetch --period 2026-11-30 --out-dir raw_cache/nsdl_fpi
+uv run python -m adapters.nsdl_fpi.fetch --start 2025-10-01 --end 2026-11-30 --out-dir raw_cache/nsdl_fpi
 uv run python -m adapters.nsdl_fpi.fetch --probe
 ```
 

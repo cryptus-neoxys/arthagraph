@@ -138,12 +138,12 @@ def test_license_is_odbl_with_attribution() -> None:
     assert "Required attribution notice" in text
 
 
-def test_sector_taxonomy_has_23_canonical_keys() -> None:
+def test_sector_taxonomy_has_26_canonical_keys() -> None:
     data = yaml.safe_load((REGISTRY / "sectors.yaml").read_text(encoding="utf-8"))
     sectors = data["sectors"]
-    assert len(sectors) == 23
+    assert len(sectors) == 26
     ids = [sector["sector_id"] for sector in sectors]
-    assert len(set(ids)) == 23
+    assert len(set(ids)) == 26
     assert all(sector_id.startswith("sec:") for sector_id in ids)
     assert all(
         sector_id == f"sec:{sector['slug']}" for sector_id, sector in zip(ids, sectors, strict=True)
@@ -156,6 +156,34 @@ def test_sector_taxonomy_has_23_canonical_keys() -> None:
     assert {sector["sebi_macro_label"] for sector in sectors} <= SEBI_LABELS
     aliases = [alias.casefold() for sector in sectors for alias in sector["aliases"]]
     assert len(aliases) == len(set(aliases))
+
+
+def test_live_nsdl_2026_11_30_has_no_lossy_sector_aliasing() -> None:
+    from adapters.nsdl_fpi.parse import parse_report
+
+    fixture = REPO_ROOT / "adapters" / "nsdl_fpi" / "fixtures" / "nsdl_fortnightly_2026-11-30.html"
+    result = parse_report(
+        fixture,
+        "prov:nsdl_fpi_sectoral:2026-11-30",
+        sector_registry=REGISTRY / "sectors.yaml",
+    )
+
+    assert result.skipped_row_count == 0
+    merged_warnings = " ".join(result.warnings)
+    assert "Sovereign" not in merged_warnings
+    assert "Forest Materials" not in merged_warnings
+    assert "Diversified" not in merged_warnings
+    counts: dict[str, int] = {}
+    for row in result.rows:
+        counts[row.canonical_sector_id] = counts.get(row.canonical_sector_id, 0) + 1
+
+    assert counts["sec:sovereign"] == 3
+    assert counts["sec:forest-materials"] == 3
+    assert counts["sec:diversified"] == 3
+    assert counts["sec:financial-services"] == 3
+    assert counts["sec:metals-mining"] == 3
+    assert counts["sec:services"] == 3
+    assert all(count == 3 for count in counts.values())
 
 
 def test_entities_have_luhn_valid_isins_and_identifiers() -> None:
@@ -231,6 +259,63 @@ def test_concordance_records_2026_transitions() -> None:
             )
     assert split_successors
     assert all(count >= 2 for count in split_successors.values())
+
+
+def test_audited_missing_2022_codes_have_verified_2026_successors() -> None:
+    expected = {
+        "28362000": {"28362010", "28362020", "28362090"},
+        "29033990": {"29034900"},
+        "29071100": {"29071110", "29071190"},
+        "29339900": {"29339910", "29339920", "29339990"},
+        "30042090": {
+            "30042091",
+            "30042092",
+            "30042093",
+            "30042094",
+            "30042095",
+            "30042096",
+            "30042097",
+            "30042099",
+        },
+        "30043100": {"30043110", "30043190"},
+        "31021000": {"31021010", "31021090"},
+        "32041700": {
+            "32041711",
+            "32041719",
+            "32041720",
+            "32041731",
+            "32041739",
+            "32041740",
+            "32041751",
+            "32041759",
+            "32041761",
+            "32041769",
+            "32041770",
+            "32041780",
+            "32041790",
+        },
+    }
+
+    mapped: set[str] = set()
+    for path in sorted((REGISTRY / "hsn_to_entity").glob("*.yaml")):
+        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+        mapped.update(str(item["hsn_code"]) for item in payload["mappings"])
+    assert set(expected) <= mapped
+
+    _, rows = _read_csv(REGISTRY / "hsn_concordance.csv")
+    actual: dict[str, set[str]] = {}
+    for row in rows:
+        code = row["from_hsn_code"]
+        if code not in expected:
+            continue
+        actual.setdefault(code, set()).add(row["to_hsn_code"])
+        assert row["from_taxonomy"] == "itc_hs_2022"
+        assert row["to_taxonomy"] == "itc_hs_2026"
+        assert row["effective_from"] == "2026-04-01"
+        assert row["review_status"] == "human_verified"
+        assert row["unit_code_changed"] == "False"
+
+    assert actual == expected
 
 
 # ---------------------------------------------------------------------------
@@ -568,3 +653,102 @@ def test_compute_isin_check_digit_matches_seed_data() -> None:
 def test_no_ai_draft_rows_in_verified_registry() -> None:
     for path in (REGISTRY / "hsn_to_entity").glob("*.yaml"):
         assert "ai_draft_needs_human_review" not in path.read_text(encoding="utf-8")
+
+
+def test_issue_draft_rejects_path_escaping_entity_ids(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import importlib.util
+
+    script = REPO_ROOT / ".github" / "scripts" / "issue_to_registry_draft.py"
+    spec = importlib.util.spec_from_file_location("issue_to_registry_draft", script)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    _, entities = _read_csv(REGISTRY / "entities_nifty500.csv")
+    valid_isin = entities[0]["isin"]
+    repo = tmp_path / "repo"
+    registry = repo / "registry"
+    registry.mkdir(parents=True)
+    (registry / "hsn_to_entity").mkdir()
+    _write_csv(
+        registry / "entities_nifty500.csv",
+        ["isin", "entity_id", "legal_name", "display_name"],
+        [
+            {
+                "isin": valid_isin,
+                "entity_id": "ent:../../escape",
+                "legal_name": "Escape Co",
+                "display_name": "Escape Co",
+            }
+        ],
+    )
+    body = "\n".join(
+        [
+            "### Company legal name",
+            "Escape Co",
+            "### ISIN",
+            valid_isin,
+            "### HSN code (8 digits)",
+            "30049099",
+            "### HS taxonomy",
+            "itc_hs_2022",
+            "### Exposure role",
+            "manufacturer",
+            "### Confidence tier",
+            "high",
+            "### Evidence URL",
+            "https://example.com/evidence",
+            "### Evidence note",
+            "A public filing describes the exact product and exposure role.",
+        ]
+    )
+    event_path = tmp_path / "event.json"
+    event_path.write_text(
+        json.dumps(
+            {
+                "issue": {
+                    "body": body,
+                    "title": "Escape attempt",
+                    "html_url": "https://github.com/example/repo/issues/1",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert (
+        module.main(
+            [
+                "--event-path",
+                str(event_path),
+                "--issue-number",
+                "1",
+                "--repo-root",
+                str(repo),
+                "--out-dir",
+                str(registry / "hsn_to_entity" / "drafts"),
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)
+    assert result["ok"] is False
+    assert "entity_id" in result["reason"]
+    assert not (tmp_path / "escape-1-30049099.yaml").exists()
+    assert not (repo / "escape-1-30049099.yaml").exists()
+
+
+def test_issue_to_pr_workflow_keeps_issue_data_out_of_shell() -> None:
+    payload = yaml.safe_load(
+        (REPO_ROOT / ".github" / "workflows" / "issue-to-pr.yml").read_text(encoding="utf-8")
+    )
+    steps = payload["jobs"]["draft"]["steps"]
+    runs = [step["run"] for step in steps if isinstance(step.get("run"), str)]
+    assert runs
+    assert all("${{ github.event.issue." not in run for run in runs)
+
+    draft_step = next(step for step in steps if step.get("name") == "Build draft YAML")
+    assert '--event-path "$GITHUB_EVENT_PATH"' in draft_step["run"]
+    assert '--issue-number "$ISSUE_NUMBER"' in draft_step["run"]

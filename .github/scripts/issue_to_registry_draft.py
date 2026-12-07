@@ -28,6 +28,7 @@ import yaml
 from arthagraph_contracts.models import normalize_hsn_code, validate_isin
 
 SECTION_RE = re.compile(r"^###\s+(.+?)\s*$", re.MULTILINE)
+ENTITY_ID_RE = re.compile(r"^ent:[a-z0-9]+(?:-[a-z0-9]+)*$")
 TAXONOMIES = {"itc_hs_2022", "itc_hs_2026"}
 ROLES = {
     "manufacturer",
@@ -179,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
             "Add and verify the entity first, then resubmit the mapping."
         )
     entity_id = (entity.get("entity_id") or "").strip()
-    if not entity_id.startswith("ent:"):
+    if ENTITY_ID_RE.fullmatch(entity_id) is None:
         return fail("The matching entity row has no valid entity_id.")
 
     key = (entity_id, taxonomy, hsn, role)
@@ -188,8 +189,11 @@ def main(argv: list[str] | None = None) -> int:
 
     slug = entity_id.split(":", 1)[1]
     filename = f"issue-{args.issue_number}-{slug}-{hsn}.yaml"
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-    path = args.out_dir / filename
+    out_dir = args.out_dir.resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = (out_dir / filename).resolve()
+    if not path.is_relative_to(out_dir):
+        return fail("Draft path escapes registry/hsn_to_entity/drafts/.")
 
     payload: dict[str, Any] = {
         "review_status": "ai_draft_needs_human_review",

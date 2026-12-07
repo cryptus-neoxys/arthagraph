@@ -61,10 +61,17 @@ def test_source_artifacts_are_present_for_clean_archives() -> None:
         ROOT / "contracts/fixtures/fact_trade_hsn.parquet",
         ROOT / "og-gen/fonts/Inter-Regular.ttf",
         ROOT / ".agents/skills/arthagraph-data-hygiene/SKILL.md",
-        ROOT / ".opencode/skills/arthagraph-data-hygiene/SKILL.md",
     )
     for path in required:
         assert path.is_file(), f"required source artifact missing: {path.relative_to(ROOT)}"
+
+
+def test_one_canonical_skill_tree() -> None:
+    assert (ROOT / ".agents/skills/arthagraph-data-hygiene/SKILL.md").is_file()
+    assert not (ROOT / ".opencode/skills").exists()
+    assert not (ROOT / ".github/skills/impeccable").exists()
+    assert not (ROOT / ".github/agents").exists()
+    assert not (ROOT / ".github/hooks/impeccable.json").exists()
 
 
 def test_web_package_keeps_merged_duckdb_pin() -> None:

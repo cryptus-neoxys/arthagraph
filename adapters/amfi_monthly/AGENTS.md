@@ -33,12 +33,15 @@ uv run python adapters/amfi_monthly/fixtures/generate_fixtures.py
 - `discover_workbooks(html)` returns links sorted by month, with revised files ordered after the original for the same month.
 - `select_workbook(links, period)` picks the newest workbook inside the requested `FetchPeriod`. A revised file wins over the original for the same month.
 - `download_workbook(link, out_dir)` writes `amfi_monthly_<YYYY-MM>.xls` or `.xlsx`, adds `-revised` when the source URL is a revision, and writes a sibling `.meta.json` sidecar containing the source URL, SHA-256, size, revision flag, retrieval time, license, and upstream `Last-Modified` date when present.
-- Requests are serial, use a repository User-Agent, time out after 30 seconds, and retry at most twice on transient network or 5xx failures. A process-local clock enforces a 3-second gap between portal requests.
+- `download_month_range(links, start, end, out_dir)` selects the best (revised) workbook per month and downloads each missing month. A cached workbook with a matching sidecar SHA-256 is reused, so a mid-run 5xx resumes from the first missing month.
+- Requests are serial, use a repository User-Agent, time out after 30 seconds, and retry at most twice on transient network, 408/425/429, or 5xx failures. A process-local clock enforces a 3-second gap between portal requests.
 - `--probe` performs one index request and prints JSON reachability metadata. It does not download a workbook.
 
-Run the live probe manually:
+Run a single month, a historical range, or the live probe manually:
 
 ```bash
+uv run python -m adapters.amfi_monthly.fetch --month 2026-09 --out-dir raw_cache/amfi_monthly
+uv run python -m adapters.amfi_monthly.fetch --start 2025-10-01 --end 2026-11-30 --out-dir raw_cache/amfi_monthly
 uv run python -m adapters.amfi_monthly.fetch --probe
 ```
 

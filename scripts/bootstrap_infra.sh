@@ -153,12 +153,10 @@ install_missing_local_tools() {
     ok "just, lefthook, gitleaks, actionlint already installed"
   fi
 
-  if ! command -v hf >/dev/null 2>&1; then
-    log "Installing Hugging Face CLI ('hf') via uv tool..."
-    run_cmd uv tool install huggingface_hub
-  else
-    ok "hf CLI already installed ($(hf version 2>/dev/null || echo ok))"
-  fi
+  # Keep this range identical to .github/workflows/ingest-and-publish.yml so a
+  # local mirror and CI resolve the same major Hugging Face CLI contract.
+  log "Installing Hugging Face CLI ('hf') via uv tool (huggingface_hub>=1,<2)..."
+  run_cmd uv tool install --force "huggingface_hub>=1,<2"
 
   if ! command -v wrangler >/dev/null 2>&1; then
     log "Installing Cloudflare Wrangler v4 globally via pnpm..."

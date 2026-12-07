@@ -276,6 +276,94 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
     temporary_path.replace(path)
 
 
+def _workbook_path(link: WorkbookLink, out_dir: Path) -> Path:
+    revision = "-revised" if link.is_revised else ""
+    return out_dir / f"amfi_monthly_{link.month:%Y-%m}{revision}{link.suffix}"
+
+
+def _cached_artifact(link: WorkbookLink, out_dir: Path) -> RawArtifact | None:
+    """Return a verified cached workbook, or ``None`` when it must be fetched.
+
+    A verified sidecar plus a matching SHA-256 is the resume contract: re-running
+    a historical range skips completed months instead of re-downloading them.
+    """
+    raw_path = _workbook_path(link, out_dir)
+    meta_path = raw_path.with_name(raw_path.name + ".meta.json")
+    if not raw_path.is_file() or not meta_path.is_file():
+        return None
+    try:
+        sidecar = json.loads(meta_path.read_text(encoding="utf-8"))
+        digest = sidecar["sha256"]
+        source_url = sidecar["source_url"]
+        retrieved_at = datetime.fromisoformat(str(sidecar["retrieved_at_utc"]))
+        content_type = str(sidecar.get("content_type") or "application/vnd.ms-excel")
+        size_bytes = int(sidecar["size_bytes"])
+        updated_raw = sidecar.get("upstream_updated_date")
+        updated = date.fromisoformat(str(updated_raw)) if updated_raw else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(digest, str) or source_url != link.url:
+        return None
+    payload = raw_path.read_bytes()
+    if _sha256_hex(payload) != digest or len(payload) != size_bytes:
+        return None
+    return RawArtifact(
+        path=raw_path,
+        sha256=digest,
+        source_url=link.url,
+        retrieved_at_utc=retrieved_at,
+        content_type=content_type,
+        size_bytes=size_bytes,
+        upstream_updated_date=updated,
+    )
+
+
+def download_month_range(
+    links: Sequence[WorkbookLink],
+    start: date,
+    end: date,
+    out_dir: Path,
+    *,
+    client: httpx.Client | None = None,
+) -> tuple[tuple[WorkbookLink, RawArtifact], ...]:
+    """Download the best workbook for every month in the inclusive range.
+
+    A revised workbook wins over the original for the same month. Completed
+    months are reused when their sidecar digest still matches, so a mid-run 5xx
+    resumes from the next missing month.
+    """
+    start_month = date(start.year, start.month, 1)
+    end_month = date(end.year, end.month, 1)
+    if end_month < start_month:
+        raise AmfiFetchError("fetch range end must be on or after start")
+    selected: dict[date, WorkbookLink] = {}
+    for link in links:
+        if start_month <= link.month <= end_month:
+            current = selected.get(link.month)
+            if current is None or _link_priority(link) > _link_priority(current):
+                selected[link.month] = link
+    if not selected:
+        raise AmfiFetchError(
+            f"no AMFI monthly workbook published between {start.isoformat()} and {end.isoformat()}"
+        )
+
+    owned_client = client is None
+    active = client or new_http_client()
+    results: list[tuple[WorkbookLink, RawArtifact]] = []
+    try:
+        for month in sorted(selected):
+            link = selected[month]
+            cached = _cached_artifact(link, out_dir)
+            if cached is not None:
+                results.append((link, cached))
+                continue
+            results.append((link, download_workbook(link, out_dir, client=active)))
+    finally:
+        if owned_client:
+            active.close()
+    return tuple(results)
+
+
 def download_workbook(
     link: WorkbookLink,
     out_dir: Path,
@@ -284,8 +372,7 @@ def download_workbook(
 ) -> RawArtifact:
     """Download one workbook, write its bytes and a ``.meta.json`` sidecar."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    revision = "-revised" if link.is_revised else ""
-    raw_path = out_dir / f"amfi_monthly_{link.month:%Y-%m}{revision}{link.suffix}"
+    raw_path = _workbook_path(link, out_dir)
 
     if client is not None:
         response = _get(client, link.url)
@@ -385,6 +472,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--month", help="download a single reporting month as YYYY-MM")
     parser.add_argument(
+        "--start",
+        type=date.fromisoformat,
+        help="first month of an inclusive historical backfill (YYYY-MM-DD)",
+    )
+    parser.add_argument(
+        "--end",
+        type=date.fromisoformat,
+        help="last month of an inclusive historical backfill (YYYY-MM-DD)",
+    )
+    parser.add_argument(
         "--out-dir",
         type=Path,
         default=Path("raw_cache/amfi_monthly"),
@@ -397,10 +494,41 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(metadata, indent=2, sort_keys=True))
         return 0 if metadata["reachable"] else 1
 
+    if args.month is not None and (args.start is not None or args.end is not None):
+        parser.error("--month cannot be combined with --start or --end")
+    if (args.start is None) != (args.end is None):
+        parser.error("--start and --end must be supplied together")
+
     try:
         with new_http_client() as client:
             index_response = fetch_index_response(client=client)
             links = discover_workbooks(index_response.text)
+            if args.start is not None and args.end is not None:
+                results = download_month_range(
+                    links, args.start, args.end, args.out_dir, client=client
+                )
+                print(
+                    json.dumps(
+                        {
+                            "artifacts": [
+                                {
+                                    "content_type": artifact.content_type,
+                                    "path": str(artifact.path),
+                                    "period_month": link.month.isoformat(),
+                                    "sha256": artifact.sha256,
+                                    "size_bytes": artifact.size_bytes,
+                                    "source_url": artifact.source_url,
+                                }
+                                for link, artifact in results
+                            ],
+                            "count": len(results),
+                            "source_id": SOURCE_ID,
+                        },
+                        indent=2,
+                        sort_keys=True,
+                    )
+                )
+                return 0
             if args.month:
                 wanted_month = _parse_month_argument(args.month)
             else:

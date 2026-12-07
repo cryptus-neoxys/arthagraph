@@ -60,21 +60,25 @@ def write_registry(root: Path, files: dict[str, list[dict[str, str]]]) -> Path:
 
 
 def capture_fetch(monkeypatch: pytest.MonkeyPatch, captured: dict[str, FetchConfig]) -> None:
-    def fake_fetch(self: TradeStatMeidbAdapter, period: FetchPeriod, out_dir: Path) -> RawArtifact:
+    def fake_fetch_many(
+        self: TradeStatMeidbAdapter, period: FetchPeriod, out_dir: Path
+    ) -> tuple[RawArtifact, ...]:
         captured["config"] = self.config
         path = Path(out_dir) / "manifest.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{}\n", encoding="utf-8")
-        return RawArtifact(
-            path=path,
-            sha256="0" * 64,
-            source_url="https://tradestat.commerce.gov.in/meidb/",
-            retrieved_at_utc=FIXED_NOW,
-            content_type="application/json",
-            size_bytes=3,
+        return (
+            RawArtifact(
+                path=path,
+                sha256="0" * 64,
+                source_url="https://tradestat.commerce.gov.in/meidb/",
+                retrieved_at_utc=FIXED_NOW,
+                content_type="application/json",
+                size_bytes=3,
+            ),
         )
 
-    monkeypatch.setattr(TradeStatMeidbAdapter, "fetch", fake_fetch)
+    monkeypatch.setattr(TradeStatMeidbAdapter, "fetch_many", fake_fetch_many)
 
 
 # ---------------------------------------------------------------------------
@@ -247,15 +251,112 @@ def test_resume_rejects_corrupted_cached_page(
     assert len(fake_portal.calls) > calls_before
 
 
-def test_fetch_rejects_multi_month_period() -> None:
-    adapter = TradeStatMeidbAdapter(fetch_config())
+def test_fetch_multi_month_writes_one_manifest_per_month(
+    tmp_path: Path, fake_portal: FakePortal, recording_sleep
+) -> None:
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0),
+        client=make_client(fake_portal),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+    )
     period = FetchPeriod(
         start=date(2026, 3, 1),
         end=date(2026, 4, 30),
         cadence=Cadence.MONTHLY,
     )
-    with pytest.raises(ValueError, match="one calendar month"):
-        adapter.fetch(period, Path("unused"))
+
+    artifacts = adapter.fetch_many(period, tmp_path)
+
+    assert [artifact.path.name for artifact in artifacts] == [
+        "meidb_2026-03-01_2026-03-31.json",
+        "meidb_2026-04-01_2026-04-30.json",
+    ]
+    for artifact, month in zip(artifacts, ("2026-03-01", "2026-04-01"), strict=True):
+        manifest = json.loads(artifact.path.read_text(encoding="utf-8"))
+        assert manifest["files"]
+        assert {entry["period_month"] for entry in manifest["files"]} == {month}
+        parse_artifact(artifact.path, f"prov:tradestat_live:{month[:7]}")
+    assert adapter.fetch(period, tmp_path).path == artifacts[-1].path
+
+
+def test_csrf_expiry_refetches_the_token_and_resumes(
+    tmp_path: Path, fake_portal: FakePortal, recording_sleep
+) -> None:
+    posts = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            posts["count"] += 1
+            if posts["count"] == 1:
+                return httpx.Response(
+                    419,
+                    text="CSRF token mismatch",
+                    headers={"content-type": "text/html; charset=utf-8"},
+                )
+        return fake_portal(request)
+
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0),
+        client=make_client(handler),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+    )
+
+    artifact = adapter.fetch(MARCH, tmp_path)
+
+    assert posts["count"] == 4  # one expired POST plus the three report pages
+    assert len(fake_portal.get_tokens) == 4  # the retry mints a fresh token
+    result = parse_artifact(artifact.path, "prov:tradestat_live:2026-03")
+    assert len(result.rows) == 3
+
+
+def test_mid_run_5xx_resumes_without_refetching_completed_pages(
+    tmp_path: Path, fake_portal: FakePortal, recording_sleep
+) -> None:
+    posts = {"count": 0}
+
+    def failing(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            posts["count"] += 1
+            if posts["count"] > 4:
+                return httpx.Response(503, text="unavailable")
+        return fake_portal(request)
+
+    period = FetchPeriod(
+        start=date(2026, 3, 1),
+        end=date(2026, 4, 30),
+        cadence=Cadence.MONTHLY,
+    )
+    first = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0, max_retries=0),
+        client=make_client(failing),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+    )
+    with pytest.raises(TradeStatFetchError):
+        first.fetch_many(period, tmp_path)
+
+    checkpoint = json.loads((tmp_path / "fetch_checkpoint.json").read_text(encoding="utf-8"))
+    completed = {key for key, entry in checkpoint["tasks"].items() if entry.get("sha256")}
+    assert completed
+    assert (tmp_path / "meidb_2026-03-01_2026-03-31.json").is_file()
+    assert not (tmp_path / "meidb_2026-04-01_2026-04-30.json").exists()
+
+    calls_before = len(fake_portal.calls)
+    second = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0),
+        client=make_client(fake_portal),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+    )
+    artifacts = second.fetch_many(period, tmp_path)
+
+    assert len(artifacts) == 2
+    # Only the two missing April pages are re-fetched (one GET and one POST each).
+    assert len(fake_portal.calls) - calls_before == 4
+    march_keys = {key for key in checkpoint["tasks"] if ":2026-03-01:" in key}
+    assert march_keys <= completed
 
 
 def test_fetch_raises_on_access_block(tmp_path: Path, recording_sleep) -> None:

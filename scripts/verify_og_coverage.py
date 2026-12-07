@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import struct
 from pathlib import Path
 from urllib.parse import urlparse
@@ -84,7 +85,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dist-dir", type=Path, default=Path("web/dist"))
     parser.add_argument("--site-host", action="append", default=[])
     args = parser.parse_args(argv)
-    hosts = set(args.site_host) or {"arthagraph.dev", "www.arthagraph.dev"}
+    hosts = set(args.site_host)
+    if not hosts:
+        configured = os.environ.get("PUBLIC_SITE_URL", "").strip()
+        if configured:
+            host = urlparse(configured).netloc
+            if host:
+                hosts = {host, host.removeprefix("www."), f"www.{host.removeprefix('www.')}"}
+    if not hosts:
+        hosts = {"arthagraph.dev", "www.arthagraph.dev"}
     result = verify(args.dist_dir, hosts)
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["status"] == "pass" else 1

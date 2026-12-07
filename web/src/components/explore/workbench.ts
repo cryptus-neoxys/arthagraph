@@ -1,5 +1,6 @@
 import { MAX_RENDER_ROWS, PARQUET_FILES } from "./config";
 import { displayCell, formatCount, formatDuration, shortType, toCsv, toJson } from "./format";
+import { cliHeredocDelimiter } from "./heredoc";
 import { DEFAULT_PRESET, PRESETS } from "./presets";
 import { resolveSources } from "./sources";
 import type { QueryResult, ResolvedSources, WorkbenchEngine } from "./types";
@@ -369,15 +370,16 @@ export async function mountWorkbench(root: HTMLElement): Promise<void> {
       const list = sources.urls[file].map((url) => `'${url}'`).join(", ");
       query = query.replaceAll(`read_parquet('${file}')`, `read_parquet([${list}])`);
     }
+    const delimiter = cliHeredocDelimiter(query);
     return [
-      "duckdb :memory: <<'ARTHAGRAPH_SQL'",
+      `duckdb :memory: <<'${delimiter}'`,
       "INSTALL httpfs;",
       "LOAD httpfs;",
       "SET TimeZone = 'UTC';",
       views,
       "",
       query.length > 0 ? `${query};` : "-- write a query above",
-      "ARTHAGRAPH_SQL",
+      delimiter,
     ].join("\n");
   }
 

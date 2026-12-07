@@ -42,7 +42,10 @@ jobs:
         run: |
           set -euo pipefail
           body_path="$RUNNER_TEMP/registry-pr-body.md"
-          output="$(uv run python .github/scripts/issue_to_registry_draft.py --pr-body-out "$body_path")"
+          output="$(uv run python .github/scripts/issue_to_registry_draft.py \
+            --event-path "$GITHUB_EVENT_PATH" \
+            --issue-number "$ISSUE_NUMBER" \
+            --pr-body-out "$body_path")"
           echo "$output"
           if [[ "$(jq -r '.ok' <<<"$output")" != "true" ]]; then
             {

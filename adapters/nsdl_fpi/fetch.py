@@ -194,6 +194,27 @@ class NsdlFpiAdapter(AdapterProtocol):
             raise PeriodNotPublishedError(period.end, links)
         return self.download(link, out_dir)
 
+    def fetch_range(
+        self, start: date, end: date, out_dir: Path
+    ) -> tuple[tuple[ReportLink, RawArtifact], ...]:
+        """Download every published report between ``start`` and ``end``.
+
+        The adapter instance keeps one rate limiter for the whole run. Re-running
+        the same range is the resume path: each completed report is revalidated
+        with ``If-None-Match`` / ``If-Modified-Since`` and a 304 reuses the cached
+        body, so a mid-run 5xx never forces already-downloaded reports to be
+        fetched again.
+        """
+        if end < start:
+            raise ValueError("fetch range end must be on or after start")
+        links = self.discover()
+        selected = [link for period, link in sorted(links.items()) if start <= period <= end]
+        if not selected:
+            raise FetchError(
+                f"NSDL has no published reports between {start.isoformat()} and {end.isoformat()}"
+            )
+        return tuple((link, self.download(link, out_dir)) for link in selected)
+
     def parse(self, raw_path: Path, provenance_id: str) -> ParseResult:
         """Parse a downloaded report using the configured sector registry."""
         return parse_report(
@@ -465,6 +486,16 @@ def main(argv: list[str] | None = None) -> int:
         help="Report period end as YYYY-MM-DD (defaults to the latest report).",
     )
     parser.add_argument(
+        "--start",
+        type=date.fromisoformat,
+        help="First report period end for a historical backfill (YYYY-MM-DD).",
+    )
+    parser.add_argument(
+        "--end",
+        type=date.fromisoformat,
+        help="Last report period end for a historical backfill (YYYY-MM-DD).",
+    )
+    parser.add_argument(
         "--out-dir",
         type=Path,
         default=Path("raw_cache") / "nsdl_fpi",
@@ -487,8 +518,35 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(probe(timeout_seconds=args.timeout), sort_keys=True))
         return 0
 
+    if args.period is not None and (args.start is not None or args.end is not None):
+        parser.error("--period cannot be combined with --start or --end")
+    if (args.start is None) != (args.end is None):
+        parser.error("--start and --end must be supplied together")
+
     try:
         with NsdlFpiAdapter(timeout_seconds=args.timeout) as adapter:
+            if args.start is not None and args.end is not None:
+                results = adapter.fetch_range(args.start, args.end, args.out_dir)
+                print(
+                    json.dumps(
+                        {
+                            "artifacts": [
+                                {
+                                    "period_end": link.period_end.isoformat(),
+                                    "raw_path": str(item.path),
+                                    "raw_payload_sha256": item.sha256,
+                                    "size_bytes": item.size_bytes,
+                                }
+                                for link, item in results
+                            ],
+                            "count": len(results),
+                            "ok": True,
+                        },
+                        indent=2,
+                        sort_keys=True,
+                    )
+                )
+                return 0
             if args.period is None:
                 links = adapter.discover()
                 target = max(links)
