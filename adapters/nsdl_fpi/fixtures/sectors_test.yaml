@@ -1,0 +1,122 @@
+version: "2026.1"
+sectors:
+  - sector_id: sec:automobile-auto-components
+    canonical_name: Automobile and Auto Components
+    slug: automobile-auto-components
+    nsdl_labels:
+      - Automobile and Auto Components
+  - sector_id: sec:capital-goods
+    canonical_name: Capital Goods
+    slug: capital-goods
+    nsdl_labels:
+      - Capital Goods
+  - sector_id: sec:chemicals
+    canonical_name: Chemicals
+    slug: chemicals
+    nsdl_labels:
+      - Chemicals
+  - sector_id: sec:construction
+    canonical_name: Construction
+    slug: construction
+    nsdl_labels:
+      - Construction
+  - sector_id: sec:construction-materials
+    canonical_name: Construction Materials
+    slug: construction-materials
+    nsdl_labels:
+      - Construction Materials
+  - sector_id: sec:consumer-durables
+    canonical_name: Consumer Durables
+    slug: consumer-durables
+    nsdl_labels:
+      - Consumer Durables
+  - sector_id: sec:consumer-services
+    canonical_name: Consumer Services
+    slug: consumer-services
+    nsdl_labels:
+      - Consumer Services
+  - sector_id: sec:diversified
+    canonical_name: Diversified
+    slug: diversified
+    nsdl_labels:
+      - Diversified
+  - sector_id: sec:fast-moving-consumer-goods
+    canonical_name: Fast Moving Consumer Goods
+    slug: fast-moving-consumer-goods
+    nsdl_labels:
+      - Fast Moving Consumer Goods
+  - sector_id: sec:financial-services
+    canonical_name: Financial Services
+    slug: financial-services
+    nsdl_labels:
+      - Financial Services
+  - sector_id: sec:forest-materials
+    canonical_name: Forest Materials
+    slug: forest-materials
+    nsdl_labels:
+      - Forest Materials
+  - sector_id: sec:healthcare
+    canonical_name: Healthcare
+    slug: healthcare
+    nsdl_labels:
+      - Healthcare
+  - sector_id: sec:information-technology
+    canonical_name: Information Technology
+    slug: information-technology
+    nsdl_labels:
+      - Information Technology
+  - sector_id: sec:media-entertainment-publication
+    canonical_name: Media, Entertainment & Publication
+    slug: media-entertainment-publication
+    nsdl_labels:
+      - Media, Entertainment & Publication
+  - sector_id: sec:metals-mining
+    canonical_name: Metals & Mining
+    slug: metals-mining
+    nsdl_labels:
+      - Metals & Mining
+  - sector_id: sec:oil-gas-consumable-fuels
+    canonical_name: Oil, Gas & Consumable Fuels
+    slug: oil-gas-consumable-fuels
+    nsdl_labels:
+      - Oil, Gas & Consumable Fuels
+  - sector_id: sec:power
+    canonical_name: Power
+    slug: power
+    nsdl_labels:
+      - Power
+  - sector_id: sec:realty
+    canonical_name: Realty
+    slug: realty
+    nsdl_labels:
+      - Realty
+  - sector_id: sec:services
+    canonical_name: Services
+    slug: services
+    nsdl_labels:
+      - Services
+  - sector_id: sec:telecommunication
+    canonical_name: Telecommunication
+    slug: telecommunication
+    nsdl_labels:
+      - Telecommunication
+  - sector_id: sec:textiles
+    canonical_name: Textiles
+    slug: textiles
+    nsdl_labels:
+      - Textiles
+  - sector_id: sec:utilities
+    canonical_name: Utilities
+    slug: utilities
+    nsdl_labels:
+      - Utilities
+  - sector_id: sec:sovereign
+    canonical_name: Sovereign
+    slug: sovereign
+    nsdl_labels:
+      - Sovereign
+  - sector_id: sec:others
+    canonical_name: Others
+    slug: others
+    nsdl_labels:
+      - Others
