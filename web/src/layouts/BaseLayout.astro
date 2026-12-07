@@ -1,10 +1,56 @@
 ---
+import type { LicenseId } from "@arthagraph/contracts";
+import "../styles/global.css";
+import SearchPalette from "../components/SearchPalette.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import { getRelease } from "../lib/data";
+
 interface Props {
   title: string;
   description: string;
+  canonicalPath?: string;
+  ogKind: "home" | "sector" | "entity" | "hsn" | "release" | "dataset";
+  ogId: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogType?: "website" | "article";
+  licenses?: readonly LicenseId[];
+  provenanceIds?: readonly string[];
+  generatedAt?: string;
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 
-const { title, description } = Astro.props;
+const {
+  title,
+  description,
+  canonicalPath = Astro.url.pathname,
+  ogKind,
+  ogId,
+  ogTitle = title,
+  ogDescription = description,
+  ogType = "website",
+  licenses = [],
+  provenanceIds = [],
+  generatedAt,
+  noindex = false,
+  jsonLd = [],
+} = Astro.props;
+
+const release = getRelease();
+const canonical = new URL(canonicalPath, Astro.site ?? Astro.url).toString();
+const ogImage = new URL(`/og/${ogKind}/${ogId}.png`, Astro.site ?? Astro.url).toString();
+const jsonLdItems = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
+const effectiveLicenses = licenses.length > 0 ? licenses : release.licenses;
+const siteName = "ArthaGraph";
+
+function serializeJsonLd(value: Record<string, unknown>): string {
+  return JSON.stringify(value)
+    .replaceAll("<", "\\u003c")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+}
 ---
 
 <!doctype html>
@@ -12,193 +58,69 @@ const { title, description } = Astro.props;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={description} />
-    <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#14130f" media="(prefers-color-scheme: dark)" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#09090B" />
     <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={ogTitle} />
+    <meta property="og:description" content={ogDescription} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogTitle} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={ogTitle} />
+    <meta name="twitter:description" content={ogDescription} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogTitle} />
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="prefetch" href="/api/v1/search-index.json" as="fetch" crossorigin="anonymous" />
+
+    {jsonLdItems.map((item) => (
+      <script type="application/ld+json" is:inline set:html={serializeJsonLd(item)} />
+    ))}
+
+    <slot name="head" />
   </head>
-  <body>
+  <body class="min-h-dvh bg-bg text-ink">
     <a class="skip-link" href="#main">Skip to content</a>
-    <div class="shell">
-      <header class="site-header">
-        <a class="wordmark" href="/">ArthaGraph</a>
-        <p class="phase">Step 0 · scaffolding</p>
-      </header>
+    <SiteHeader snapshotDate={release.snapshot_date} />
+    <SearchPalette />
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <SiteFooter
+      licenses={effectiveLicenses}
+      provenanceIds={provenanceIds}
+      generatedAt={generatedAt ?? release.generated_at_utc}
+      snapshotDate={release.snapshot_date}
+    />
+    <div id="copy-status" class="copy-status" role="status" aria-live="polite"></div>
 
-      <main id="main">
-        <slot />
-      </main>
+    <script>
+      import { initCopyButtons } from "../scripts/copy";
 
-      <footer class="site-footer">
-        <p>ArthaGraph publishes official Indian capital-flow and trade data.</p>
-        <p>Every dataset carries its license and source attribution.</p>
-      </footer>
-    </div>
+      initCopyButtons();
+
+      // Keyboard access for wide tables: a scroll container must be focusable
+      // before Arrow keys can move it.
+      document.querySelectorAll<HTMLElement>(".table-scroll").forEach((scroller) => {
+        if (scroller.scrollWidth <= scroller.clientWidth) return;
+        scroller.tabIndex = 0;
+        scroller.setAttribute("role", "region");
+        const caption = scroller.querySelector("caption")?.textContent?.trim();
+        scroller.setAttribute(
+          "aria-label",
+          caption ? `Scrollable table: ${caption}` : "Scrollable table",
+        );
+      });
+    </script>
   </body>
 </html>
-
-<style is:global>
-  :root {
-    color-scheme: light dark;
-    --bg: #f6f3ec;
-    --surface: #fffdf7;
-    --ink: #191713;
-    --muted: #5d574c;
-    --rule: #d8d0c0;
-    --accent: #8f3510;
-    --focus: #2357a8;
-    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
-      Arial, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #14130f;
-      --surface: #1c1a15;
-      --ink: #f2ede2;
-      --muted: #b7af9f;
-      --rule: #3a362d;
-      --accent: #e8a06a;
-      --focus: #8db4f5;
-    }
-  }
-
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
-
-  html {
-    background: var(--bg);
-    color-scheme: light dark;
-    -webkit-text-size-adjust: 100%;
-  }
-
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: var(--font-sans);
-    font-size: 1.0625rem;
-    line-height: 1.65;
-    text-rendering: optimizeLegibility;
-  }
-
-  ::selection {
-    background: var(--accent);
-    color: var(--bg);
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 3px;
-    border-radius: 2px;
-  }
-
-  a {
-    color: inherit;
-    text-underline-offset: 0.2em;
-    text-decoration-thickness: 1px;
-  }
-
-  h1,
-  h2 {
-    margin: 0;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-    text-wrap: balance;
-  }
-
-  h1 {
-    max-width: 18ch;
-    font-size: clamp(2.25rem, 6vw, 4rem);
-  }
-
-  h2 {
-    font-size: clamp(1.25rem, 2.5vw, 1.5rem);
-    letter-spacing: -0.02em;
-  }
-
-  p {
-    margin: 0;
-  }
-
-  code {
-    font-family: var(--font-mono);
-    font-size: 0.9em;
-    overflow-wrap: anywhere;
-  }
-
-  .skip-link {
-    position: absolute;
-    top: -10rem;
-    left: 1rem;
-    z-index: 10;
-    padding: 0.6rem 1rem;
-    background: var(--ink);
-    color: var(--bg);
-    border-radius: 4px;
-  }
-
-  .skip-link:focus {
-    top: 1rem;
-  }
-
-  .shell {
-    width: min(100% - 3rem, 66rem);
-    margin-inline: auto;
-    padding-block: 1.5rem 2.5rem;
-  }
-
-  .site-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem 1.5rem;
-    padding-block-end: 1.25rem;
-    border-bottom: 1px solid var(--rule);
-  }
-
-  .wordmark {
-    font-size: 1.05rem;
-    font-weight: 650;
-    letter-spacing: -0.02em;
-    text-decoration: none;
-  }
-
-  .phase {
-    color: var(--muted);
-    font-size: 0.875rem;
-  }
-
-  main {
-    padding-block: clamp(3rem, 9vw, 6rem);
-  }
-
-  .site-footer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.5rem 2rem;
-    padding-block-start: 1.25rem;
-    border-top: 1px solid var(--rule);
-    color: var(--muted);
-    font-size: 0.875rem;
-  }
-
-  @media (max-width: 32rem) {
-    .shell {
-      width: min(100% - 2rem, 66rem);
-    }
-
-    .site-footer {
-      flex-direction: column;
-    }
-  }
-</style>

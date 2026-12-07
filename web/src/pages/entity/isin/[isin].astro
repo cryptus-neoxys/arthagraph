@@ -1,0 +1,489 @@
+---
+import Breadcrumbs from "../../../components/Breadcrumbs.astro";
+import Chart from "../../../components/Chart.astro";
+import CopyActions from "../../../components/CopyActions.astro";
+import Icon from "../../../components/Icon.astro";
+import SectionHeading from "../../../components/SectionHeading.astro";
+import Stat from "../../../components/Stat.astro";
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import type { ChartPayload, ChartRow, ChartTableDefinition } from "../../../lib/chart-types";
+import {
+  getEntities,
+  getEntityByIsin,
+  getEntityTradeSummary,
+  getHsnForEntity,
+  getSectorsForEntity,
+  getUnitSegments,
+} from "../../../lib/data";
+import {
+  EXPOSURE_ROLE_LABELS,
+  formatDate,
+  formatInrCr,
+  formatMonth,
+  formatPct,
+  formatQuantity,
+  formatUsdMn,
+  formatUsdPerUnit,
+  LISTING_STATUS_LABELS,
+  TAXONOMY_LABELS,
+  unitLabel,
+} from "../../../lib/format";
+import { GITHUB_REPO } from "../../../lib/licenses";
+import type { EntityRecord, HsnRecord } from "../../../lib/types";
+
+export function getStaticPaths() {
+  return getEntities().map((entity) => ({
+    params: { isin: entity.isin },
+    props: { isin: entity.isin },
+  }));
+}
+
+interface Props {
+  isin: string;
+}
+
+function hsnChartPayload(hsn: HsnRecord): {
+  payload: ChartPayload;
+  table: ChartTableDefinition;
+} {
+  const segments = getUnitSegments(hsn);
+  const rows: ChartRow[] = hsn.timeseries.map((point) => {
+    const row: ChartRow = {
+      month: point.month,
+      export_value: point.export_value_usd_mn,
+      import_value: point.import_value_usd_mn,
+    };
+    const unit = point.unit_code;
+    row[`export_price_${unit}`] = point.export_unit_price_usd;
+    row[`import_price_${unit}`] = point.import_unit_price_usd;
+    row[`export_qty_${unit}`] = point.export_quantity;
+    row[`import_qty_${unit}`] = point.import_quantity;
+    return row;
+  });
+
+  const priceSeries = segments.flatMap((segment, index) => [
+    {
+      key: `export_price_${segment.unitCode}`,
+      label: `Export · ${unitLabel(segment.unitCode)}`,
+      color: "inflow" as const,
+      dashed: index > 0,
+    },
+    {
+      key: `import_price_${segment.unitCode}`,
+      label: `Import · ${unitLabel(segment.unitCode)}`,
+      color: "outflow" as const,
+      dashed: index > 0,
+    },
+  ]);
+
+  const volumeSeries = segments.flatMap((segment, index) => [
+    {
+      key: `export_qty_${segment.unitCode}`,
+      label: `Export · ${unitLabel(segment.unitCode)}`,
+      color: "inflow" as const,
+      dashed: index > 0,
+    },
+    {
+      key: `import_qty_${segment.unitCode}`,
+      label: `Import · ${unitLabel(segment.unitCode)}`,
+      color: "outflow" as const,
+      dashed: index > 0,
+    },
+  ]);
+
+  const marker =
+    hsn.taxonomy_transitions.find((transition) => transition.effective_from.startsWith("2026-04")) ??
+    null;
+
+  const payload: ChartPayload = {
+    rows,
+    metrics: [
+      {
+        id: "value",
+        label: "Value",
+        unit: "USD million · monthly",
+        zeroBaseline: true,
+        series: [
+          { key: "export_value", label: "Exports", color: "inflow" },
+          { key: "import_value", label: "Imports", color: "outflow" },
+        ],
+      },
+      {
+        id: "unit_price",
+        label: "Unit price",
+        unit: "USD per reported unit",
+        zeroBaseline: false,
+        series: priceSeries,
+      },
+      {
+        id: "volume",
+        label: "Volume",
+        unit: `Reported units · ${segments.map((segment) => unitLabel(segment.unitCode)).join(" / ")}`,
+        zeroBaseline: true,
+        series: volumeSeries,
+      },
+    ],
+    defaultMetric: "value",
+    defaultWindow: "12m",
+    marker: marker
+      ? { date: marker.effective_from, label: "ITC-HS 2026" }
+      : null,
+  };
+
+  const table: ChartTableDefinition = {
+    caption: `${hsn.hsn_code} monthly export/import value, quantity, and unit price.`,
+    columns: [
+      { label: "Month" },
+      { label: "Exports", numeric: true },
+      { label: "Imports", numeric: true },
+      { label: "Export qty", numeric: true },
+      { label: "Import qty", numeric: true },
+      { label: "Unit" },
+      { label: "Export price", numeric: true },
+      { label: "Import price", numeric: true },
+    ],
+    rows: hsn.timeseries.map((point) => ({
+      month: point.month,
+      cells: [
+        formatMonth(point.month),
+        formatUsdMn(point.export_value_usd_mn),
+        formatUsdMn(point.import_value_usd_mn),
+        formatQuantity(point.export_quantity, point.unit_code),
+        formatQuantity(point.import_quantity, point.unit_code),
+        unitLabel(point.unit_code),
+        formatUsdPerUnit(point.export_unit_price_usd, point.unit_code),
+        formatUsdPerUnit(point.import_unit_price_usd, point.unit_code),
+      ],
+    })),
+  };
+
+  return { payload, table };
+}
+
+const { isin } = Astro.props as Props;
+const entity: EntityRecord = getEntityByIsin(isin);
+const sectors = getSectorsForEntity(entity);
+const hsnSlices = getHsnForEntity(entity);
+const tradeSummary = getEntityTradeSummary(entity);
+const site = Astro.site ?? new URL("https://arthagraph.dev");
+const primarySector = sectors[0] ?? null;
+const cin = entity.cin?.trim() ? entity.cin : null;
+
+const sectorPayload: ChartPayload | null = primarySector
+  ? {
+      rows: primarySector.timeseries.map((point) => ({
+        month: point.month,
+        fpi: point.fpi_net_inr_cr,
+        domestic: point.amfi_net_inr_cr,
+      })),
+      metrics: [
+        {
+          id: "net",
+          label: "Net flows",
+          unit: "INR crore · monthly net",
+          zeroBaseline: true,
+          series: [
+            { key: "fpi", label: "FPI net", color: "accent" },
+            { key: "domestic", label: "Domestic net", color: "inflow" },
+          ],
+        },
+      ],
+      defaultMetric: "net",
+      defaultWindow: "12m",
+    }
+  : null;
+
+const sectorTable: ChartTableDefinition | null = primarySector
+  ? {
+      caption: `Monthly FPI and domestic net flows for ${primarySector.canonical_name}, INR crore.`,
+      columns: [
+        { label: "Month" },
+        { label: "FPI net", numeric: true },
+        { label: "Domestic net", numeric: true },
+        { label: "Status" },
+      ],
+      rows: primarySector.timeseries.map((point) => ({
+        month: point.month,
+        cells: [
+          formatMonth(point.month),
+          formatInrCr(point.fpi_net_inr_cr, true),
+          formatInrCr(point.amfi_net_inr_cr, true),
+          point.data_status,
+        ],
+      })),
+    }
+  : null;
+
+const evidence = entity.exposures.map((exposure) => {
+  const hsn = hsnSlices.find((candidate) => candidate.hsn_code === exposure.hsn_code) ?? null;
+  return { exposure, hsn };
+});
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "ArthaGraph", item: site.toString() },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Entity",
+        item: new URL("/entities/", site).toString(),
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: entity.display_name,
+        item: new URL(`/entity/isin/${entity.isin}/`, site).toString(),
+      },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: entity.legal_name,
+    alternateName: entity.display_name,
+    url: new URL(`/entity/isin/${entity.isin}/`, site).toString(),
+    identifier: [
+      { "@type": "PropertyValue", propertyID: "ISIN", value: entity.isin },
+      ...(cin ? [{ "@type": "PropertyValue", propertyID: "CIN", value: cin }] : []),
+    ],
+  },
+];
+---
+
+<BaseLayout
+  title={`${entity.display_name} (${entity.isin}) — sector flows and HSN8 curves | ArthaGraph`}
+  description={`Mapped sector capital flows, linked HSN8 export and import curves, and annual-report evidence for ${entity.legal_name}. ISIN ${entity.isin}.`}
+  canonicalPath={`/entity/isin/${entity.isin}/`}
+  ogKind="entity"
+  ogId={entity.isin}
+  ogType="article"
+  licenses={entity.licenses}
+  provenanceIds={entity.provenance_ids}
+  generatedAt={entity.generated_at_utc}
+  jsonLd={jsonLd}
+>
+  <div class="page-shell py-8">
+    <Breadcrumbs
+      items={[
+        { label: "ArthaGraph", href: "/" },
+        { label: "Entities", href: "/entities/" },
+        { label: entity.display_name },
+      ]}
+    />
+
+    <header class="mt-4 grid grid-cols-1 gap-6 border-b border-line pb-6 lg:grid-cols-[1.4fr_0.6fr] lg:items-start">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="chip chip-accent">Listed entity</span>
+          <span class="chip">{LISTING_STATUS_LABELS[entity.listing_status] ?? entity.listing_status}</span>
+          {sectors.map((sector) => (
+            <a class="chip no-underline" href={`/sector/${sector.slug}/`}>{sector.canonical_name}</a>
+          ))}
+        </div>
+        <h1 class="mt-3">{entity.display_name}</h1>
+        <p class="mt-1 text-[13px] text-muted">{entity.legal_name}</p>
+        <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-2 text-[11px] sm:grid-cols-3">
+          <div>
+            <dt class="label">ISIN</dt>
+            <dd class="num m-0 text-ink">{entity.isin}</dd>
+          </div>
+          <div>
+            <dt class="label">CIN</dt>
+            <dd class="num m-0 text-ink">{cin ?? "Not published"}</dd>
+          </div>
+          <div>
+            <dt class="label">LEI</dt>
+            <dd class="num m-0 text-ink">{entity.lei?.trim() || "Not published"}</dd>
+          </div>
+        </dl>
+        {!cin && (
+          <p class="mt-2 max-w-[70ch] text-[10px] leading-relaxed text-muted">
+            The CIN is nullable in the frozen contract. This snapshot does not publish a verified
+            CIN for this entity; the identifier is left absent rather than inferred.
+          </p>
+        )}
+        {entity.aliases.length > 0 && (
+          <p class="mt-2 text-[10px] text-muted">Also known as: {entity.aliases.join(" · ")}</p>
+        )}
+      </div>
+
+      <div class="flex flex-col gap-2 lg:items-end">
+        <CopyActions
+          url={new URL(`/entity/isin/${entity.isin}/`, site).toString()}
+          embedUrl={new URL(`/embed/entity/${entity.isin}/`, site).toString()}
+          title={`${entity.display_name} entity`}
+        />
+        <a class="btn btn-sm" href={`/api/v1/entities/${entity.isin}.json`}>
+          <Icon name="download" size={12} />
+          JSON slice
+        </a>
+        <a class="btn btn-sm" href={GITHUB_REPO} target="_blank" rel="noopener noreferrer">
+          <Icon name="github" size={12} />
+          Fix or add mapping
+        </a>
+      </div>
+    </header>
+
+    <dl class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Stat label="Trade exports · 12m" value={formatUsdMn(tradeSummary.exportUsdMn)} note="Entity-attributed slice" />
+      <Stat label="Trade imports · 12m" value={formatUsdMn(tradeSummary.importUsdMn)} note="Entity-attributed slice" />
+      <Stat
+        label="Net trade balance · 12m"
+        value={formatUsdMn(tradeSummary.netUsdMn, true)}
+        tone={tradeSummary.netUsdMn >= 0 ? "inflow" : "outflow"}
+        note={`${tradeSummary.months} months of history`}
+      />
+      <Stat label="Mapped HSN8" value={String(entity.hsn_codes.length)} note={`${entity.exposures.length} evidence rows`} />
+    </dl>
+
+    {primarySector && sectorPayload && sectorTable && (
+      <section class="mt-10" aria-labelledby="sector-flows-heading">
+        <SectionHeading
+          title="Sector capital context"
+          id="sector-flows-heading"
+          meta={`${primarySector.canonical_name} · NSDL FPI vs AMFI`}
+          href={`/sector/${primarySector.slug}/`}
+          action="Open sector"
+        />
+        <div class="mt-3">
+          <Chart
+            id={`entity-${entity.isin}-sector`}
+            title={`${primarySector.canonical_name} monthly net flows`}
+            summary="The entity inherits its primary sector's published FPI and AMFI flow series. This is sector context, not an entity-level flow."
+            payload={sectorPayload}
+            table={sectorTable}
+            height={250}
+          />
+        </div>
+        {sectors.length > 1 && (
+          <ul class="mt-3 flex flex-wrap gap-2">
+            {sectors.slice(1).map((sector) => (
+              <li>
+                <a class="chip no-underline" href={`/sector/${sector.slug}/`}>{sector.canonical_name}</a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    )}
+
+    <section class="mt-10" aria-labelledby="hsn-curves-heading">
+      <SectionHeading
+        title="Linked HSN8 curves"
+        id="hsn-curves-heading"
+        meta={`${hsnSlices.length} eight-digit codes · total HSN8 trade, not entity-attributable`}
+        href="/trade/"
+        action="Trade index"
+      />
+      <p class="prose mt-3 text-[12px]">
+        Each chart is the published total for the eight-digit code. Unit-price and volume curves
+        break at a unit change rather than connecting incomparable units. The entity's own trade
+        share is shown in the summary above, not inferred from these totals.
+      </p>
+      <div class="mt-4 grid grid-cols-1 gap-4">
+        {hsnSlices.map((hsn) => {
+          const built = hsnChartPayload(hsn);
+          const transitions = hsn.taxonomy_transitions.filter((transition) =>
+            transition.effective_from.startsWith("2026-04"),
+          );
+          const unitSegments = getUnitSegments(hsn);
+          return (
+            <div class="grid grid-cols-1 gap-2">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 class="text-[13px]">
+                  <a class="text-accent" href={`/trade/hsn/${hsn.hsn_code}/`}>
+                    {hsn.hsn_code}
+                  </a>
+                  <span class="ml-2 font-normal text-muted">{hsn.description}</span>
+                </h3>
+                <span class="label">
+                  {unitLabel(hsn.unit_code)} · {TAXONOMY_LABELS[hsn.hs_taxonomy] ?? hsn.hs_taxonomy}
+                </span>
+              </div>
+              <Chart
+                id={`entity-${entity.isin}-${hsn.hsn_code}`}
+                title={`${hsn.hsn_code} monthly curves`}
+                summary={`Export and import value, volume, and unit price for HSN8 ${hsn.hsn_code}. ${
+                  unitSegments.length > 1
+                    ? "A unit change splits the volume and price series; units are not compared across the boundary."
+                    : ""
+                }`}
+                payload={built.payload}
+                table={built.table}
+                height={250}
+              />
+              {transitions.length > 0 && (
+                <p class="text-[10px] leading-relaxed text-warn">
+                  April 2026 boundary: {transitions.map((transition) => transition.notes).join(" ")}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="evidence-heading">
+      <SectionHeading
+        title="Annual report and mapping evidence"
+        id="evidence-heading"
+        meta={`${entity.exposures.length} exposure rows`}
+        href={GITHUB_REPO}
+        action="Fix or add a mapping"
+      />
+      <div class="table-scroll mt-3">
+        <table class="data-table">
+          <caption>Evidence links attached to each entity-to-HSN mapping. Links point to issuer investor pages, not audited facsimiles.</caption>
+          <thead>
+            <tr>
+              <th scope="col">HSN8</th>
+              <th scope="col">Role</th>
+              <th scope="col">Taxonomy</th>
+              <th scope="col" class="numeric">Confidence</th>
+              <th scope="col">Evidence</th>
+            </tr>
+          </thead>
+          <tbody>
+            {evidence.map(({ exposure, hsn }) => (
+              <tr>
+                <th scope="row" class="font-normal">
+                  <a class="text-accent" href={`/trade/hsn/${exposure.hsn_code}/`}>{exposure.hsn_code}</a>
+                  {hsn && <span class="ml-2 text-muted">{hsn.description}</span>}
+                </th>
+                <td>{EXPOSURE_ROLE_LABELS[exposure.exposure_role] ?? exposure.exposure_role}</td>
+                <td>{TAXONOMY_LABELS[exposure.hs_taxonomy] ?? exposure.hs_taxonomy}</td>
+                <td class="numeric">{formatPct(exposure.confidence * 100, false, 0)}</td>
+                <td>
+                  <a class="inline-flex items-center gap-1 text-accent" href={exposure.evidence_url} target="_blank" rel="noopener noreferrer">
+                    Investor evidence
+                    <Icon name="arrow-up-right" size={10} />
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <a class="btn" href={`${GITHUB_REPO}/issues/new`} target="_blank" rel="noopener noreferrer">
+          <Icon name="github" size={13} />
+          Fix or add mapping on GitHub
+        </a>
+        <span class="label">Mapping changes require human review and an evidence URL.</span>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="entity-notes-heading">
+      <SectionHeading title="Notes" id="entity-notes-heading" meta="From the entity slice" />
+      <ul class="mt-3 grid max-w-[78ch] gap-2 text-[11px] leading-relaxed text-muted">
+        {entity.notes.map((note) => (
+          <li class="border-t border-line pt-2">{note}</li>
+        ))}
+      </ul>
+      <p class="mt-3 text-[10px] text-muted">Snapshot {formatDate(entity.generated_at_utc)}</p>
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,120 @@
+name: Registry mapping draft
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: registry-mapping-issue-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  draft:
+    name: draft
+    if: |
+      github.event.issue.pull_request == null &&
+      contains(github.event.issue.labels.*.name, 'registry-mapping')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      ISSUE_TITLE: ${{ github.event.issue.title }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+
+      - name: Build draft YAML
+        id: draft
+        run: |
+          set -euo pipefail
+          body_path="$RUNNER_TEMP/registry-pr-body.md"
+          output="$(uv run python .github/scripts/issue_to_registry_draft.py --pr-body-out "$body_path")"
+          echo "$output"
+          if [[ "$(jq -r '.ok' <<<"$output")" != "true" ]]; then
+            {
+              echo "skip=true"
+              echo "reason=$(jq -r '.reason' <<<"$output")"
+            } >> "$GITHUB_OUTPUT"
+          else
+            {
+              echo "skip=false"
+              echo "path=$(jq -r '.path' <<<"$output")"
+              echo "pr_body=$body_path"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Explain why no draft was opened
+        if: steps.draft.outputs.skip == 'true'
+        uses: actions/github-script@v7
+        env:
+          REASON: ${{ steps.draft.outputs.reason }}
+        with:
+          script: |
+            const reason = process.env.REASON || "the form could not be resolved";
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: [
+                `A draft registry PR was **not** opened: ${reason}.`,
+                "",
+                "A maintainer can still add the row manually. Required checks:",
+                "- The ISIN must already exist in `registry/entities_nifty500.csv`.",
+                "- The HSN code must be the most specific published eight-digit code.",
+                "- The evidence URL must be public and support the exact exposure role.",
+                "- The evidence note should quote the page or table the reviewer should open.",
+              ].join("\n"),
+            });
+
+      - name: Commit draft and open pull request
+        if: steps.draft.outputs.skip == 'false'
+        env:
+          DRAFT_PATH: ${{ steps.draft.outputs.path }}
+          PR_BODY: ${{ steps.draft.outputs.pr_body }}
+        run: |
+          set -euo pipefail
+          gh label create registry-mapping \
+            --color 0E8A16 \
+            --description "Human-reviewed registry mapping" \
+            --force
+          branch="registry-mapping/issue-${ISSUE_NUMBER}"
+          git config user.name "arthagraph-bot"
+          git config user.email "bot@arthagraph.dev"
+          git checkout -B "$branch"
+          git add "$DRAFT_PATH"
+          if git diff --cached --quiet; then
+            echo "Draft is unchanged; no commit needed."
+          else
+            git commit -m "registry: draft mapping for issue #${ISSUE_NUMBER}"
+            git push --force origin "$branch"
+          fi
+
+          existing="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [[ -n "$existing" ]]; then
+            gh pr edit "$existing" --title "[Registry draft] ${ISSUE_TITLE}" --body-file "$PR_BODY"
+            echo "Updated existing draft PR #${existing}."
+          else
+            gh pr create \
+              --draft \
+              --base "$DEFAULT_BRANCH" \
+              --head "$branch" \
+              --title "[Registry draft] ${ISSUE_TITLE}" \
+              --body-file "$PR_BODY" \
+              --label registry-mapping
+            gh issue comment "$ISSUE_NUMBER" --body \
+              "A draft registry PR is open. A named human must verify the evidence and set \`review_status: human_verified\` before the strict gate can pass."
+          fi

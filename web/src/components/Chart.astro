@@ -1,0 +1,161 @@
+---
+import type { ChartPayload, ChartTableDefinition, ChartWindow } from "../lib/chart-types";
+import Icon from "./Icon.astro";
+
+interface Props {
+  id: string;
+  title: string;
+  summary: string;
+  payload: ChartPayload;
+  table: ChartTableDefinition;
+  height?: number;
+  showWindow?: boolean;
+  note?: string;
+}
+
+const {
+  id,
+  title,
+  summary,
+  payload,
+  table,
+  height = 270,
+  showWindow = true,
+  note,
+} = Astro.props;
+
+const chartId = `chart-${id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+const initialMetric =
+  payload.metrics.find((metric) => metric.id === payload.defaultMetric) ?? payload.metrics[0];
+const defaultWindow: ChartWindow = payload.defaultWindow ?? "12m";
+const windowOptions: Array<{ key: ChartWindow; label: string }> = [
+  { key: "12m", label: "12m" },
+  { key: "36m", label: "36m" },
+  { key: "all", label: "All" },
+];
+const dataJson = JSON.stringify(payload).replaceAll("<", "\\u003c");
+const availableMonths = payload.rows.length;
+const info =
+  note ??
+  (defaultWindow === "36m" && availableMonths < 36
+    ? `36m requested · ${availableMonths} months available in this slice`
+    : `${availableMonths} months in this slice`);
+---
+
+<figure
+  class="panel"
+  id={chartId}
+  data-chart-root
+  data-height={height}
+>
+  <div class="flex flex-col gap-3 border-b border-line px-3 py-3 sm:flex-row sm:items-start sm:justify-between">
+    <div class="min-w-0">
+      <h3 class="text-[15px]">{title}</h3>
+      <p class="mt-1 max-w-[62ch] text-[11px] leading-relaxed text-muted">{summary}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      {
+        payload.metrics.length > 1 && (
+          <div class="flex items-center gap-1.5">
+            <span class="label">Metric</span>
+            <fieldset class="segmented">
+              <legend class="sr-only">Chart metric</legend>
+              {payload.metrics.map((metric) => (
+                <button
+                  type="button"
+                  data-metric={metric.id}
+                  aria-pressed={metric.id === payload.defaultMetric ? "true" : "false"}
+                >
+                  {metric.label}
+                </button>
+              ))}
+            </fieldset>
+          </div>
+        )
+      }
+      {
+        showWindow && (
+          <div class="flex items-center gap-1.5">
+            <span class="label">Window</span>
+            <fieldset class="segmented">
+              <legend class="sr-only">Time window</legend>
+              {windowOptions.map((option) => (
+                <button
+                  type="button"
+                  data-window={option.key}
+                  aria-pressed={option.key === defaultWindow ? "true" : "false"}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </fieldset>
+          </div>
+        )
+      }
+    </div>
+  </div>
+
+  <div class="px-3 pt-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="label text-accent" data-chart-unit>{initialMetric?.unit ?? ""}</span>
+      <span class="label" data-window-note>{info}</span>
+    </div>
+    <div
+      class="chart-host"
+      data-chart-host
+      role="img"
+      aria-label={`${title}. ${summary}`}
+      style={`min-height:${height}px`}
+    ></div>
+    <p class="mb-2 text-xs text-warn" data-chart-error hidden>
+      Chart unavailable. Use the data table below.
+    </p>
+    <p class="sr-only" data-chart-live aria-live="polite"></p>
+    <noscript>
+      <p class="mb-2 text-xs text-muted">
+        Charts require JavaScript. The complete table is available below.
+      </p>
+    </noscript>
+  </div>
+
+  <details class="border-t border-line px-3 py-2">
+    <summary class="label flex cursor-pointer items-center gap-1.5 text-[10px] hover:text-ink">
+      <Icon name="chevron-down" size={11} />
+      Data table · {table.rows.length} rows
+    </summary>
+    <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: A scrollable data table needs a keyboard entry point. -->
+    <section class="table-scroll mt-2 pb-2" tabindex="0" aria-label={table.caption}>
+      <table class="data-table">
+        <caption class="sr-only">{table.caption}</caption>
+        <thead>
+          <tr>
+            {table.columns.map((column) => (
+              <th scope="col" class={column.numeric ? "numeric" : ""}>{column.label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row) => (
+            <tr>
+              {row.cells.map((cell, index) =>
+                index === 0 ? (
+                  <th scope="row" class="font-normal">{cell}</th>
+                ) : (
+                  <td class={table.columns[index]?.numeric ? "numeric" : ""}>{cell}</td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  </details>
+
+  <script type="application/json" data-chart-data id={`${chartId}-data`} set:html={dataJson}></script>
+</figure>
+
+<script>
+  import { mountTimeSeriesCharts } from "../scripts/chart";
+
+  mountTimeSeriesCharts();
+</script>

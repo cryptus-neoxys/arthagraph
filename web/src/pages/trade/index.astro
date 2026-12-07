@@ -1,0 +1,127 @@
+---
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import SectionHeading from "../../components/SectionHeading.astro";
+import Stat from "../../components/Stat.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getHsnSlices, getRelease, getSectors } from "../../lib/data";
+import { formatMonth, formatNumber, formatPct, unitLabel } from "../../lib/format";
+
+const hsnSlices = getHsnSlices();
+const release = getRelease();
+const sectors = getSectors();
+const boundaryCount = hsnSlices.filter((hsn) => hsn.taxonomy_transitions.length > 0).length;
+const latestMonth = release.coverage.end_month;
+
+function lastPoint(hsn: (typeof hsnSlices)[number]) {
+  return hsn.timeseries.at(-1) ?? null;
+}
+---
+
+<BaseLayout
+  title="Trade — HSN8 index and partner breakdowns | ArthaGraph"
+  description="Browse every mapped eight-digit HSN code with monthly value, quantity, unit-price curves, partner shares, and taxonomy boundaries."
+  canonicalPath="/trade/"
+  ogKind="dataset"
+  ogId="trade"
+  licenses={release.licenses}
+>
+  <div class="page-shell py-8">
+    <Breadcrumbs items={[{ label: "ArthaGraph", href: "/" }, { label: "Trade" }]} />
+    <header class="mt-4">
+      <h1>Trade HSN8</h1>
+      <p class="prose mt-3">
+        Partner-level TradeStat facts keyed on taxonomy, eight-digit HSN, partner ISO2, period, and
+        flow direction. Volume and unit-price curves stop at unit changes rather than connecting
+        incomparable series.
+      </p>
+    </header>
+
+    <dl class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <Stat label="HSN8 codes" value={formatNumber(hsnSlices.length)} note={formatMonth(latestMonth)} />
+      <Stat label="Mapped sectors" value={formatNumber(sectors.length)} />
+      <Stat label="Taxonomy boundaries" value={formatNumber(boundaryCount)} tone="warn" note="recorded in slices" />
+      <Stat label="Partner keys" value="ISO2" note="WL / ALL → World Total" />
+    </dl>
+
+    <section class="mt-10" aria-labelledby="hsn-index-heading">
+      <SectionHeading
+        title="HSN8 index"
+        id="hsn-index-heading"
+        meta={`${hsnSlices.length} codes · latest ${formatMonth(latestMonth)}`}
+      />
+      <div class="table-scroll mt-3">
+        <table class="data-table">
+          <caption>Every published HSN8 slice with its latest trade values and taxonomy state.</caption>
+          <thead>
+            <tr>
+              <th scope="col">HSN8</th>
+              <th scope="col">Description</th>
+              <th scope="col">Unit</th>
+              <th scope="col" class="numeric">Latest exports</th>
+              <th scope="col" class="numeric">Latest imports</th>
+              <th scope="col" class="numeric">China import share</th>
+              <th scope="col">Taxonomy</th>
+            </tr>
+          </thead>
+          <tbody>
+            {hsnSlices.map((hsn) => {
+              const point = lastPoint(hsn);
+              const china = hsn.partners_12m
+                .filter((row) => row.flow_direction === "import" && row.partner_iso2.toUpperCase() === "CN")
+                .reduce((sum, row) => sum + row.share_pct, 0);
+              return (
+                <tr>
+                  <th scope="row" class="font-normal">
+                    <a class="text-accent" href={`/trade/hsn/${hsn.hsn_code}/`}>{hsn.hsn_code}</a>
+                  </th>
+                  <td class="wrap-cell normal-case">{hsn.description}</td>
+                  <td>{unitLabel(hsn.unit_code)}</td>
+                  <td class="numeric text-inflow">${point ? formatNumber(point.export_value_usd_mn, 1) : "—"} mn</td>
+                  <td class="numeric text-outflow">${point ? formatNumber(point.import_value_usd_mn, 1) : "—"} mn</td>
+                  <td class="numeric text-warn">{china > 0 ? formatPct(china) : "—"}</td>
+                  <td>
+                    {hsn.taxonomy_transitions.length > 0 ? (
+                      <span class="chip chip-warn">Apr 2026</span>
+                    ) : (
+                      <span class="text-muted">stable</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="trade-method-heading">
+      <SectionHeading title="How to read a code" id="trade-method-heading" meta="Contract highlights" />
+      <div class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div>
+          <span class="label text-accent">01 · value</span>
+          <h3 class="mt-2 text-[13px]">USD million, monthly</h3>
+          <p class="mt-1 text-[11px] leading-relaxed text-muted">
+            Export and import values are published in USD millions. Partner shares are computed from
+            the 12-month partner window.
+          </p>
+        </div>
+        <div>
+          <span class="label text-accent">02 · volume</span>
+          <h3 class="mt-2 text-[13px]">Reported units, never blended</h3>
+          <p class="mt-1 text-[11px] leading-relaxed text-muted">
+            KGM and NOS are different units. The contract blocks year-on-year comparisons across a
+            unit change, and so does the chart.
+          </p>
+        </div>
+        <div>
+          <span class="label text-accent">03 · partners</span>
+          <h3 class="mt-2 text-[13px]">China focus, World Total separate</h3>
+          <p class="mt-1 text-[11px] leading-relaxed text-muted">
+            China's import share and landed unit price are foregrounded. WL and ALL rows display as
+            World Total and are never treated as a country.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

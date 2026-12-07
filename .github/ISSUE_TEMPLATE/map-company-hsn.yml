@@ -1,0 +1,121 @@
+name: Map a company to an HSN code
+description: Propose a human-verifiable company to HSN exposure for the ArthaGraph registry. No code required.
+title: "[Mapping]: "
+labels: ["registry-mapping"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for mapping real trade. A maintainer reviews every row before it enters the registry.
+
+        **What you need:** a public source that names the company's product and the exact eight-digit ITC-HS code.
+        Annual reports, exchange filings, and official product disclosures are ideal. Search-result pages,
+        paywalled mirrors, and guessed codes are rejected.
+
+        The bot opens a **draft** YAML pull request after you submit. A human still has to verify the evidence
+        and set `review_status: human_verified` before merge.
+
+  - type: input
+    id: legal-name
+    attributes:
+      label: Company legal name
+      description: The name on the exchange filing, not a brand nickname.
+      placeholder: Sun Pharmaceutical Industries Limited
+    validations:
+      required: true
+
+  - type: input
+    id: isin
+    attributes:
+      label: ISIN
+      description: 12 uppercase characters. The company must already exist in registry/entities_nifty500.csv.
+      placeholder: INE044A01036
+    validations:
+      required: true
+
+  - type: input
+    id: nse-symbol
+    attributes:
+      label: NSE symbol (optional)
+      description: For example SUNPHARMA. Leave blank if the company is unlisted.
+      placeholder: SUNPHARMA
+    validations:
+      required: false
+
+  - type: input
+    id: hsn-code
+    attributes:
+      label: HSN code (8 digits)
+      description: The most specific published eight-digit ITC-HS code. Do not invent a subheading.
+      placeholder: "30049099"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: hs-taxonomy
+    attributes:
+      label: HS taxonomy
+      description: Use itc_hs_2026 for periods from 2026-04-01; older disclosures stay on itc_hs_2022.
+      options:
+        - itc_hs_2022
+        - itc_hs_2026
+    validations:
+      required: true
+
+  - type: dropdown
+    id: exposure-role
+    attributes:
+      label: Exposure role
+      description: How the company is exposed to this code.
+      options:
+        - manufacturer
+        - exporter
+        - importer
+        - import_competing
+        - user_industry
+        - proxy
+    validations:
+      required: true
+
+  - type: dropdown
+    id: confidence-tier
+    attributes:
+      label: Confidence tier
+      description: high only when the source names both the product and the role directly.
+      options:
+        - high
+        - medium
+        - low
+    validations:
+      required: true
+
+  - type: input
+    id: evidence-url
+    attributes:
+      label: Evidence URL
+      description: A public https page or PDF that supports this exact HSN and role.
+      placeholder: https://www.sunpharma.com/investors
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence-note
+    attributes:
+      label: Evidence note
+      description: Quote or describe the exact sentence, table, or page. Include the page reference.
+      placeholder: "Annual report FY2025, p. 142: finished dosage formulations sold in India and exported..."
+      render: text
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmation
+      options:
+        - label: I opened the public source myself and it supports this exact eight-digit HSN and exposure role.
+          required: true
+        - label: The source is public and is not a search-results page, paywalled mirror, or AI-generated claim.
+          required: true
+        - label: I have not included tokens, personal data, or confidential information in this issue.
+          required: true

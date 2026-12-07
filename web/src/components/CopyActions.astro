@@ -1,0 +1,38 @@
+---
+import { embedSnippet } from "../lib/format";
+import Icon from "./Icon.astro";
+
+interface Props {
+  url: string;
+  embedUrl: string;
+  title: string;
+  className?: string;
+  compact?: boolean;
+}
+
+const { url, embedUrl, title, className = "", compact = false } = Astro.props;
+const snippet = embedSnippet(embedUrl, `${title} — ArthaGraph`, 520);
+---
+
+<div class={`flex flex-wrap items-center gap-1.5 ${className}`}>
+  <button
+    type="button"
+    class:list={["btn", compact ? "btn-sm" : ""]}
+    data-copy={url}
+    data-copy-message="Canonical link copied."
+    title={url}
+  >
+    <Icon name="link" size={13} />
+    <span>Copy link</span>
+  </button>
+  <button
+    type="button"
+    class:list={["btn", compact ? "btn-sm" : ""]}
+    data-copy={snippet}
+    data-copy-message="iframe embed copied."
+    title="Copy a responsive iframe embed"
+  >
+    <Icon name="code" size={13} />
+    <span>Copy embed</span>
+  </button>
+</div>

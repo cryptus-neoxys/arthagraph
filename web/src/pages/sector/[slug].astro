@@ -1,0 +1,450 @@
+---
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import Chart from "../../components/Chart.astro";
+import CopyActions from "../../components/CopyActions.astro";
+import HsnRealizationChart from "../../components/HsnRealizationChart.astro";
+import Icon from "../../components/Icon.astro";
+import SectionHeading from "../../components/SectionHeading.astro";
+import Stat from "../../components/Stat.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import type { ChartPayload, ChartTableDefinition } from "../../lib/chart-types";
+import {
+  getAmfiCategories,
+  getCumulativeNet,
+  getDivergences,
+  getEntitiesForSector,
+  getSectorBySlug,
+  getSectors,
+  getSectorTradeHsn,
+  getSipSeries,
+} from "../../lib/data";
+import {
+  DATA_STATUS_LABELS,
+  formatInrCr,
+  formatMonth,
+  formatNumber,
+  formatPct,
+  formatRatio,
+  formatUsdMn,
+  LISTING_STATUS_LABELS,
+  signOf,
+  TAXONOMY_LABELS,
+  unitLabel,
+} from "../../lib/format";
+
+interface PageProps {
+  slug: string;
+}
+
+export function getStaticPaths() {
+  return getSectors().map((sector) => ({
+    params: { slug: sector.slug },
+    props: { slug: sector.slug },
+  }));
+}
+
+const { slug } = Astro.props as PageProps;
+const sector = getSectorBySlug(slug);
+const latest = sector.timeseries.at(-1) ?? null;
+const cumulative = getCumulativeNet(sector.timeseries, 12);
+const entities = getEntitiesForSector(sector);
+const divergence = getDivergences().find((card) => card.slug === sector.slug) ?? null;
+const sip = getSipSeries(sector);
+const categories = getAmfiCategories(sector);
+const sectorTrade = getSectorTradeHsn(sector);
+const site = Astro.site ?? new URL("https://arthagraph.dev");
+
+const signedCell = (value: number | null): string => {
+  if (value === null) return "—";
+  const formatted = formatNumber(Math.abs(value), 1);
+  if (value > 0) return `+${formatted}`;
+  if (value < 0) return `−${formatted}`;
+  return formatted;
+};
+
+const flowPayload: ChartPayload = {
+  rows: sector.timeseries.map((point) => ({
+    month: point.month,
+    fpi: point.fpi_net_inr_cr,
+    domestic: point.amfi_net_inr_cr,
+  })),
+  metrics: [
+    {
+      id: "net",
+      label: "Net flows",
+      unit: "INR crore · monthly net",
+      zeroBaseline: true,
+      series: [
+        { key: "fpi", label: "FPI net", color: "accent" },
+        { key: "domestic", label: "Domestic net", color: "inflow" },
+      ],
+    },
+  ],
+  defaultMetric: "net",
+  defaultWindow: "12m",
+};
+
+const flowTable: ChartTableDefinition = {
+  caption: `Monthly FPI and domestic net flows for ${sector.canonical_name}, INR crore.`,
+  columns: [
+    { label: "Month" },
+    { label: "FPI net", numeric: true },
+    { label: "Domestic net", numeric: true },
+    { label: "Status" },
+  ],
+  rows: sector.timeseries.map((point) => ({
+    cells: [
+      formatMonth(point.month),
+      signedCell(point.fpi_net_inr_cr),
+      signedCell(point.amfi_net_inr_cr),
+      DATA_STATUS_LABELS[point.data_status] ?? point.data_status,
+    ],
+    month: point.month,
+  })),
+};
+
+const latestCategory = categories?.at(-1) ?? null;
+const latestSip = sip?.at(-1) ?? null;
+const hasSip = Boolean(sip && sip.length > 0);
+const hasCategories = Boolean(categories && categories.length > 0);
+const equityFlow = latestCategory?.equity_net_inr_cr ?? latest?.amfi_net_inr_cr ?? null;
+const hybridFlow = latestCategory?.hybrid_net_inr_cr ?? null;
+const sectoralFlow = latestCategory?.sectoral_net_inr_cr ?? null;
+const sipFlow = latestSip?.sip_inflow_inr_cr ?? null;
+const hasBoundary = sectorTrade.some((hsn) => hsn.taxonomy_change);
+const topChina = sector.metrics.china_import_share_pct;
+
+const breadcrumb = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "ArthaGraph", item: site.toString() },
+    {
+      "@type": "ListItem",
+      position: 2,
+      name: "Sectors",
+      item: new URL("/sectors/", site).toString(),
+    },
+    {
+      "@type": "ListItem",
+      position: 3,
+      name: sector.canonical_name,
+      item: new URL(`/sector/${sector.slug}/`, site).toString(),
+    },
+  ],
+};
+
+const jsonLd = [
+  breadcrumb,
+  {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    name: `${sector.canonical_name} capital and trade flows`,
+    description: sector.description,
+    url: new URL(`/sector/${sector.slug}/`, site).toString(),
+    identifier: `${sector.sector_id}#${sector.as_of_month}`,
+    temporalCoverage: `${sector.timeseries[0]?.month ?? ""}/${sector.as_of_month}`,
+    spatialCoverage: { "@type": "Place", name: "India" },
+    isAccessibleForFree: true,
+    license: "https://data.gov.in/government-open-data-license-india",
+    creator: { "@type": "Organization", name: "ArthaGraph", url: site.toString() },
+  },
+];
+---
+
+<BaseLayout
+  title={`${sector.canonical_name} — FPI, AMFI and HSN8 trade | ArthaGraph`}
+  description={`NSDL FPI and AMFI domestic flows, mapped TradeStat HSN8 realisation, and divergence context for ${sector.canonical_name}. Snapshot ${sector.as_of_month}.`}
+  canonicalPath={`/sector/${sector.slug}/`}
+  ogKind="sector"
+  ogId={sector.slug}
+  ogType="article"
+  licenses={sector.licenses}
+  provenanceIds={sector.provenance_ids}
+  generatedAt={sector.generated_at_utc}
+  jsonLd={jsonLd}
+>
+  <div class="page-shell py-8">
+    <Breadcrumbs
+      items={[
+        { label: "ArthaGraph", href: "/" },
+        { label: "Sectors", href: "/sectors/" },
+        { label: sector.canonical_name },
+      ]}
+    />
+
+    <header class="mt-4 flex flex-col gap-5 border-b border-line pb-6 lg:flex-row lg:items-start lg:justify-between">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="chip chip-accent">Sector</span>
+          <span class="num text-[10px] text-muted">{sector.sector_id}</span>
+        </div>
+        <h1 class="mt-3">{sector.canonical_name}</h1>
+        <p class="prose mt-3">{sector.description}</p>
+        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <span class="label">As of {formatMonth(sector.as_of_month)}</span>
+          <span class="label">{sector.coverage_months} months</span>
+          <span class="label">{sector.metrics.entity_count} entities</span>
+          <span class="label">{sector.metrics.hsn_count} HSN8 mappings</span>
+        </div>
+      </div>
+      <div class="flex flex-col gap-2 lg:items-end">
+        <CopyActions
+          url={new URL(`/sector/${sector.slug}/`, site).toString()}
+          embedUrl={new URL(`/embed/sector/${sector.slug}/`, site).toString()}
+          title={`${sector.canonical_name} sector`}
+        />
+        <a class="btn btn-sm" href={`/api/v1/sectors/${sector.slug}.json`}>
+          <Icon name="download" size={12} />
+          JSON slice
+        </a>
+      </div>
+    </header>
+
+    <dl class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Stat
+        label="FPI net · 12m"
+        value={formatInrCr(sector.metrics.fpi_net_12m_inr_cr, true)}
+        tone={sector.metrics.fpi_net_12m_inr_cr >= 0 ? "inflow" : "outflow"}
+        note={`Latest month ${formatInrCr(latest?.fpi_net_inr_cr ?? null, true)}`}
+      />
+      <Stat
+        label="Domestic net · 12m"
+        value={formatInrCr(sector.metrics.amfi_net_12m_inr_cr, true)}
+        tone={sector.metrics.amfi_net_12m_inr_cr >= 0 ? "inflow" : "outflow"}
+        note={`Latest month ${formatInrCr(latest?.amfi_net_inr_cr ?? null, true)}`}
+      />
+      <Stat
+        label="FPI assets under custody"
+        value={formatInrCr(sector.metrics.fpi_auc_latest_inr_cr)}
+        note={`Latest ${formatMonth(latest?.month ?? sector.as_of_month)}`}
+      />
+      <Stat
+        label="Domestic AUM"
+        value={formatInrCr(sector.metrics.amfi_aum_latest_inr_cr)}
+        note={`Latest ${formatMonth(latest?.month ?? sector.as_of_month)}`}
+      />
+      <Stat
+        label="Trade exports · 12m"
+        value={formatUsdMn(sector.metrics.trade_export_12m_usd_mn)}
+        note={`YoY ${formatPct(sector.metrics.yoy_export_pct, true)}`}
+      />
+      <Stat
+        label="Trade imports · 12m"
+        value={formatUsdMn(sector.metrics.trade_import_12m_usd_mn)}
+        note={`YoY ${formatPct(sector.metrics.yoy_import_pct, true)}`}
+      />
+      <Stat
+        label="China import share"
+        value={topChina === null ? "—" : formatPct(topChina)}
+        tone="warn"
+        note="Share of mapped import value"
+      />
+      <Stat
+        label="12m FPI vs domestic"
+        value={`${formatInrCr(cumulative.fpi, true)} / ${formatInrCr(cumulative.amfi, true)}`}
+        note="Cumulative net, same window"
+      />
+    </dl>
+
+    {divergence && (
+      <aside class="panel mt-6 p-4" aria-label="Divergence summary">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="label">Six-month divergence card</span>
+          <span class:list={["chip", divergence.fpi_direction === "inflow" ? "chip-inflow" : "chip-outflow"]}>
+            FPI {divergence.fpi_direction}
+          </span>
+        </div>
+        <div class="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-[1.5fr_1fr] lg:items-start">
+          <div>
+            <h2 class="text-[18px]">{divergence.headline}</h2>
+            <p class="mt-1.5 max-w-[66ch] text-[12px] leading-relaxed text-muted">{divergence.subhead}</p>
+            <p class="mt-2 text-[10px] text-muted">{divergence.source_note}</p>
+          </div>
+          <dl class="grid grid-cols-3 gap-3">
+            <div class="border-t border-line pt-2">
+              <dt class="label">FPI net</dt>
+              <dd class:list={["num m-0 mt-1 text-[12px]", divergence.fpi_net_inr_cr < 0 ? "text-outflow" : "text-inflow"]}>
+                {formatInrCr(divergence.fpi_net_inr_cr, true)}
+              </dd>
+            </div>
+            <div class="border-t border-line pt-2">
+              <dt class="label">Domestic</dt>
+              <dd class="num m-0 mt-1 text-[12px] text-inflow">{formatInrCr(divergence.domestic_net_inr_cr, true)}</dd>
+            </div>
+            <div class="border-t border-line pt-2">
+              <dt class="label">Absorption</dt>
+              <dd class="num m-0 mt-1 text-[12px]">
+                {divergence.absorption_ratio === null ? "aligned" : formatRatio(divergence.absorption_ratio)}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </aside>
+    )}
+
+    <section class="mt-10" aria-labelledby="capital-heading">
+      <SectionHeading
+        title="Capital flows"
+        id="capital-heading"
+        meta="NSDL FPI vs AMFI domestic · monthly net"
+      />
+      <div class="mt-3">
+        <Chart
+          id={`${sector.slug}-flows`}
+          title="Monthly net flows"
+          summary="NSDL FPI net and AMFI domestic net in INR crore. Positive values are inflows; negative values are outflows. The local window control writes ?window=12m|36m|all."
+          payload={flowPayload}
+          table={flowTable}
+        />
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="amfi-heading">
+      <SectionHeading
+        title="Domestic fund detail"
+        id="amfi-heading"
+        meta="AMFI monthly · SIP and category series are optional"
+      />
+      <dl class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat
+          label="Equity flows"
+          value={equityFlow === null ? "—" : formatInrCr(equityFlow, true)}
+          tone={equityFlow === null ? "muted" : signOf(equityFlow) === "outflow" ? "outflow" : "inflow"}
+          note={hasCategories ? "AMFI equity category" : "AMFI sector aggregate"}
+        />
+        <Stat
+          label="Hybrid flows"
+          value={hybridFlow === null ? "—" : formatInrCr(hybridFlow, true)}
+          tone={hybridFlow === null ? "muted" : signOf(hybridFlow) === "outflow" ? "outflow" : "inflow"}
+          note={hasCategories ? "AMFI hybrid category" : "Not reported in this slice"}
+        />
+        <Stat
+          label="Sectoral flows"
+          value={sectoralFlow === null ? "—" : formatInrCr(sectoralFlow, true)}
+          tone={sectoralFlow === null ? "muted" : signOf(sectoralFlow) === "outflow" ? "outflow" : "inflow"}
+          note={hasCategories ? "AMFI sectoral category" : "Not reported in this slice"}
+        />
+        <Stat
+          label="SIP inflow"
+          value={sipFlow === null ? "—" : formatInrCr(sipFlow, true)}
+          tone={sipFlow === null ? "muted" : signOf(sipFlow) === "outflow" ? "outflow" : "inflow"}
+          note={hasSip ? "SIP series present" : "SIP series absent"}
+        />
+      </dl>
+      <p class="mt-3 max-w-[82ch] text-[11px] leading-relaxed text-muted">
+        The frozen contract treats the AMFI SIP series as optional. When it is absent, the equity
+        aggregate above remains visible and hybrid, sectoral, and SIP cells stay blank. No value is
+        interpolated or estimated.
+      </p>
+    </section>
+
+    <section class="mt-10" aria-labelledby="trade-heading">
+      <SectionHeading
+        title="Mapped TradeStat realisation"
+        id="trade-heading"
+        meta="HSN8 exports and imports · 12-month totals"
+        href="/trade/"
+        action="Trade index"
+      />
+      {hasBoundary && (
+        <div class="mt-3 flex items-start gap-2 border border-warn/40 bg-warn/5 p-3">
+          <Icon name="alert" size={15} class="mt-0.5 shrink-0 text-warn" />
+          <p class="text-[11px] leading-relaxed text-muted">
+            At least one mapped HSN8 crosses the April 2026 ITC-HS schedule. The chart keeps codes
+            separate and never adds a predecessor and successor into one series. Year-on-year unit
+            prices across the boundary are suppressed.
+          </p>
+        </div>
+      )}
+      <div class="mt-3">
+        <HsnRealizationChart id={`${sector.slug}-trade`} rows={sectorTrade} tableId="hsn-realization-table" />
+      </div>
+      <div class="table-scroll mt-3">
+        <table class="data-table" id="hsn-realization-table">
+          <caption>Mapped HSN8 12-month trade realisation. These are per-code totals, not a reconciled sector sum.</caption>
+          <thead>
+            <tr>
+              <th scope="col">HSN8</th>
+              <th scope="col">Description</th>
+              <th scope="col">Unit</th>
+              <th scope="col" class="numeric">Exports</th>
+              <th scope="col" class="numeric">Imports</th>
+              <th scope="col">Latest</th>
+              <th scope="col">Taxonomy</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sectorTrade.map((hsn) => (
+              <tr>
+                <th scope="row" class="font-normal">
+                  <a class="text-accent" href={`/trade/hsn/${hsn.code}/`}>{hsn.code}</a>
+                </th>
+                <td class="wrap-cell normal-case">{hsn.description}</td>
+                <td>{unitLabel(hsn.unit_code)}</td>
+                <td class="numeric text-inflow">{formatUsdMn(hsn.export_usd_mn)}</td>
+                <td class="numeric text-outflow">{formatUsdMn(hsn.import_usd_mn)}</td>
+                <td>{formatMonth(hsn.latest_month)}</td>
+                <td>
+                  {hsn.taxonomy_change ? (
+                    <span class="chip chip-warn">Apr 2026</span>
+                  ) : (
+                    <span class="text-muted">{TAXONOMY_LABELS[hsn.hs_taxonomy] ?? hsn.hs_taxonomy}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mt-10" aria-labelledby="entities-heading">
+      <SectionHeading
+        title="Mapped listed entities"
+        id="entities-heading"
+        meta={`${entities.length} entities · human-reviewed registry`}
+        href="https://github.com/cryptus-neoxys/arthagraph"
+        action="Fix or add a mapping"
+      />
+      <div class="table-scroll mt-3">
+        <table class="data-table">
+          <caption>Listed entities mapped to {sector.canonical_name}.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Entity</th>
+              <th scope="col">ISIN</th>
+              <th scope="col">Listing</th>
+              <th scope="col" class="numeric">Mapped HSN8</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entities.map((entity) => (
+              <tr>
+                <th scope="row" class="font-normal">
+                  <a class="text-ink" href={`/entity/isin/${entity.isin}/`}>{entity.display_name}</a>
+                </th>
+                <td>
+                  <a class="text-accent" href={`/entity/isin/${entity.isin}/`}>{entity.isin}</a>
+                </td>
+                <td>{LISTING_STATUS_LABELS[entity.listing_status] ?? entity.listing_status}</td>
+                <td class="numeric">{entity.hsn_codes.length}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {sector.notes.length > 0 && (
+      <section class="mt-10" aria-labelledby="sector-notes-heading">
+        <SectionHeading title="Method notes" id="sector-notes-heading" meta="From the sector slice" />
+        <ul class="mt-3 grid max-w-[78ch] gap-2 text-[12px] leading-relaxed text-muted">
+          {sector.notes.map((note) => (
+            <li class="border-t border-line pt-2">{note}</li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+</BaseLayout>

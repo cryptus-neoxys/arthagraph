@@ -1,0 +1,15 @@
+---
+import RedirectPage from "../../components/RedirectPage.astro";
+import { getSectors } from "../../lib/data";
+
+export function getStaticPaths() {
+  return getSectors().map((sector) => ({
+    params: { slug: sector.slug },
+    props: { name: sector.canonical_name, slug: sector.slug },
+  }));
+}
+
+const { name, slug } = Astro.props as { name: string; slug: string };
+---
+
+<RedirectPage to={`/sector/${slug}/`} label={name} />

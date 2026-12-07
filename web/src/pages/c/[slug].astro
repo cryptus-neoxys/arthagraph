@@ -1,0 +1,15 @@
+---
+import RedirectPage from "../../components/RedirectPage.astro";
+import { getEntities } from "../../lib/data";
+
+export function getStaticPaths() {
+  return getEntities().map((entity) => ({
+    params: { slug: entity.slug },
+    props: { isin: entity.isin, displayName: entity.display_name },
+  }));
+}
+
+const { isin, displayName } = Astro.props as { isin: string; displayName: string };
+---
+
+<RedirectPage to={`/entity/isin/${isin}/`} label={`${displayName} (${isin})`} />

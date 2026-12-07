@@ -1,0 +1,50 @@
+---
+import "../styles/global.css";
+
+interface Props {
+  to: string;
+  label: string;
+}
+
+const { to, label } = Astro.props;
+const target = new URL(to, Astro.site ?? new URL("https://arthagraph.dev")).toString();
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Redirecting to {label} | ArthaGraph</title>
+    <link rel="canonical" href={target} />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta http-equiv="refresh" content={`0; url=${to}`} />
+    <meta name="color-scheme" content="dark" />
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: ui-monospace, monospace;
+        background: var(--color-bg);
+        color: var(--color-ink);
+      }
+      body {
+        min-height: 100vh;
+        margin: 0;
+        display: grid;
+        place-content: center;
+        padding: 2rem;
+      }
+      a {
+        color: var(--color-accent);
+      }
+      p {
+        color: var(--color-muted);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <p>Redirecting to the canonical ArthaGraph page.</p>
+    <p><a href={to}>{label}</a></p>
+  </body>
+</html>
