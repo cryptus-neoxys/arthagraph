@@ -9,7 +9,7 @@ check:
     @if [ -f pyproject.toml ]; then uv run ruff check . && uv run ruff format --check . && uv run ty check; fi
     @if [ -f scripts/validate_registry.py ]; then uv run python scripts/validate_registry.py --strict; fi
     @if [ -f package.json ] && [ -d node_modules ]; then pnpm exec biome check .; fi
-    @if [ -d .github/workflows ]; then actionlint; fi
+    @if [ -d .github/workflows ]; then find .github/workflows -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) -exec actionlint {} +; fi
     gitleaks dir --redact --no-banner .
 
 # Auto-format Python & JS/TS/JSON
