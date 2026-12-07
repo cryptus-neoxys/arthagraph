@@ -1,0 +1,806 @@
+---
+import { PROD_PARQUET_BASE_URL } from "../components/explore/config";
+import ExploreWorkbench from "../components/explore/ExploreWorkbench.astro";
+import { RELATIONS } from "../components/explore/schema";
+
+const configuredBase = (import.meta.env.PUBLIC_PARQUET_BASE_URL as string | undefined)?.trim() ?? "";
+const sourceLabel = configuredBase
+  ? configuredBase.replace(/^https?:\/\//, "").replace(/\/+$/, "")
+  : import.meta.env.DEV
+    ? "local fixtures · dev"
+    : PROD_PARQUET_BASE_URL.replace(/^https?:\/\//, "");
+
+const title = "Explore · SQL workbench · ArthaGraph";
+const description =
+  "Query ArthaGraph's static Gold Parquet in the browser with DuckDB-WASM, HTTP range requests, and shareable SQL URLs. No server-side database.";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#09090B" />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#workbench">Skip to workbench</a>
+
+    <header class="topbar">
+      <div class="shell topbar-inner">
+        <a class="brand" href="/">artha<span class="brand-accent">graph</span></a>
+        <span class="crumb">explore</span>
+        <nav class="topnav" aria-label="Page">
+          <a href="#workbench">Workbench</a>
+          <a href="#schema">Schema</a>
+          <a href="#isolation">Isolation</a>
+        </nav>
+        <span class="status">
+          <span class="status-dot" aria-hidden="true"></span>
+          static · zero-server
+        </span>
+      </div>
+    </header>
+
+    <main id="main" class="shell">
+      <section class="hero" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <p class="eyebrow">Developer surface / 01</p>
+          <h1 id="page-title">
+            Query the release <span class="accent">in your browser.</span>
+            <span class="cursor" aria-hidden="true">_</span>
+          </h1>
+          <p class="lede">
+            The Gold layer is static Parquet. This page boots DuckDB-WASM on the first query, reads
+            only the row groups a query needs over HTTP Range, and keeps every relation inside the
+            frozen contract. No database server sits behind the request.
+          </p>
+          <dl class="hero-stats">
+            <div>
+              <dt>relations</dt>
+              <dd>03</dd>
+            </div>
+            <div>
+              <dt>fixture span</dt>
+              <dd>24 mo</dd>
+            </div>
+            <div>
+              <dt>presets</dt>
+              <dd>05</dd>
+            </div>
+            <div>
+              <dt>runtime servers</dt>
+              <dd class="emerald">00</dd>
+            </div>
+          </dl>
+        </div>
+
+        <aside class="terminal-card" aria-label="Workbench preview">
+          <div class="terminal-bar">
+            <span>duckdb-wasm</span>
+            <span>:memory:</span>
+          </div>
+          <pre><code><span class="t-dim">$</span> curl -s https://arthagraph.dev/explore
+<span class="t-dim"># engine cold · 0 bytes of wasm loaded</span>
+
+<span class="t-green">duckdb&gt;</span> select hsn_code, partner_iso2,
+<span class="t-green">   ...&gt;</span>        value_usd_mn, unit_code
+<span class="t-green">   ...&gt;</span> from fact_trade_hsn
+<span class="t-green">   ...&gt;</span> where partner_iso2 = <span class="t-blue">'CN'</span>
+<span class="t-green">   ...&gt;</span> limit 2;
+
+hsn_code | partner_iso2 | value_usd_mn | unit_code
+---------+--------------+--------------+----------
+29163990 | CN           |      12.2904 | KGM
+29339990 | CN           |      47.9123 | KGM</code></pre>
+          <div class="terminal-foot">
+            <span>206 partial content</span>
+            <span>zstd parquet</span>
+          </div>
+        </aside>
+      </section>
+
+      <div class="workbench-slot">
+        <ExploreWorkbench parquetBase={configuredBase} sourceLabel={sourceLabel} />
+      </div>
+
+      <section class="page-section" id="schema" aria-labelledby="schema-title">
+        <div class="section-head">
+          <p class="section-kicker">02 / schema</p>
+          <div>
+            <h2 id="schema-title">Three frozen relations.</h2>
+            <p>
+              The browser sees the same column order and names as the pipeline Gold output. World
+              totals are published as <code>partner_iso2 = 'WL'</code>; partner slices such as
+              <code>'CN'</code> never stand in for a world total.
+            </p>
+          </div>
+        </div>
+
+        <div class="relation-grid">
+          {
+            RELATIONS.map((relation) => (
+              <article class="relation-card">
+                <header>
+                  <h3>
+                    <code>{relation.name}</code>
+                  </h3>
+                  <span class:list={["pill", { warn: relation.name === "meta_provenance" }]}>
+                    {relation.license}
+                  </span>
+                </header>
+                <p>
+                  {relation.source} · {relation.grain} · {relation.fixtureRows} fixture rows.
+                </p>
+                <p class="key">
+                  <strong>Key</strong> {relation.key}
+                </p>
+                <div class="columns">
+                  {relation.columns.map((column) => <span>{column}</span>)}
+                </div>
+                <div class="meta-line">
+                  <span>{relation.columns.length} columns</span>
+                  <span>ZSTD · sorted</span>
+                </div>
+              </article>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="page-section" id="isolation" aria-labelledby="isolation-title">
+        <div class="section-head">
+          <p class="section-kicker">03 / isolation</p>
+          <div>
+            <h2 id="isolation-title">Static by construction.</h2>
+            <p>
+              The workbench is the only client-side query surface in ArthaGraph. It is deliberately
+              fenced off so every consumer page stays free of DuckDB-WASM bytes.
+            </p>
+          </div>
+        </div>
+
+        <div class="isolation-grid">
+          <article class="note-card">
+            <h3>Lazy is the default</h3>
+            <p>
+              <code>@duckdb/duckdb-wasm</code> is imported only under
+              <code>components/explore/</code>. The engine chunk, worker, and WASM binary are
+              fetched after a Run action; a cold page ships no engine bytes.
+            </p>
+          </article>
+          <article class="note-card">
+            <h3>Range reads, not downloads</h3>
+            <p>
+              Each Parquet file is registered with direct HTTP I/O. Filtered views touch the footer
+              and the required row groups; the worker does not download the full object for a
+              bounded query.
+            </p>
+          </article>
+          <article class="note-card">
+            <h3>Read-only in the tab</h3>
+            <p>
+              The session is an in-memory DuckDB instance. It is cached for the page, terminated on
+              teardown, and never reaches a Postgres, Redis, or hosted warehouse endpoint.
+            </p>
+          </article>
+        </div>
+
+        <ul class="check-list">
+          <li>
+            <span class="check" aria-hidden="true">✓</span>
+            <span>SQL URLs are gzip-compressed and base64url-encoded into <code>?sql=</code>.</span>
+          </li>
+          <li>
+            <span class="check" aria-hidden="true">✓</span>
+            <span
+              >The CLI command targets the published R2 base and creates the same relation
+              views.</span
+            >
+          </li>
+          <li>
+            <span class="check" aria-hidden="true">✓</span>
+            <span
+              >Exports are client-side CSV or JSON, capped at the first 10,000 captured rows.</span
+            >
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="shell footer">
+      <p>ArthaGraph · static telemetry for Indian capital flows and real trade.</p>
+      <p>
+        <a href="/">Index</a> ·
+        <a href="#workbench">Back to workbench</a>
+        · <span>read-only relations</span>
+      </p>
+    </footer>
+
+    <style is:global>
+      :root {
+        color-scheme: dark;
+        --bg: #09090b;
+        --surface: #111114;
+        --surface-2: #18181b;
+        --border: #27272a;
+        --border-strong: #3f3f46;
+        --ink: #f4f4f5;
+        --muted: #a1a1aa;
+        --faint: #8b8b94;
+        --emerald: #10b981;
+        --accent: #38bdf8;
+        --danger: #f87171;
+        --mono:
+          ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+        --radius: 6px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        background: var(--bg);
+        color-scheme: dark;
+        scroll-behavior: smooth;
+        -webkit-text-size-adjust: 100%;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.65;
+        margin: 0;
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      body::before {
+        background-image:
+          linear-gradient(rgba(39, 39, 42, 0.3) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(39, 39, 42, 0.3) 1px, transparent 1px);
+        background-size: 48px 48px;
+        content: "";
+        inset: 0;
+        mask-image: radial-gradient(ellipse at 50% 0%, black 0%, transparent 68%);
+        opacity: 0.55;
+        pointer-events: none;
+        position: fixed;
+        z-index: -1;
+      }
+
+      ::selection {
+        background: rgba(16, 185, 129, 0.3);
+        color: #ffffff;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration: none;
+        text-underline-offset: 0.2em;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      h1,
+      h2,
+      h3,
+      p,
+      dl,
+      dd {
+        margin: 0;
+      }
+
+      code,
+      pre,
+      kbd {
+        font-family: var(--mono);
+      }
+
+      .sr-only {
+        border: 0;
+        clip: rect(0, 0, 0, 0);
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        padding: 0;
+        position: absolute;
+        white-space: nowrap;
+        width: 1px;
+      }
+
+      .skip-link {
+        background: var(--emerald);
+        color: #04110b;
+        font-size: 0.75rem;
+        left: 1rem;
+        padding: 0.55rem 0.8rem;
+        position: absolute;
+        top: -4rem;
+        z-index: 100;
+      }
+
+      .skip-link:focus {
+        top: 1rem;
+      }
+
+      .shell {
+        margin-inline: auto;
+        width: min(100% - 2.5rem, 78rem);
+      }
+
+      .topbar {
+        backdrop-filter: blur(12px);
+        background: rgba(9, 9, 11, 0.86);
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        z-index: 20;
+      }
+
+      .topbar-inner {
+        align-items: center;
+        display: flex;
+        gap: 1rem;
+        min-height: 3.4rem;
+      }
+
+      .brand {
+        color: var(--ink);
+        font-size: 0.82rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .brand-accent {
+        color: var(--emerald);
+      }
+
+      .crumb {
+        color: var(--faint);
+        font-size: 0.7rem;
+      }
+
+      .crumb::before {
+        color: var(--faint);
+        content: "/";
+        margin-right: 0.5rem;
+      }
+
+      .topnav {
+        display: flex;
+        font-size: 0.65rem;
+        gap: 1rem;
+        margin-left: auto;
+      }
+
+      .topnav a {
+        color: var(--muted);
+      }
+
+      .topnav a:hover {
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      .status {
+        align-items: center;
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        color: var(--faint);
+        display: inline-flex;
+        font-size: 0.55rem;
+        gap: 0.4rem;
+        letter-spacing: 0.1em;
+        padding: 0.22rem 0.45rem;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .status-dot {
+        background: var(--emerald);
+        border-radius: 50%;
+        box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+        height: 0.38rem;
+        width: 0.38rem;
+      }
+
+      .hero {
+        align-items: center;
+        display: grid;
+        gap: clamp(2rem, 5vw, 4rem);
+        grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr);
+        padding: clamp(3rem, 7vw, 6rem) 0 clamp(2rem, 4vw, 3rem);
+      }
+
+      .eyebrow {
+        align-items: center;
+        color: var(--emerald);
+        display: flex;
+        font-size: 0.58rem;
+        gap: 0.6rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      .eyebrow::before {
+        background: var(--emerald);
+        content: "";
+        height: 1px;
+        width: 1.5rem;
+      }
+
+      .hero h1 {
+        font-size: clamp(2.1rem, 5.2vw, 3.9rem);
+        font-weight: 600;
+        letter-spacing: -0.055em;
+        line-height: 1.04;
+        margin-top: 1rem;
+        max-width: 20ch;
+        text-wrap: balance;
+      }
+
+      .hero h1 .accent {
+        color: var(--accent);
+      }
+
+      .hero h1 .cursor {
+        animation: blink 1.15s steps(1) infinite;
+        color: var(--emerald);
+        display: inline-block;
+        width: 0.5ch;
+      }
+
+      .lede {
+        color: var(--muted);
+        font-size: 0.82rem;
+        line-height: 1.8;
+        margin-top: 1.35rem;
+        max-width: 58ch;
+      }
+
+      .hero-stats {
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.5rem 2rem;
+        margin-top: 2rem;
+        padding-top: 1.1rem;
+      }
+
+      .hero-stats div {
+        display: grid;
+        gap: 0.15rem;
+      }
+
+      .hero-stats dt {
+        color: var(--faint);
+        font-size: 0.52rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .hero-stats dd {
+        color: var(--ink);
+        font-size: 1.05rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hero-stats dd.emerald {
+        color: var(--emerald);
+      }
+
+      .terminal-card {
+        background: linear-gradient(180deg, rgba(24, 24, 27, 0.78), rgba(17, 17, 20, 0.96));
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: 0 30px 80px -50px #000000;
+        overflow: hidden;
+      }
+
+      .terminal-bar {
+        background: #0f0f12;
+        border-bottom: 1px solid var(--border);
+        color: var(--faint);
+        display: flex;
+        font-size: 0.52rem;
+        gap: 1rem;
+        justify-content: space-between;
+        letter-spacing: 0.08em;
+        padding: 0.55rem 0.7rem;
+        text-transform: uppercase;
+      }
+
+      .terminal-card pre {
+        color: #d4d4d8;
+        font-size: 0.62rem;
+        line-height: 1.72;
+        margin: 0;
+        overflow: auto;
+        padding: 1rem 1.1rem;
+        white-space: pre;
+      }
+
+      .terminal-foot {
+        border-top: 1px solid var(--border);
+        color: var(--faint);
+        display: flex;
+        font-size: 0.52rem;
+        gap: 1rem;
+        justify-content: space-between;
+        letter-spacing: 0.04em;
+        padding: 0.45rem 0.7rem;
+      }
+
+      .t-dim {
+        color: var(--faint);
+      }
+
+      .t-green {
+        color: var(--emerald);
+      }
+
+      .t-blue {
+        color: var(--accent);
+      }
+
+      .workbench-slot {
+        margin-bottom: clamp(2.5rem, 5vw, 4rem);
+      }
+
+      .page-section {
+        border-top: 1px solid var(--border);
+        padding: clamp(2.5rem, 5vw, 4.5rem) 0;
+      }
+
+      .section-head {
+        display: grid;
+        gap: 1.5rem 3rem;
+        grid-template-columns: minmax(8rem, 0.55fr) minmax(0, 1.45fr);
+        margin-bottom: 2rem;
+      }
+
+      .section-kicker {
+        color: var(--emerald);
+        font-size: 0.56rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .section-head h2 {
+        font-size: clamp(1.25rem, 2.4vw, 1.7rem);
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        line-height: 1.2;
+      }
+
+      .section-head p {
+        color: var(--muted);
+        font-size: 0.74rem;
+        line-height: 1.7;
+        margin-top: 0.6rem;
+        max-width: 62ch;
+      }
+
+      .section-head code {
+        color: var(--ink);
+        font-size: 0.7rem;
+      }
+
+      .relation-grid,
+      .isolation-grid {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .relation-card,
+      .note-card {
+        background: rgba(17, 17, 20, 0.7);
+        border: 1px solid var(--border);
+        display: grid;
+        gap: 0.6rem;
+        padding: 1rem;
+      }
+
+      .relation-card header {
+        align-items: start;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        justify-content: space-between;
+      }
+
+      .relation-card h3,
+      .note-card h3 {
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .relation-card h3 code {
+        color: var(--ink);
+        font-size: 0.72rem;
+      }
+
+      .pill {
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        border-radius: 2px;
+        color: var(--emerald);
+        font-size: 0.48rem;
+        letter-spacing: 0.05em;
+        padding: 0.1rem 0.3rem;
+        white-space: nowrap;
+      }
+
+      .pill.warn {
+        border-color: rgba(56, 189, 248, 0.3);
+        color: var(--accent);
+      }
+
+      .relation-card p,
+      .note-card p {
+        color: var(--muted);
+        font-size: 0.62rem;
+        line-height: 1.65;
+      }
+
+      .relation-card .key {
+        color: var(--faint);
+        overflow-wrap: anywhere;
+      }
+
+      .relation-card .key strong {
+        color: var(--emerald);
+        font-weight: 500;
+      }
+
+      .columns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        margin-top: 0.15rem;
+      }
+
+      .columns span {
+        border: 1px solid #202024;
+        color: #8b8b94;
+        font-size: 0.5rem;
+        padding: 0.08rem 0.25rem;
+      }
+
+      .meta-line {
+        border-top: 1px solid var(--border);
+        color: var(--faint);
+        display: flex;
+        font-size: 0.52rem;
+        gap: 1rem;
+        justify-content: space-between;
+        padding-top: 0.5rem;
+      }
+
+      .note-card code {
+        color: var(--accent);
+        font-size: 0.58rem;
+      }
+
+      .check-list {
+        display: grid;
+        gap: 0.55rem;
+        list-style: none;
+        margin: 1.5rem 0 0;
+        padding: 0;
+      }
+
+      .check-list li {
+        color: var(--muted);
+        display: grid;
+        font-size: 0.64rem;
+        gap: 0.4rem;
+        grid-template-columns: 1rem 1fr;
+        line-height: 1.6;
+      }
+
+      .check-list code {
+        color: var(--ink);
+      }
+
+      .check {
+        color: var(--emerald);
+        font-size: 0.7rem;
+      }
+
+      .footer {
+        border-top: 1px solid var(--border);
+        color: var(--faint);
+        display: flex;
+        flex-wrap: wrap;
+        font-size: 0.58rem;
+        gap: 0.75rem 2rem;
+        justify-content: space-between;
+        padding: 1.5rem 0 2rem;
+      }
+
+      .footer a {
+        color: var(--muted);
+      }
+
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+
+      @media (max-width: 64rem) {
+        .hero {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .terminal-card {
+          max-width: 34rem;
+        }
+
+        .section-head {
+          gap: 0.5rem;
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .relation-grid,
+        .isolation-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      @media (max-width: 44rem) {
+        .shell {
+          width: min(100% - 1.5rem, 78rem);
+        }
+
+        .topnav,
+        .status {
+          display: none;
+        }
+
+        .hero {
+          padding-top: 2.5rem;
+        }
+
+        .hero-stats {
+          gap: 1rem 1.5rem;
+        }
+
+        .footer {
+          flex-direction: column;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+
+        .hero h1 .cursor {
+          animation: none;
+        }
+      }
+    </style>
+  </body>
+</html>
