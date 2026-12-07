@@ -1,0 +1,49 @@
+{
+  "absorption_ratio": 3.5919,
+  "as_of_month": "2026-11-01",
+  "domestic_net_inr_cr": 12763.39,
+  "fpi_direction": "outflow",
+  "fpi_net_inr_cr": -3553.43,
+  "generated_at_utc": "2026-12-01T00:00:00Z",
+  "headline": "Domestic inflows absorbed all FPI selling",
+  "license": "Upstream-Attributed-NonCommercial-Research",
+  "monthly": [
+    {
+      "domestic_net_inr_cr": 1361.04,
+      "fpi_net_inr_cr": -710.48,
+      "month": "2026-06-01"
+    },
+    {
+      "domestic_net_inr_cr": 1506.5,
+      "fpi_net_inr_cr": -698.22,
+      "month": "2026-07-01"
+    },
+    {
+      "domestic_net_inr_cr": 2814.46,
+      "fpi_net_inr_cr": -556.75,
+      "month": "2026-08-01"
+    },
+    {
+      "domestic_net_inr_cr": 2459.29,
+      "fpi_net_inr_cr": -506.09,
+      "month": "2026-09-01"
+    },
+    {
+      "domestic_net_inr_cr": 2264.01,
+      "fpi_net_inr_cr": -530.99,
+      "month": "2026-10-01"
+    },
+    {
+      "domestic_net_inr_cr": 2358.09,
+      "fpi_net_inr_cr": -550.9,
+      "month": "2026-11-01"
+    }
+  ],
+  "schema_version": "1.0.0",
+  "sector_id": "sec:chemicals",
+  "sector_name": "Chemicals",
+  "slug": "chemicals",
+  "source_note": "Golden fixture for Step 0; not a live release.",
+  "subhead": "Six-month chemicals flows in INR crore, comparing NSDL FPI sector flows with AMFI domestic equity inflows.",
+  "window_months": 6
+}

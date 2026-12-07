@@ -1,0 +1,104 @@
+{
+  "$defs": {
+    "ConcordanceChange": {
+      "description": "How an HS code changed between taxonomy editions.",
+      "enum": [
+        "unchanged",
+        "split",
+        "merged",
+        "renumbered",
+        "unit_change",
+        "retired",
+        "introduced"
+      ],
+      "title": "ConcordanceChange",
+      "type": "string"
+    },
+    "HsTaxonomy": {
+      "description": "Published ITC-HS classification edition.",
+      "enum": [
+        "itc_hs_2017",
+        "itc_hs_2022",
+        "itc_hs_2026"
+      ],
+      "title": "HsTaxonomy",
+      "type": "string"
+    },
+    "ReviewStatus": {
+      "description": "Human review state of a registry row.",
+      "enum": [
+        "human_verified",
+        "ai_draft_needs_human_review"
+      ],
+      "title": "ReviewStatus",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/registry_hsn_concordance.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Mapping of an HS code across two taxonomy editions.",
+  "properties": {
+    "change_type": {
+      "$ref": "#/$defs/ConcordanceChange"
+    },
+    "effective_from": {
+      "format": "date",
+      "title": "Effective From",
+      "type": "string"
+    },
+    "from_hsn_code": {
+      "pattern": "^\\d{8}$",
+      "title": "From Hsn Code",
+      "type": "string"
+    },
+    "from_taxonomy": {
+      "$ref": "#/$defs/HsTaxonomy"
+    },
+    "notes": {
+      "title": "Notes",
+      "type": "string"
+    },
+    "review_status": {
+      "$ref": "#/$defs/ReviewStatus"
+    },
+    "source_url": {
+      "pattern": "^https://",
+      "title": "Source Url",
+      "type": "string"
+    },
+    "to_hsn_code": {
+      "anyOf": [
+        {
+          "pattern": "^\\d{8}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "To Hsn Code"
+    },
+    "to_taxonomy": {
+      "$ref": "#/$defs/HsTaxonomy"
+    },
+    "unit_code_changed": {
+      "title": "Unit Code Changed",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "from_taxonomy",
+    "from_hsn_code",
+    "to_taxonomy",
+    "to_hsn_code",
+    "change_type",
+    "effective_from",
+    "unit_code_changed",
+    "notes",
+    "source_url",
+    "review_status"
+  ],
+  "title": "RegistryHsnConcordance",
+  "type": "object"
+}

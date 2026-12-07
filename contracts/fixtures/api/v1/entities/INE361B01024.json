@@ -1,0 +1,295 @@
+{
+  "aliases": [
+    "Divi's Labs",
+    "Divi Laboratories"
+  ],
+  "display_name": "Divi's Laboratories",
+  "entity_id": "ent:divis-labs",
+  "exposures": [
+    {
+      "confidence": 0.86,
+      "evidence_url": "https://www.divislabs.com/investors",
+      "exposure_role": "manufacturer",
+      "hs_taxonomy": "itc_hs_2026",
+      "hsn_code": "29339991"
+    },
+    {
+      "confidence": 0.86,
+      "evidence_url": "https://www.divislabs.com/investors",
+      "exposure_role": "manufacturer",
+      "hs_taxonomy": "itc_hs_2026",
+      "hsn_code": "29420090"
+    }
+  ],
+  "generated_at_utc": "2026-12-01T00:00:00Z",
+  "hsn_codes": [
+    "29339991",
+    "29420090"
+  ],
+  "isin": "INE361B01024",
+  "legal_name": "Divi's Laboratories Limited",
+  "licenses": [
+    "GODL-India"
+  ],
+  "listing_status": "listed",
+  "notes": [
+    "Entity-to-HSN mapping is illustrative in golden fixtures; the real registry requires human-verified evidence URLs."
+  ],
+  "provenance_ids": [
+    "prov:tradestat_meidb:2024-12-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-01-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-02-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-03-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-04-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-05-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-06-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-07-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-08-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-09-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-10-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-11-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-12-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-01-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-02-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-03-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-04-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-05-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-06-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-07-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-08-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-09-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-10-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-11-01:itc_hs_2026"
+  ],
+  "schema_version": "1.0.0",
+  "sector_ids": [
+    "sec:pharmaceuticals"
+  ],
+  "slug": "divis-labs",
+  "trade_timeseries": [
+    {
+      "export_value_usd_mn": 29.90349,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 59.467056,
+      "month": "2024-12-01",
+      "net_balance_usd_mn": -29.563566
+    },
+    {
+      "export_value_usd_mn": 32.512098,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 64.271606,
+      "month": "2025-01-01",
+      "net_balance_usd_mn": -31.759508
+    },
+    {
+      "export_value_usd_mn": 34.395902,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 67.20904,
+      "month": "2025-02-01",
+      "net_balance_usd_mn": -32.813138
+    },
+    {
+      "export_value_usd_mn": 32.946835,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 63.715134,
+      "month": "2025-03-01",
+      "net_balance_usd_mn": -30.768299
+    },
+    {
+      "export_value_usd_mn": 31.351551,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 57.023991,
+      "month": "2025-04-01",
+      "net_balance_usd_mn": -25.67244
+    },
+    {
+      "export_value_usd_mn": 28.697172,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 55.584039,
+      "month": "2025-05-01",
+      "net_balance_usd_mn": -26.886867
+    },
+    {
+      "export_value_usd_mn": 26.406092,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 50.296046,
+      "month": "2025-06-01",
+      "net_balance_usd_mn": -23.889954
+    },
+    {
+      "export_value_usd_mn": 25.351931,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 46.153794,
+      "month": "2025-07-01",
+      "net_balance_usd_mn": -20.801863
+    },
+    {
+      "export_value_usd_mn": 24.945519,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 46.471404,
+      "month": "2025-08-01",
+      "net_balance_usd_mn": -21.525885
+    },
+    {
+      "export_value_usd_mn": 23.805052,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 48.344947,
+      "month": "2025-09-01",
+      "net_balance_usd_mn": -24.539895
+    },
+    {
+      "export_value_usd_mn": 25.249186,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 51.503287,
+      "month": "2025-10-01",
+      "net_balance_usd_mn": -26.254101
+    },
+    {
+      "export_value_usd_mn": 29.247961,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 57.137426,
+      "month": "2025-11-01",
+      "net_balance_usd_mn": -27.889465
+    },
+    {
+      "export_value_usd_mn": 30.828046,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 63.109364,
+      "month": "2025-12-01",
+      "net_balance_usd_mn": -32.281318
+    },
+    {
+      "export_value_usd_mn": 35.64525,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 66.322645,
+      "month": "2026-01-01",
+      "net_balance_usd_mn": -30.677395
+    },
+    {
+      "export_value_usd_mn": 34.544459,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 64.360164,
+      "month": "2026-02-01",
+      "net_balance_usd_mn": -29.815705
+    },
+    {
+      "export_value_usd_mn": 35.508698,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 68.029836,
+      "month": "2026-03-01",
+      "net_balance_usd_mn": -32.521138
+    },
+    {
+      "export_value_usd_mn": 14.792043,
+      "hsn_code": "29339991",
+      "import_value_usd_mn": 24.296251,
+      "month": "2026-04-01",
+      "net_balance_usd_mn": -9.504208
+    },
+    {
+      "export_value_usd_mn": 33.403558,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 68.035305,
+      "month": "2026-04-01",
+      "net_balance_usd_mn": -34.631747
+    },
+    {
+      "export_value_usd_mn": 13.498247,
+      "hsn_code": "29339991",
+      "import_value_usd_mn": 20.511397,
+      "month": "2026-05-01",
+      "net_balance_usd_mn": -7.01315
+    },
+    {
+      "export_value_usd_mn": 32.598382,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 61.914455,
+      "month": "2026-05-01",
+      "net_balance_usd_mn": -29.316073
+    },
+    {
+      "export_value_usd_mn": 12.787287,
+      "hsn_code": "29339991",
+      "import_value_usd_mn": 21.376377,
+      "month": "2026-06-01",
+      "net_balance_usd_mn": -8.58909
+    },
+    {
+      "export_value_usd_mn": 29.627813,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 52.657581,
+      "month": "2026-06-01",
+      "net_balance_usd_mn": -23.029768
+    },
+    {
+      "export_value_usd_mn": 11.538683,
+      "hsn_code": "29339991",
+      "import_value_usd_mn": 19.154189,
+      "month": "2026-07-01",
+      "net_balance_usd_mn": -7.615506
+    },
+    {
+      "export_value_usd_mn": 27.850879,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 49.421983,
+      "month": "2026-07-01",
+      "net_balance_usd_mn": -21.571104
+    },
+    {
+      "export_value_usd_mn": 10.793042,
+      "hsn_code": "29339991",
+      "import_value_usd_mn": 17.786222,
+      "month": "2026-08-01",
+      "net_balance_usd_mn": -6.99318
+    },
+    {
+      "export_value_usd_mn": 25.679527,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 49.549884,
+      "month": "2026-08-01",
+      "net_balance_usd_mn": -23.870357
+    },
+    {
+      "export_value_usd_mn": 11.242526,
+      "hsn_code": "29339991",
+      "import_value_usd_mn": 18.075119,
+      "month": "2026-09-01",
+      "net_balance_usd_mn": -6.832593
+    },
+    {
+      "export_value_usd_mn": 25.554765,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 45.88291,
+      "month": "2026-09-01",
+      "net_balance_usd_mn": -20.328145
+    },
+    {
+      "export_value_usd_mn": 12.310626,
+      "hsn_code": "29339991",
+      "import_value_usd_mn": 19.778765,
+      "month": "2026-10-01",
+      "net_balance_usd_mn": -7.468139
+    },
+    {
+      "export_value_usd_mn": 27.363705,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 54.388851,
+      "month": "2026-10-01",
+      "net_balance_usd_mn": -27.025146
+    },
+    {
+      "export_value_usd_mn": 13.485116,
+      "hsn_code": "29339991",
+      "import_value_usd_mn": 21.118008,
+      "month": "2026-11-01",
+      "net_balance_usd_mn": -7.632892
+    },
+    {
+      "export_value_usd_mn": 31.928173,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 55.697361,
+      "month": "2026-11-01",
+      "net_balance_usd_mn": -23.769188
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "$defs": {
+    "DivergencePoint": {
+      "additionalProperties": false,
+      "description": "One month in an FPI-versus-domestic divergence series.",
+      "properties": {
+        "domestic_net_inr_cr": {
+          "title": "Domestic Net Inr Cr",
+          "type": "number"
+        },
+        "fpi_net_inr_cr": {
+          "title": "Fpi Net Inr Cr",
+          "type": "number"
+        },
+        "month": {
+          "format": "date",
+          "title": "Month",
+          "type": "string"
+        }
+      },
+      "required": [
+        "month",
+        "fpi_net_inr_cr",
+        "domestic_net_inr_cr"
+      ],
+      "title": "DivergencePoint",
+      "type": "object"
+    },
+    "LicenseId": {
+      "description": "License identifiers permitted by the ArthaGraph data policy.",
+      "enum": [
+        "GODL-India",
+        "Upstream-Attributed-NonCommercial-Research"
+      ],
+      "title": "LicenseId",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/divergence_card_data.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Precomputed divergence card for one sector.",
+  "properties": {
+    "absorption_ratio": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Absorption Ratio"
+    },
+    "as_of_month": {
+      "format": "date",
+      "title": "As Of Month",
+      "type": "string"
+    },
+    "domestic_net_inr_cr": {
+      "title": "Domestic Net Inr Cr",
+      "type": "number"
+    },
+    "fpi_direction": {
+      "enum": [
+        "inflow",
+        "outflow"
+      ],
+      "title": "Fpi Direction",
+      "type": "string"
+    },
+    "fpi_net_inr_cr": {
+      "title": "Fpi Net Inr Cr",
+      "type": "number"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "headline": {
+      "maxLength": 120,
+      "title": "Headline",
+      "type": "string"
+    },
+    "license": {
+      "$ref": "#/$defs/LicenseId"
+    },
+    "monthly": {
+      "items": {
+        "$ref": "#/$defs/DivergencePoint"
+      },
+      "title": "Monthly",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sector_id": {
+      "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Sector Id",
+      "type": "string"
+    },
+    "sector_name": {
+      "title": "Sector Name",
+      "type": "string"
+    },
+    "slug": {
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Slug",
+      "type": "string"
+    },
+    "source_note": {
+      "title": "Source Note",
+      "type": "string"
+    },
+    "subhead": {
+      "maxLength": 200,
+      "title": "Subhead",
+      "type": "string"
+    },
+    "window_months": {
+      "minimum": 1,
+      "title": "Window Months",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "sector_id",
+    "sector_name",
+    "slug",
+    "as_of_month",
+    "window_months",
+    "fpi_net_inr_cr",
+    "domestic_net_inr_cr",
+    "absorption_ratio",
+    "fpi_direction",
+    "headline",
+    "subhead",
+    "monthly",
+    "source_note",
+    "license"
+  ],
+  "title": "DivergenceCardData",
+  "type": "object"
+}

@@ -1,0 +1,104 @@
+{
+  "$id": "https://arthagraph.dev/schemas/sector_metrics.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Aggregate metrics shown on a sector page.",
+  "properties": {
+    "amfi_aum_latest_inr_cr": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Amfi Aum Latest Inr Cr"
+    },
+    "amfi_net_12m_inr_cr": {
+      "title": "Amfi Net 12M Inr Cr",
+      "type": "number"
+    },
+    "china_import_share_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "China Import Share Pct"
+    },
+    "entity_count": {
+      "minimum": 0,
+      "title": "Entity Count",
+      "type": "integer"
+    },
+    "fpi_auc_latest_inr_cr": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Fpi Auc Latest Inr Cr"
+    },
+    "fpi_net_12m_inr_cr": {
+      "title": "Fpi Net 12M Inr Cr",
+      "type": "number"
+    },
+    "hsn_count": {
+      "minimum": 0,
+      "title": "Hsn Count",
+      "type": "integer"
+    },
+    "trade_export_12m_usd_mn": {
+      "title": "Trade Export 12M Usd Mn",
+      "type": "number"
+    },
+    "trade_import_12m_usd_mn": {
+      "title": "Trade Import 12M Usd Mn",
+      "type": "number"
+    },
+    "yoy_export_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Yoy Export Pct"
+    },
+    "yoy_import_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Yoy Import Pct"
+    }
+  },
+  "required": [
+    "fpi_net_12m_inr_cr",
+    "amfi_net_12m_inr_cr",
+    "fpi_auc_latest_inr_cr",
+    "amfi_aum_latest_inr_cr",
+    "trade_export_12m_usd_mn",
+    "trade_import_12m_usd_mn",
+    "yoy_export_pct",
+    "yoy_import_pct",
+    "china_import_share_pct",
+    "entity_count",
+    "hsn_count"
+  ],
+  "title": "SectorMetrics",
+  "type": "object"
+}

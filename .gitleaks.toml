@@ -1,0 +1,24 @@
+title = "ArthaGraph Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "google-ai-studio-key"
+description = "Google AI Studio / Gemini API Key"
+regex = '''AIza[0-9A-Za-z\-_]{35}'''
+tags = ["key", "gemini"]
+
+[[rules]]
+id = "huggingface-token"
+description = "Hugging Face User/Fine-Grained Access Token"
+regex = '''hf_[A-Za-z0-9]{30,}'''
+tags = ["key", "huggingface"]
+
+[allowlist]
+description = "Allow local-only env files and generated fixtures"
+paths = [
+  '''^\.env$''',
+  '''\.env\.example$''',
+  '''contracts/fixtures/.*''',
+]

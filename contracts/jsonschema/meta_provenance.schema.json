@@ -1,0 +1,91 @@
+{
+  "$defs": {
+    "ConfidenceFlag": {
+      "description": "Provenance confidence assigned by an adapter.",
+      "enum": [
+        "reconciled",
+        "high",
+        "medium",
+        "low"
+      ],
+      "title": "ConfidenceFlag",
+      "type": "string"
+    },
+    "LicenseId": {
+      "description": "License identifiers permitted by the ArthaGraph data policy.",
+      "enum": [
+        "GODL-India",
+        "Upstream-Attributed-NonCommercial-Research"
+      ],
+      "title": "LicenseId",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/meta_provenance.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Audit metadata for one raw upstream artifact.",
+  "properties": {
+    "confidence_flag": {
+      "$ref": "#/$defs/ConfidenceFlag"
+    },
+    "license_spdx_or_id": {
+      "$ref": "#/$defs/LicenseId"
+    },
+    "parser_git_sha": {
+      "pattern": "^[a-f0-9]{40}$",
+      "title": "Parser Git Sha",
+      "type": "string"
+    },
+    "parser_version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "title": "Parser Version",
+      "type": "string"
+    },
+    "provenance_id": {
+      "pattern": "^prov:[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Provenance Id",
+      "type": "string"
+    },
+    "raw_payload_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Raw Payload Sha256",
+      "type": "string"
+    },
+    "retrieved_at_utc": {
+      "format": "date-time",
+      "title": "Retrieved At Utc",
+      "type": "string"
+    },
+    "source_authority": {
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Source Authority",
+      "type": "string"
+    },
+    "source_portal": {
+      "pattern": "^https://",
+      "title": "Source Portal",
+      "type": "string"
+    },
+    "upstream_updated_date": {
+      "format": "date",
+      "title": "Upstream Updated Date",
+      "type": "string"
+    }
+  },
+  "required": [
+    "provenance_id",
+    "source_authority",
+    "source_portal",
+    "license_spdx_or_id",
+    "retrieved_at_utc",
+    "upstream_updated_date",
+    "raw_payload_sha256",
+    "parser_git_sha",
+    "parser_version",
+    "confidence_flag"
+  ],
+  "title": "MetaProvenance",
+  "type": "object"
+}

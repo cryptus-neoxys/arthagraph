@@ -1,0 +1,372 @@
+{
+  "as_of_month": "2026-11-01",
+  "canonical_name": "Chemicals",
+  "coverage_months": 24,
+  "description": "Specialty chemicals, agrochemicals, and API intermediates tracked through HSN chapters 29 and 38.",
+  "divergence": {
+    "absorption_ratio": 3.5919,
+    "as_of_month": "2026-11-01",
+    "domestic_net_inr_cr": 12763.39,
+    "fpi_direction": "outflow",
+    "fpi_net_inr_cr": -3553.43,
+    "generated_at_utc": "2026-12-01T00:00:00Z",
+    "headline": "Domestic inflows absorbed all FPI selling",
+    "license": "Upstream-Attributed-NonCommercial-Research",
+    "monthly": [
+      {
+        "domestic_net_inr_cr": 1361.04,
+        "fpi_net_inr_cr": -710.48,
+        "month": "2026-06-01"
+      },
+      {
+        "domestic_net_inr_cr": 1506.5,
+        "fpi_net_inr_cr": -698.22,
+        "month": "2026-07-01"
+      },
+      {
+        "domestic_net_inr_cr": 2814.46,
+        "fpi_net_inr_cr": -556.75,
+        "month": "2026-08-01"
+      },
+      {
+        "domestic_net_inr_cr": 2459.29,
+        "fpi_net_inr_cr": -506.09,
+        "month": "2026-09-01"
+      },
+      {
+        "domestic_net_inr_cr": 2264.01,
+        "fpi_net_inr_cr": -530.99,
+        "month": "2026-10-01"
+      },
+      {
+        "domestic_net_inr_cr": 2358.09,
+        "fpi_net_inr_cr": -550.9,
+        "month": "2026-11-01"
+      }
+    ],
+    "schema_version": "1.0.0",
+    "sector_id": "sec:chemicals",
+    "sector_name": "Chemicals",
+    "slug": "chemicals",
+    "source_note": "Golden fixture for Step 0; not a live release.",
+    "subhead": "Six-month chemicals flows in INR crore, comparing NSDL FPI sector flows with AMFI domestic equity inflows.",
+    "window_months": 6
+  },
+  "generated_at_utc": "2026-12-01T00:00:00Z",
+  "licenses": [
+    "Upstream-Attributed-NonCommercial-Research",
+    "GODL-India"
+  ],
+  "metrics": {
+    "amfi_aum_latest_inr_cr": 35802.71,
+    "amfi_net_12m_inr_cr": 22279.14,
+    "china_import_share_pct": 48.2897,
+    "entity_count": 3,
+    "fpi_auc_latest_inr_cr": 101883.38,
+    "fpi_net_12m_inr_cr": -1286.39,
+    "hsn_count": 4,
+    "trade_export_12m_usd_mn": 1272.053828,
+    "trade_import_12m_usd_mn": 1759.822639,
+    "yoy_export_pct": 12.7025,
+    "yoy_import_pct": 12.0333
+  },
+  "notes": [
+    "FPI flows use NSDL month-end sector snapshots; domestic flows use AMFI monthly sector aggregates.",
+    "Trade values are aggregated from golden TradeStat fixture rows."
+  ],
+  "parent_sector_id": null,
+  "provenance_ids": [
+    "prov:nsdl_fpi_sectoral:2024-12-31",
+    "prov:nsdl_fpi_sectoral:2025-01-31",
+    "prov:nsdl_fpi_sectoral:2025-02-28",
+    "prov:nsdl_fpi_sectoral:2025-03-31",
+    "prov:nsdl_fpi_sectoral:2025-04-30",
+    "prov:nsdl_fpi_sectoral:2025-05-31",
+    "prov:nsdl_fpi_sectoral:2025-06-30",
+    "prov:nsdl_fpi_sectoral:2025-07-31",
+    "prov:nsdl_fpi_sectoral:2025-08-31",
+    "prov:nsdl_fpi_sectoral:2025-09-30",
+    "prov:nsdl_fpi_sectoral:2025-10-31",
+    "prov:nsdl_fpi_sectoral:2025-11-30",
+    "prov:nsdl_fpi_sectoral:2025-12-31",
+    "prov:nsdl_fpi_sectoral:2026-01-31",
+    "prov:nsdl_fpi_sectoral:2026-02-28",
+    "prov:nsdl_fpi_sectoral:2026-03-31",
+    "prov:nsdl_fpi_sectoral:2026-04-30",
+    "prov:nsdl_fpi_sectoral:2026-05-31",
+    "prov:nsdl_fpi_sectoral:2026-06-30",
+    "prov:nsdl_fpi_sectoral:2026-07-31",
+    "prov:nsdl_fpi_sectoral:2026-08-31",
+    "prov:nsdl_fpi_sectoral:2026-09-30",
+    "prov:nsdl_fpi_sectoral:2026-10-31",
+    "prov:nsdl_fpi_sectoral:2026-11-30",
+    "prov:amfi_monthly:2024-12-31",
+    "prov:amfi_monthly:2025-01-31",
+    "prov:amfi_monthly:2025-02-28",
+    "prov:amfi_monthly:2025-03-31",
+    "prov:amfi_monthly:2025-04-30",
+    "prov:amfi_monthly:2025-05-31",
+    "prov:amfi_monthly:2025-06-30",
+    "prov:amfi_monthly:2025-07-31",
+    "prov:amfi_monthly:2025-08-31",
+    "prov:amfi_monthly:2025-09-30",
+    "prov:amfi_monthly:2025-10-31",
+    "prov:amfi_monthly:2025-11-30",
+    "prov:amfi_monthly:2025-12-31",
+    "prov:amfi_monthly:2026-01-31",
+    "prov:amfi_monthly:2026-02-28",
+    "prov:amfi_monthly:2026-03-31",
+    "prov:amfi_monthly:2026-04-30",
+    "prov:amfi_monthly:2026-05-31",
+    "prov:amfi_monthly:2026-06-30",
+    "prov:amfi_monthly:2026-07-31",
+    "prov:amfi_monthly:2026-08-31",
+    "prov:amfi_monthly:2026-09-30",
+    "prov:amfi_monthly:2026-10-31",
+    "prov:amfi_monthly:2026-11-30",
+    "prov:tradestat_meidb:2024-12-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-01-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-02-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-03-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-04-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-05-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-06-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-07-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-08-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-09-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-10-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-11-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-12-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-01-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-02-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-03-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-04-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-05-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-06-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-07-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-08-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-09-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-10-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-11-01:itc_hs_2026"
+  ],
+  "schema_version": "1.0.0",
+  "sector_id": "sec:chemicals",
+  "slug": "chemicals",
+  "timeseries": [
+    {
+      "amfi_aum_inr_cr": 28481.48,
+      "amfi_net_inr_cr": 869.09,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 91230.94,
+      "fpi_net_inr_cr": 212.04,
+      "month": "2024-12-01"
+    },
+    {
+      "amfi_aum_inr_cr": 28820.47,
+      "amfi_net_inr_cr": 1146.45,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 92789.83,
+      "fpi_net_inr_cr": 385.5,
+      "month": "2025-01-01"
+    },
+    {
+      "amfi_aum_inr_cr": 29024.01,
+      "amfi_net_inr_cr": 1406.8,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 93619.89,
+      "fpi_net_inr_cr": 421.82,
+      "month": "2025-02-01"
+    },
+    {
+      "amfi_aum_inr_cr": 29181.21,
+      "amfi_net_inr_cr": 1220.75,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 93203.95,
+      "fpi_net_inr_cr": 370.18,
+      "month": "2025-03-01"
+    },
+    {
+      "amfi_aum_inr_cr": 29515.7,
+      "amfi_net_inr_cr": 1192.93,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 93218.78,
+      "fpi_net_inr_cr": 394.7,
+      "month": "2025-04-01"
+    },
+    {
+      "amfi_aum_inr_cr": 30203.82,
+      "amfi_net_inr_cr": 1522.31,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 94860.09,
+      "fpi_net_inr_cr": 374.47,
+      "month": "2025-05-01"
+    },
+    {
+      "amfi_aum_inr_cr": 30281.23,
+      "amfi_net_inr_cr": 954.08,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 95111.15,
+      "fpi_net_inr_cr": 198.68,
+      "month": "2025-06-01"
+    },
+    {
+      "amfi_aum_inr_cr": 30195.86,
+      "amfi_net_inr_cr": 1789.22,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 95549.53,
+      "fpi_net_inr_cr": 328.7,
+      "month": "2025-07-01"
+    },
+    {
+      "amfi_aum_inr_cr": 31323.27,
+      "amfi_net_inr_cr": 978.94,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 95632.77,
+      "fpi_net_inr_cr": 182.14,
+      "month": "2025-08-01"
+    },
+    {
+      "amfi_aum_inr_cr": 31667.98,
+      "amfi_net_inr_cr": 1718.52,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 95564.74,
+      "fpi_net_inr_cr": 136.45,
+      "month": "2025-09-01"
+    },
+    {
+      "amfi_aum_inr_cr": 31251.67,
+      "amfi_net_inr_cr": 1568.89,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 95754.59,
+      "fpi_net_inr_cr": 172.83,
+      "month": "2025-10-01"
+    },
+    {
+      "amfi_aum_inr_cr": 31770.52,
+      "amfi_net_inr_cr": 867.81,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 97101.59,
+      "fpi_net_inr_cr": 377.47,
+      "month": "2025-11-01"
+    },
+    {
+      "amfi_aum_inr_cr": 32389.69,
+      "amfi_net_inr_cr": 1622.14,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 96623.47,
+      "fpi_net_inr_cr": 427.94,
+      "month": "2025-12-01"
+    },
+    {
+      "amfi_aum_inr_cr": 32639.18,
+      "amfi_net_inr_cr": 1781.58,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 97336.44,
+      "fpi_net_inr_cr": 233.78,
+      "month": "2026-01-01"
+    },
+    {
+      "amfi_aum_inr_cr": 33171.37,
+      "amfi_net_inr_cr": 1562.21,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 98382.07,
+      "fpi_net_inr_cr": 446.01,
+      "month": "2026-02-01"
+    },
+    {
+      "amfi_aum_inr_cr": 32684.1,
+      "amfi_net_inr_cr": 1714.0,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 97454.49,
+      "fpi_net_inr_cr": 357.03,
+      "month": "2026-03-01"
+    },
+    {
+      "amfi_aum_inr_cr": 33015.96,
+      "amfi_net_inr_cr": 1491.93,
+      "data_status": "provisional",
+      "fpi_auc_inr_cr": 98548.86,
+      "fpi_net_inr_cr": 335.54,
+      "month": "2026-04-01"
+    },
+    {
+      "amfi_aum_inr_cr": 33800.26,
+      "amfi_net_inr_cr": 1343.89,
+      "data_status": "revised",
+      "fpi_auc_inr_cr": 99436.17,
+      "fpi_net_inr_cr": 466.74,
+      "month": "2026-05-01"
+    },
+    {
+      "amfi_aum_inr_cr": 33840.84,
+      "amfi_net_inr_cr": 1361.04,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 100212.28,
+      "fpi_net_inr_cr": -710.48,
+      "month": "2026-06-01"
+    },
+    {
+      "amfi_aum_inr_cr": 34629.83,
+      "amfi_net_inr_cr": 1506.5,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 98983.16,
+      "fpi_net_inr_cr": -698.22,
+      "month": "2026-07-01"
+    },
+    {
+      "amfi_aum_inr_cr": 34685.67,
+      "amfi_net_inr_cr": 2814.46,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 99572.55,
+      "fpi_net_inr_cr": -556.75,
+      "month": "2026-08-01"
+    },
+    {
+      "amfi_aum_inr_cr": 34736.21,
+      "amfi_net_inr_cr": 2459.29,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 100096.77,
+      "fpi_net_inr_cr": -506.09,
+      "month": "2026-09-01"
+    },
+    {
+      "amfi_aum_inr_cr": 35188.58,
+      "amfi_net_inr_cr": 2264.01,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 101422.76,
+      "fpi_net_inr_cr": -530.99,
+      "month": "2026-10-01"
+    },
+    {
+      "amfi_aum_inr_cr": 35802.71,
+      "amfi_net_inr_cr": 2358.09,
+      "data_status": "final",
+      "fpi_auc_inr_cr": 101883.38,
+      "fpi_net_inr_cr": -550.9,
+      "month": "2026-11-01"
+    }
+  ],
+  "top_entities": [
+    {
+      "display_name": "Deepak Nitrite",
+      "entity_id": "ent:deepak-nitrite",
+      "isin": "INE463A01038",
+      "primary_sector_id": "sec:chemicals",
+      "slug": "deepak-nitrite"
+    },
+    {
+      "display_name": "SRF",
+      "entity_id": "ent:srf",
+      "isin": "INE647A01010",
+      "primary_sector_id": "sec:chemicals",
+      "slug": "srf"
+    },
+    {
+      "display_name": "Aarti Industries",
+      "entity_id": "ent:aarti-industries",
+      "isin": "INE769A01020",
+      "primary_sector_id": "sec:chemicals",
+      "slug": "aarti-industries"
+    }
+  ]
+}

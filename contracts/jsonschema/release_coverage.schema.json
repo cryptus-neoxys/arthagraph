@@ -1,0 +1,41 @@
+{
+  "$id": "https://arthagraph.dev/schemas/release_coverage.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Month coverage declared by a release.",
+  "properties": {
+    "end_month": {
+      "format": "date",
+      "title": "End Month",
+      "type": "string"
+    },
+    "month_count": {
+      "minimum": 0,
+      "title": "Month Count",
+      "type": "integer"
+    },
+    "source_ids": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 3,
+        "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
+        "type": "string"
+      },
+      "title": "Source Ids",
+      "type": "array"
+    },
+    "start_month": {
+      "format": "date",
+      "title": "Start Month",
+      "type": "string"
+    }
+  },
+  "required": [
+    "start_month",
+    "end_month",
+    "month_count",
+    "source_ids"
+  ],
+  "title": "ReleaseCoverage",
+  "type": "object"
+}

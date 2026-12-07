@@ -1,0 +1,406 @@
+{
+  "aliases": [
+    "Sun Pharmaceutical Industries Ltd"
+  ],
+  "display_name": "Sun Pharma",
+  "entity_id": "ent:sun-pharma",
+  "exposures": [
+    {
+      "confidence": 0.86,
+      "evidence_url": "https://www.sunpharma.com/investors",
+      "exposure_role": "manufacturer",
+      "hs_taxonomy": "itc_hs_2026",
+      "hsn_code": "29339990"
+    },
+    {
+      "confidence": 0.86,
+      "evidence_url": "https://www.sunpharma.com/investors",
+      "exposure_role": "manufacturer",
+      "hs_taxonomy": "itc_hs_2026",
+      "hsn_code": "29420090"
+    }
+  ],
+  "generated_at_utc": "2026-12-01T00:00:00Z",
+  "hsn_codes": [
+    "29339990",
+    "29420090"
+  ],
+  "isin": "INE044A01036",
+  "legal_name": "Sun Pharmaceutical Industries Limited",
+  "licenses": [
+    "GODL-India"
+  ],
+  "listing_status": "listed",
+  "notes": [
+    "Entity-to-HSN mapping is illustrative in golden fixtures; the real registry requires human-verified evidence URLs."
+  ],
+  "provenance_ids": [
+    "prov:tradestat_meidb:2024-12-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-01-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-02-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-03-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-04-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-05-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-06-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-07-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-08-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-09-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-10-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-11-01:itc_hs_2022",
+    "prov:tradestat_meidb:2025-12-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-01-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-02-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-03-01:itc_hs_2022",
+    "prov:tradestat_meidb:2026-04-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-05-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-06-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-07-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-08-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-09-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-10-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-11-01:itc_hs_2026"
+  ],
+  "schema_version": "1.0.0",
+  "sector_ids": [
+    "sec:pharmaceuticals"
+  ],
+  "slug": "sun-pharma",
+  "trade_timeseries": [
+    {
+      "export_value_usd_mn": 46.11026,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 93.471067,
+      "month": "2024-12-01",
+      "net_balance_usd_mn": -47.360807
+    },
+    {
+      "export_value_usd_mn": 29.90349,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 59.467056,
+      "month": "2024-12-01",
+      "net_balance_usd_mn": -29.563566
+    },
+    {
+      "export_value_usd_mn": 47.450313,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 96.238496,
+      "month": "2025-01-01",
+      "net_balance_usd_mn": -48.788183
+    },
+    {
+      "export_value_usd_mn": 32.512098,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 64.271606,
+      "month": "2025-01-01",
+      "net_balance_usd_mn": -31.759508
+    },
+    {
+      "export_value_usd_mn": 48.802222,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 100.386024,
+      "month": "2025-02-01",
+      "net_balance_usd_mn": -51.583802
+    },
+    {
+      "export_value_usd_mn": 34.395902,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 67.20904,
+      "month": "2025-02-01",
+      "net_balance_usd_mn": -32.813138
+    },
+    {
+      "export_value_usd_mn": 48.295978,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 105.651808,
+      "month": "2025-03-01",
+      "net_balance_usd_mn": -57.35583
+    },
+    {
+      "export_value_usd_mn": 32.946835,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 63.715134,
+      "month": "2025-03-01",
+      "net_balance_usd_mn": -30.768299
+    },
+    {
+      "export_value_usd_mn": 49.451905,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 99.015943,
+      "month": "2025-04-01",
+      "net_balance_usd_mn": -49.564038
+    },
+    {
+      "export_value_usd_mn": 31.351551,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 57.023991,
+      "month": "2025-04-01",
+      "net_balance_usd_mn": -25.67244
+    },
+    {
+      "export_value_usd_mn": 42.114411,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 87.011253,
+      "month": "2025-05-01",
+      "net_balance_usd_mn": -44.896842
+    },
+    {
+      "export_value_usd_mn": 28.697172,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 55.584039,
+      "month": "2025-05-01",
+      "net_balance_usd_mn": -26.886867
+    },
+    {
+      "export_value_usd_mn": 42.527299,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 81.549189,
+      "month": "2025-06-01",
+      "net_balance_usd_mn": -39.02189
+    },
+    {
+      "export_value_usd_mn": 26.406092,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 50.296046,
+      "month": "2025-06-01",
+      "net_balance_usd_mn": -23.889954
+    },
+    {
+      "export_value_usd_mn": 36.694033,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 75.373449,
+      "month": "2025-07-01",
+      "net_balance_usd_mn": -38.679416
+    },
+    {
+      "export_value_usd_mn": 25.351931,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 46.153794,
+      "month": "2025-07-01",
+      "net_balance_usd_mn": -20.801863
+    },
+    {
+      "export_value_usd_mn": 35.779597,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 77.119094,
+      "month": "2025-08-01",
+      "net_balance_usd_mn": -41.339497
+    },
+    {
+      "export_value_usd_mn": 24.945519,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 46.471404,
+      "month": "2025-08-01",
+      "net_balance_usd_mn": -21.525885
+    },
+    {
+      "export_value_usd_mn": 38.291111,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 78.397953,
+      "month": "2025-09-01",
+      "net_balance_usd_mn": -40.106842
+    },
+    {
+      "export_value_usd_mn": 23.805052,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 48.344947,
+      "month": "2025-09-01",
+      "net_balance_usd_mn": -24.539895
+    },
+    {
+      "export_value_usd_mn": 39.7319,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 84.173205,
+      "month": "2025-10-01",
+      "net_balance_usd_mn": -44.441305
+    },
+    {
+      "export_value_usd_mn": 25.249186,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 51.503287,
+      "month": "2025-10-01",
+      "net_balance_usd_mn": -26.254101
+    },
+    {
+      "export_value_usd_mn": 43.218115,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 89.561137,
+      "month": "2025-11-01",
+      "net_balance_usd_mn": -46.343022
+    },
+    {
+      "export_value_usd_mn": 29.247961,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 57.137426,
+      "month": "2025-11-01",
+      "net_balance_usd_mn": -27.889465
+    },
+    {
+      "export_value_usd_mn": 49.519126,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 94.929427,
+      "month": "2025-12-01",
+      "net_balance_usd_mn": -45.410301
+    },
+    {
+      "export_value_usd_mn": 30.828046,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 63.109364,
+      "month": "2025-12-01",
+      "net_balance_usd_mn": -32.281318
+    },
+    {
+      "export_value_usd_mn": 50.528857,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 106.888937,
+      "month": "2026-01-01",
+      "net_balance_usd_mn": -56.36008
+    },
+    {
+      "export_value_usd_mn": 35.64525,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 66.322645,
+      "month": "2026-01-01",
+      "net_balance_usd_mn": -30.677395
+    },
+    {
+      "export_value_usd_mn": 52.160418,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 110.571453,
+      "month": "2026-02-01",
+      "net_balance_usd_mn": -58.411035
+    },
+    {
+      "export_value_usd_mn": 34.544459,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 64.360164,
+      "month": "2026-02-01",
+      "net_balance_usd_mn": -29.815705
+    },
+    {
+      "export_value_usd_mn": 52.690411,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 107.775655,
+      "month": "2026-03-01",
+      "net_balance_usd_mn": -55.085244
+    },
+    {
+      "export_value_usd_mn": 35.508698,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 68.029836,
+      "month": "2026-03-01",
+      "net_balance_usd_mn": -32.521138
+    },
+    {
+      "export_value_usd_mn": 52.001509,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 102.348603,
+      "month": "2026-04-01",
+      "net_balance_usd_mn": -50.347094
+    },
+    {
+      "export_value_usd_mn": 33.403558,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 68.035305,
+      "month": "2026-04-01",
+      "net_balance_usd_mn": -34.631747
+    },
+    {
+      "export_value_usd_mn": 45.121452,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 93.330975,
+      "month": "2026-05-01",
+      "net_balance_usd_mn": -48.209523
+    },
+    {
+      "export_value_usd_mn": 32.598382,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 61.914455,
+      "month": "2026-05-01",
+      "net_balance_usd_mn": -29.316073
+    },
+    {
+      "export_value_usd_mn": 44.34431,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 88.317555,
+      "month": "2026-06-01",
+      "net_balance_usd_mn": -43.973245
+    },
+    {
+      "export_value_usd_mn": 29.627813,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 52.657581,
+      "month": "2026-06-01",
+      "net_balance_usd_mn": -23.029768
+    },
+    {
+      "export_value_usd_mn": 38.810824,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 78.219511,
+      "month": "2026-07-01",
+      "net_balance_usd_mn": -39.408687
+    },
+    {
+      "export_value_usd_mn": 27.850879,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 49.421983,
+      "month": "2026-07-01",
+      "net_balance_usd_mn": -21.571104
+    },
+    {
+      "export_value_usd_mn": 36.931429,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 79.103073,
+      "month": "2026-08-01",
+      "net_balance_usd_mn": -42.171644
+    },
+    {
+      "export_value_usd_mn": 25.679527,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 49.549884,
+      "month": "2026-08-01",
+      "net_balance_usd_mn": -23.870357
+    },
+    {
+      "export_value_usd_mn": 38.490907,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 77.752943,
+      "month": "2026-09-01",
+      "net_balance_usd_mn": -39.262036
+    },
+    {
+      "export_value_usd_mn": 25.554765,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 45.88291,
+      "month": "2026-09-01",
+      "net_balance_usd_mn": -20.328145
+    },
+    {
+      "export_value_usd_mn": 41.525086,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 81.080173,
+      "month": "2026-10-01",
+      "net_balance_usd_mn": -39.555087
+    },
+    {
+      "export_value_usd_mn": 27.363705,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 54.388851,
+      "month": "2026-10-01",
+      "net_balance_usd_mn": -27.025146
+    },
+    {
+      "export_value_usd_mn": 47.402315,
+      "hsn_code": "29339990",
+      "import_value_usd_mn": 88.350323,
+      "month": "2026-11-01",
+      "net_balance_usd_mn": -40.948008
+    },
+    {
+      "export_value_usd_mn": 31.928173,
+      "hsn_code": "29420090",
+      "import_value_usd_mn": 55.697361,
+      "month": "2026-11-01",
+      "net_balance_usd_mn": -23.769188
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "$id": "https://arthagraph.dev/schemas/search_index_entry.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One searchable sector, entity, or HS-code record.",
+  "properties": {
+    "href": {
+      "pattern": "^/",
+      "title": "Href",
+      "type": "string"
+    },
+    "hsn_code": {
+      "anyOf": [
+        {
+          "pattern": "^\\d{8}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Hsn Code"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "isin": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Isin"
+    },
+    "keywords": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Keywords",
+      "type": "array"
+    },
+    "kind": {
+      "enum": [
+        "sector",
+        "entity",
+        "hsn"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "label": {
+      "title": "Label",
+      "type": "string"
+    },
+    "sector_ids": {
+      "items": {
+        "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+        "type": "string"
+      },
+      "title": "Sector Ids",
+      "type": "array"
+    },
+    "subtitle": {
+      "title": "Subtitle",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "label",
+    "subtitle",
+    "href",
+    "keywords",
+    "sector_ids",
+    "hsn_code",
+    "isin"
+  ],
+  "title": "SearchIndexEntry",
+  "type": "object"
+}

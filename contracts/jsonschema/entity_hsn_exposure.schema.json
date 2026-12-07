@@ -1,0 +1,64 @@
+{
+  "$defs": {
+    "ExposureRole": {
+      "description": "Role an entity plays in an HS code's value chain.",
+      "enum": [
+        "manufacturer",
+        "exporter",
+        "importer",
+        "import_competing",
+        "user_industry",
+        "proxy"
+      ],
+      "title": "ExposureRole",
+      "type": "string"
+    },
+    "HsTaxonomy": {
+      "description": "Published ITC-HS classification edition.",
+      "enum": [
+        "itc_hs_2017",
+        "itc_hs_2022",
+        "itc_hs_2026"
+      ],
+      "title": "HsTaxonomy",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/entity_hsn_exposure.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One evidence-backed HS exposure for an entity.",
+  "properties": {
+    "confidence": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "evidence_url": {
+      "pattern": "^https://",
+      "title": "Evidence Url",
+      "type": "string"
+    },
+    "exposure_role": {
+      "$ref": "#/$defs/ExposureRole"
+    },
+    "hs_taxonomy": {
+      "$ref": "#/$defs/HsTaxonomy"
+    },
+    "hsn_code": {
+      "pattern": "^\\d{8}$",
+      "title": "Hsn Code",
+      "type": "string"
+    }
+  },
+  "required": [
+    "hsn_code",
+    "hs_taxonomy",
+    "exposure_role",
+    "evidence_url",
+    "confidence"
+  ],
+  "title": "EntityHsnExposure",
+  "type": "object"
+}

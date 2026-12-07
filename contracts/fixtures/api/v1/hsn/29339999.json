@@ -1,0 +1,284 @@
+{
+  "as_of_month": "2026-11-01",
+  "chapter": "29",
+  "coverage_months": 8,
+  "description": "Other heterocyclic compounds, nes; 2026 residual subheading",
+  "generated_at_utc": "2026-12-01T00:00:00Z",
+  "hs_taxonomy": "itc_hs_2026",
+  "hsn_code": "29339999",
+  "licenses": [
+    "GODL-India"
+  ],
+  "notes": [
+    "Year-on-year unit-price changes are suppressed when the taxonomy or unit code differs from the prior-year period."
+  ],
+  "partners_12m": [
+    {
+      "flow_direction": "export",
+      "partner_iso2": "US",
+      "quantity": 24219638.375,
+      "share_pct": 28.9948,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.903515,
+      "value_usd_mn": 21.882808
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "DE",
+      "quantity": 15883826.08,
+      "share_pct": 18.8925,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.897671,
+      "value_usd_mn": 14.258445
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "JP",
+      "quantity": 12340186.72,
+      "share_pct": 14.4688,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.884903,
+      "value_usd_mn": 10.919863
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "CN",
+      "quantity": 8973850.675,
+      "share_pct": 10.7723,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.905966,
+      "value_usd_mn": 8.13
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "KR",
+      "quantity": 8316180.075,
+      "share_pct": 9.8808,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.896705,
+      "value_usd_mn": 7.457164
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "SG",
+      "quantity": 7479405.875,
+      "share_pct": 8.9395,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.90205,
+      "value_usd_mn": 6.746797
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "AE",
+      "quantity": 6764795.518,
+      "share_pct": 8.0513,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.898249,
+      "value_usd_mn": 6.076468
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "CN",
+      "quantity": 114833834.005,
+      "share_pct": 49.0377,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.555905,
+      "value_usd_mn": 63.836742
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "US",
+      "quantity": 31170399.094,
+      "share_pct": 13.2096,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.551681,
+      "value_usd_mn": 17.196109
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "DE",
+      "quantity": 26811207.693,
+      "share_pct": 11.1616,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.541941,
+      "value_usd_mn": 14.530089
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "JP",
+      "quantity": 21457136.146,
+      "share_pct": 8.9218,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.541277,
+      "value_usd_mn": 11.614245
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "KR",
+      "quantity": 18503649.176,
+      "share_pct": 7.8469,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.552055,
+      "value_usd_mn": 10.215035
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "SG",
+      "quantity": 12778801.806,
+      "share_pct": 5.3269,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.542659,
+      "value_usd_mn": 6.934536
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "AE",
+      "quantity": 10557620.092,
+      "share_pct": 4.4955,
+      "unit_code": "NOS",
+      "unit_price_usd": 0.554307,
+      "value_usd_mn": 5.852164
+    }
+  ],
+  "provenance_ids": [
+    "prov:tradestat_meidb:2026-04-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-05-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-06-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-07-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-08-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-09-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-10-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-11-01:itc_hs_2026"
+  ],
+  "schema_version": "1.0.0",
+  "taxonomy_transitions": [
+    {
+      "change_type": "introduced",
+      "effective_from": "2026-04-01",
+      "from_taxonomy": "itc_hs_2022",
+      "notes": "New residual 2026 subheading carved out of 29339990 and reported in NOS, so its unit price is not comparable with the parent KGM series.",
+      "predecessor_codes": [
+        "29339990"
+      ],
+      "successor_codes": [],
+      "to_taxonomy": "itc_hs_2026",
+      "unit_code_changed": true
+    }
+  ],
+  "timeseries": [
+    {
+      "comparable_yoy": false,
+      "export_quantity": 11822120.304,
+      "export_unit_price_usd": 0.894139,
+      "export_value_usd_mn": 10.570618,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 35913210.153,
+      "import_unit_price_usd": 0.556519,
+      "import_value_usd_mn": 19.986394,
+      "month": "2026-04-01",
+      "unit_code": "NOS",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 11093323.835,
+      "export_unit_price_usd": 0.916769,
+      "export_value_usd_mn": 10.170015,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 30386684.868,
+      "import_unit_price_usd": 0.554296,
+      "import_value_usd_mn": 16.843206,
+      "month": "2026-05-01",
+      "unit_code": "NOS",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 10405925.434,
+      "export_unit_price_usd": 0.91187,
+      "export_value_usd_mn": 9.488849,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 28920012.654,
+      "import_unit_price_usd": 0.560689,
+      "import_value_usd_mn": 16.215139,
+      "month": "2026-06-01",
+      "unit_code": "NOS",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 10080390.298,
+      "export_unit_price_usd": 0.887772,
+      "export_value_usd_mn": 8.949085,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 27736898.446,
+      "import_unit_price_usd": 0.538314,
+      "import_value_usd_mn": 14.931164,
+      "month": "2026-07-01",
+      "unit_code": "NOS",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 9210043.429,
+      "export_unit_price_usd": 0.887281,
+      "export_value_usd_mn": 8.1719,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 24732710.868,
+      "import_unit_price_usd": 0.552785,
+      "import_value_usd_mn": 13.67187,
+      "month": "2026-08-01",
+      "unit_code": "NOS",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 9775616.923,
+      "export_unit_price_usd": 0.902967,
+      "export_value_usd_mn": 8.827055,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 26731675.033,
+      "import_unit_price_usd": 0.561239,
+      "import_value_usd_mn": 15.002862,
+      "month": "2026-09-01",
+      "unit_code": "NOS",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 10319031.824,
+      "export_unit_price_usd": 0.903685,
+      "export_value_usd_mn": 9.325151,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 27202766.059,
+      "import_unit_price_usd": 0.554802,
+      "import_value_usd_mn": 15.092152,
+      "month": "2026-10-01",
+      "unit_code": "NOS",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 11271431.271,
+      "export_unit_price_usd": 0.884437,
+      "export_value_usd_mn": 9.968872,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 34488689.931,
+      "import_unit_price_usd": 0.534556,
+      "import_value_usd_mn": 18.436133,
+      "month": "2026-11-01",
+      "unit_code": "NOS",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    }
+  ],
+  "top_entities": [],
+  "unit_code": "NOS"
+}

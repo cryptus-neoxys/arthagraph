@@ -1,0 +1,57 @@
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# Show available recipes
+default:
+    @just --list
+
+# Fast full verification gate (run before opening any PR)
+check:
+    @if [ -f pyproject.toml ]; then uv run ruff check . && uv run ruff format --check . && uv run ty check; fi
+    @if [ -f scripts/validate_registry.py ]; then uv run python scripts/validate_registry.py --strict; fi
+    @if [ -f package.json ] && [ -d node_modules ]; then pnpm exec biome check .; fi
+    @if [ -d .github/workflows ]; then actionlint; fi
+    gitleaks dir --redact --no-banner .
+
+# Auto-format Python & JS/TS/JSON
+fmt:
+    @if [ -f pyproject.toml ]; then uv run ruff check --fix . && uv run ruff format .; fi
+    @if [ -f package.json ] && [ -d node_modules ]; then pnpm exec biome check --write .; fi
+
+# Run all offline test suites (Python + Hypothesis + MCP)
+test:
+    @if [ -f pyproject.toml ]; then uv run pytest; fi
+    @if [ -d mcp ]; then pnpm --filter mcp test; fi
+
+# Regenerate frozen JSON Schemas from Pydantic models
+schemas:
+    uv run python contracts/scripts/export_schemas.py
+
+# Regenerate deterministic golden Parquet + JSON fixtures
+fixtures:
+    uv run python contracts/scripts/generate_golden_fixtures.py
+
+# Verify frozen contracts, schemas, and fixtures
+contracts:
+    uv run pytest contracts/ -q && uv run python contracts/scripts/export_schemas.py
+
+# Run deterministic local data build from fixtures (or pass snapshot date)
+build snapshot="2026-11-30":
+    uv run arthagraph build --from-fixtures --out-dir dist-data --snapshot {{snapshot}} --verify-checksums
+
+# Generate static 1200x630 OG PNG cards from fixtures or built slices
+og input="contracts/fixtures/api/v1" out="web/public/og":
+    pnpm --filter og-gen generate --input {{input}} --out {{out}}
+
+# Build static Astro consumer site
+web-build:
+    pnpm --filter web build
+
+# Run Impeccable zero-LLM design slop detector on web/src
+slop:
+    npx impeccable detect web/src/
+
+# Polite single-request live probe across all 3 upstream govt portals
+probe:
+    uv run python -m adapters.nsdl_fpi.fetch --probe
+    uv run python -m adapters.amfi_monthly.fetch --probe
+    uv run python -m adapters.tradestat_meidb.fetch --probe

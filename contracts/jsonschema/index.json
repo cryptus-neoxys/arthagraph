@@ -1,0 +1,135 @@
+{
+  "schema_version": "1.0.0",
+  "schemas": {
+    "DivergenceCardData": {
+      "file": "divergence_card_data.schema.json",
+      "sha256": "8e992e5227b02362c5f78a62478c5fd19e1af3a3dd98a2878c36d78ec075bfd5",
+      "title": "DivergenceCardData"
+    },
+    "DivergencePoint": {
+      "file": "divergence_point.schema.json",
+      "sha256": "523d9f5a23b847ce9adce16ac899330a95f4eefedbe91bb1bf422944914c7fc2",
+      "title": "DivergencePoint"
+    },
+    "EntityHsnExposure": {
+      "file": "entity_hsn_exposure.schema.json",
+      "sha256": "fa729bda3fde2979d8fd36ddc2890b6889033e632d94ffae94cf08508973be57",
+      "title": "EntityHsnExposure"
+    },
+    "EntityRef": {
+      "file": "entity_ref.schema.json",
+      "sha256": "5f9909637cea5cb476a08105323a17ee3987c969d085bf99e28edd501f485b48",
+      "title": "EntityRef"
+    },
+    "EntitySlice": {
+      "file": "entity_slice.schema.json",
+      "sha256": "46be74d928fb0d5b8fbd4131bac088bfba601b91ea6c7e5619356d1ba68e9b50",
+      "title": "EntitySlice"
+    },
+    "EntityTradePoint": {
+      "file": "entity_trade_point.schema.json",
+      "sha256": "c5a3709a13013033bf169ebc3938bbce92015814a156e19681817ab6450fc1fa",
+      "title": "EntityTradePoint"
+    },
+    "FactInstitutionalFlow": {
+      "file": "fact_institutional_flow.schema.json",
+      "sha256": "b21221f561227e9dba793a5120e7bfe654709230bbdf46cdfb10777de10e8e26",
+      "title": "FactInstitutionalFlow"
+    },
+    "FactTradeHsn": {
+      "file": "fact_trade_hsn.schema.json",
+      "sha256": "187029f3763f1656c04f55bd18708ddd9b2b954cb0be7896047c8f92dc18390f",
+      "title": "FactTradeHsn"
+    },
+    "HsnPartnerRow": {
+      "file": "hsn_partner_row.schema.json",
+      "sha256": "97e7f3dd271310f5674df11a698fb26da1ac4f9e973eaef24be75f806dece003",
+      "title": "HsnPartnerRow"
+    },
+    "HsnSlice": {
+      "file": "hsn_slice.schema.json",
+      "sha256": "f3d0b4494fe56518545c09c69fdf9d3989e1752fcd3dbab01092fb6281335d56",
+      "title": "HsnSlice"
+    },
+    "HsnTaxonomyTransition": {
+      "file": "hsn_taxonomy_transition.schema.json",
+      "sha256": "8fa28edcb0fc461e4511cb8f6bb275fbfc83123b9d95d1272ff0f1ab8798040a",
+      "title": "HsnTaxonomyTransition"
+    },
+    "HsnTradePoint": {
+      "file": "hsn_trade_point.schema.json",
+      "sha256": "0912e6b381d8718ac14f3cd32352af0f0e3942fed49e5c3e87c16b3239236b6e",
+      "title": "HsnTradePoint"
+    },
+    "MetaProvenance": {
+      "file": "meta_provenance.schema.json",
+      "sha256": "842a092ef741793722ebc503b634cfada2bdf6b4204385fd2e7af5d98de17a6a",
+      "title": "MetaProvenance"
+    },
+    "ReconciliationCheck": {
+      "file": "reconciliation_check.schema.json",
+      "sha256": "555f1275135223eeb05031caa59c963fce5d8c7711fe0610b34be3086fc167ed",
+      "title": "ReconciliationCheck"
+    },
+    "RegistryEntity": {
+      "file": "registry_entity.schema.json",
+      "sha256": "486b37bc547373d37f6f939e0255d4e74cdeff807f5bc6f1f0e55a5302a3277b",
+      "title": "RegistryEntity"
+    },
+    "RegistryHsnConcordance": {
+      "file": "registry_hsn_concordance.schema.json",
+      "sha256": "ddf6ff1f02aaccbc7fb209883511840ddce42138f719a417f1246c61d014f23f",
+      "title": "RegistryHsnConcordance"
+    },
+    "RegistryHsnMapping": {
+      "file": "registry_hsn_mapping.schema.json",
+      "sha256": "de73b6d0f9d1fde098f07a104a793d76911308293e13798d4507aa42d202fdcc",
+      "title": "RegistryHsnMapping"
+    },
+    "RegistrySector": {
+      "file": "registry_sector.schema.json",
+      "sha256": "616870bf434bc177b09824f96e22ba3be4516425e57debe4353d1b3d93c499c3",
+      "title": "RegistrySector"
+    },
+    "ReleaseCoverage": {
+      "file": "release_coverage.schema.json",
+      "sha256": "4c453af2646f2f2988993986a5fe23481f7c0d2b2d076b58dbdcecbbc490dd0d",
+      "title": "ReleaseCoverage"
+    },
+    "ReleaseFile": {
+      "file": "release_file.schema.json",
+      "sha256": "5a0d2e5941a194d84a442d1de68e93c735d18919008030212a36a66bde4eb757",
+      "title": "ReleaseFile"
+    },
+    "ReleaseManifest": {
+      "file": "release_manifest.schema.json",
+      "sha256": "a55e347c5132df3f7692040e50605073725743c8f3028303b56dcc4982914dd3",
+      "title": "ReleaseManifest"
+    },
+    "SearchIndexEntry": {
+      "file": "search_index_entry.schema.json",
+      "sha256": "b7a7dabba7fa0e2c0b4f4b432f498d81deaaab8374bddbe79e87f544cc8e27b6",
+      "title": "SearchIndexEntry"
+    },
+    "SearchIndexFile": {
+      "file": "search_index_file.schema.json",
+      "sha256": "bc3a44e28e8bfc1092e2f68a548979382a3f2a03cd55de90c9cf8ae3989d729c",
+      "title": "SearchIndexFile"
+    },
+    "SectorFlowPoint": {
+      "file": "sector_flow_point.schema.json",
+      "sha256": "0ca9292307caf0635df240b9f2ca68fcc80345c1441a0bffdbf2fcd2ebc60b69",
+      "title": "SectorFlowPoint"
+    },
+    "SectorMetrics": {
+      "file": "sector_metrics.schema.json",
+      "sha256": "cb7fb2b525f84779805314080b3087f183362a16e60b6cf700bba856280644a0",
+      "title": "SectorMetrics"
+    },
+    "SectorSlice": {
+      "file": "sector_slice.schema.json",
+      "sha256": "bfd338a0e56b1652589deede345670a82a97979d8af4cb7f061750ca442257ca",
+      "title": "SectorSlice"
+    }
+  }
+}

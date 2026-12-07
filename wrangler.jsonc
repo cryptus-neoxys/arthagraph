@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "arthagraph-web",
+  "compatibility_date": "2026-12-07",
+  // Static site: the Astro build in web/ produces ./web/dist, served as Workers
+  // static assets. There is no Worker script entrypoint in Step 0.
+  "assets": {
+    "directory": "./web/dist"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@arthagraph/og-gen",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "generate": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@arthagraph/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "25.9.12",
+    "typescript": "5.9.3"
+  }
+}

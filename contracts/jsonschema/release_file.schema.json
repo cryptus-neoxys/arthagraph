@@ -1,0 +1,46 @@
+{
+  "$id": "https://arthagraph.dev/schemas/release_file.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One file listed in a release manifest.",
+  "properties": {
+    "bytes": {
+      "minimum": 0,
+      "title": "Bytes",
+      "type": "integer"
+    },
+    "gzip_bytes": {
+      "minimum": 0,
+      "title": "Gzip Bytes",
+      "type": "integer"
+    },
+    "path": {
+      "title": "Path",
+      "type": "string"
+    },
+    "records": {
+      "minimum": 0,
+      "title": "Records",
+      "type": "integer"
+    },
+    "schema_name": {
+      "title": "Schema Name",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "path",
+    "sha256",
+    "bytes",
+    "gzip_bytes",
+    "schema_name",
+    "records"
+  ],
+  "title": "ReleaseFile",
+  "type": "object"
+}

@@ -1,0 +1,104 @@
+{
+  "$defs": {
+    "Cadence": {
+      "description": "Publication cadence of an upstream dataset.",
+      "enum": [
+        "daily",
+        "weekly",
+        "fortnightly",
+        "monthly",
+        "quarterly",
+        "annual"
+      ],
+      "title": "Cadence",
+      "type": "string"
+    },
+    "DataStatus": {
+      "description": "Revision status of a published data row.",
+      "enum": [
+        "final",
+        "provisional",
+        "revised"
+      ],
+      "title": "DataStatus",
+      "type": "string"
+    },
+    "InstrumentClass": {
+      "description": "FPI instrument classification used by NSDL.",
+      "enum": [
+        "equity",
+        "debt",
+        "hybrid",
+        "money_market"
+      ],
+      "title": "InstrumentClass",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/fact_institutional_flow.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Monthly/periodic institutional flow observation for one sector.",
+  "properties": {
+    "_provenance_id": {
+      "pattern": "^prov:[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Provenance Id",
+      "type": "string"
+    },
+    "auc_or_aum_inr_cr": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Auc Or Aum Inr Cr"
+    },
+    "cadence": {
+      "$ref": "#/$defs/Cadence"
+    },
+    "canonical_sector_id": {
+      "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Canonical Sector Id",
+      "type": "string"
+    },
+    "data_status": {
+      "$ref": "#/$defs/DataStatus"
+    },
+    "instrument_class": {
+      "$ref": "#/$defs/InstrumentClass"
+    },
+    "net_flow_inr_cr": {
+      "title": "Net Flow Inr Cr",
+      "type": "number"
+    },
+    "period_end_date": {
+      "format": "date",
+      "title": "Period End Date",
+      "type": "string"
+    },
+    "source_id": {
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
+      "title": "Source Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "period_end_date",
+    "cadence",
+    "source_id",
+    "canonical_sector_id",
+    "instrument_class",
+    "net_flow_inr_cr",
+    "auc_or_aum_inr_cr",
+    "data_status",
+    "_provenance_id"
+  ],
+  "title": "FactInstitutionalFlow",
+  "type": "object"
+}

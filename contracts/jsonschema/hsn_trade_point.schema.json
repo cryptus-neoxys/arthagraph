@@ -1,0 +1,143 @@
+{
+  "$defs": {
+    "HsTaxonomy": {
+      "description": "Published ITC-HS classification edition.",
+      "enum": [
+        "itc_hs_2017",
+        "itc_hs_2022",
+        "itc_hs_2026"
+      ],
+      "title": "HsTaxonomy",
+      "type": "string"
+    },
+    "UnitCode": {
+      "description": "TradeStat unit of quantity.",
+      "enum": [
+        "KGM",
+        "NOS",
+        "LTR",
+        "MTR",
+        "SQM",
+        "GRM",
+        "TNE",
+        "DOZ",
+        "SET",
+        "UNT",
+        "MLT"
+      ],
+      "title": "UnitCode",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/hsn_trade_point.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One month in an HS-code trade series.",
+  "properties": {
+    "comparable_yoy": {
+      "title": "Comparable Yoy",
+      "type": "boolean"
+    },
+    "export_quantity": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Export Quantity"
+    },
+    "export_unit_price_usd": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Export Unit Price Usd"
+    },
+    "export_value_usd_mn": {
+      "title": "Export Value Usd Mn",
+      "type": "number"
+    },
+    "hs_taxonomy": {
+      "$ref": "#/$defs/HsTaxonomy"
+    },
+    "import_quantity": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Import Quantity"
+    },
+    "import_unit_price_usd": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Import Unit Price Usd"
+    },
+    "import_value_usd_mn": {
+      "title": "Import Value Usd Mn",
+      "type": "number"
+    },
+    "month": {
+      "format": "date",
+      "title": "Month",
+      "type": "string"
+    },
+    "unit_code": {
+      "$ref": "#/$defs/UnitCode"
+    },
+    "yoy_export_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Yoy Export Pct"
+    },
+    "yoy_import_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Yoy Import Pct"
+    }
+  },
+  "required": [
+    "month",
+    "hs_taxonomy",
+    "export_value_usd_mn",
+    "import_value_usd_mn",
+    "export_quantity",
+    "import_quantity",
+    "unit_code",
+    "export_unit_price_usd",
+    "import_unit_price_usd",
+    "yoy_export_pct",
+    "yoy_import_pct",
+    "comparable_yoy"
+  ],
+  "title": "HsnTradePoint",
+  "type": "object"
+}

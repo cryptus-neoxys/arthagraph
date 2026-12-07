@@ -1,0 +1,444 @@
+{
+  "$defs": {
+    "ConcordanceChange": {
+      "description": "How an HS code changed between taxonomy editions.",
+      "enum": [
+        "unchanged",
+        "split",
+        "merged",
+        "renumbered",
+        "unit_change",
+        "retired",
+        "introduced"
+      ],
+      "title": "ConcordanceChange",
+      "type": "string"
+    },
+    "EntityRef": {
+      "additionalProperties": false,
+      "description": "Compact entity reference embedded in slices and search data.",
+      "properties": {
+        "display_name": {
+          "title": "Display Name",
+          "type": "string"
+        },
+        "entity_id": {
+          "pattern": "^ent:[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "isin": {
+          "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$",
+          "title": "Isin",
+          "type": "string"
+        },
+        "primary_sector_id": {
+          "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Primary Sector Id",
+          "type": "string"
+        },
+        "slug": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Slug",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity_id",
+        "display_name",
+        "isin",
+        "slug",
+        "primary_sector_id"
+      ],
+      "title": "EntityRef",
+      "type": "object"
+    },
+    "FlowDirection": {
+      "description": "Direction of a trade flow.",
+      "enum": [
+        "export",
+        "import"
+      ],
+      "title": "FlowDirection",
+      "type": "string"
+    },
+    "HsTaxonomy": {
+      "description": "Published ITC-HS classification edition.",
+      "enum": [
+        "itc_hs_2017",
+        "itc_hs_2022",
+        "itc_hs_2026"
+      ],
+      "title": "HsTaxonomy",
+      "type": "string"
+    },
+    "HsnPartnerRow": {
+      "additionalProperties": false,
+      "description": "Partner-country breakdown for an HS code.",
+      "properties": {
+        "flow_direction": {
+          "$ref": "#/$defs/FlowDirection"
+        },
+        "partner_iso2": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Partner Iso2",
+          "type": "string"
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Quantity"
+        },
+        "share_pct": {
+          "title": "Share Pct",
+          "type": "number"
+        },
+        "unit_code": {
+          "$ref": "#/$defs/UnitCode"
+        },
+        "unit_price_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unit Price Usd"
+        },
+        "value_usd_mn": {
+          "title": "Value Usd Mn",
+          "type": "number"
+        }
+      },
+      "required": [
+        "partner_iso2",
+        "flow_direction",
+        "value_usd_mn",
+        "share_pct",
+        "quantity",
+        "unit_code",
+        "unit_price_usd"
+      ],
+      "title": "HsnPartnerRow",
+      "type": "object"
+    },
+    "HsnTaxonomyTransition": {
+      "additionalProperties": false,
+      "description": "Taxonomy transition shown on an HS-code page.",
+      "properties": {
+        "change_type": {
+          "$ref": "#/$defs/ConcordanceChange"
+        },
+        "effective_from": {
+          "format": "date",
+          "title": "Effective From",
+          "type": "string"
+        },
+        "from_taxonomy": {
+          "$ref": "#/$defs/HsTaxonomy"
+        },
+        "notes": {
+          "title": "Notes",
+          "type": "string"
+        },
+        "predecessor_codes": {
+          "items": {
+            "pattern": "^\\d{8}$",
+            "type": "string"
+          },
+          "title": "Predecessor Codes",
+          "type": "array"
+        },
+        "successor_codes": {
+          "items": {
+            "pattern": "^\\d{8}$",
+            "type": "string"
+          },
+          "title": "Successor Codes",
+          "type": "array"
+        },
+        "to_taxonomy": {
+          "$ref": "#/$defs/HsTaxonomy"
+        },
+        "unit_code_changed": {
+          "title": "Unit Code Changed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "effective_from",
+        "from_taxonomy",
+        "to_taxonomy",
+        "change_type",
+        "predecessor_codes",
+        "successor_codes",
+        "unit_code_changed",
+        "notes"
+      ],
+      "title": "HsnTaxonomyTransition",
+      "type": "object"
+    },
+    "HsnTradePoint": {
+      "additionalProperties": false,
+      "description": "One month in an HS-code trade series.",
+      "properties": {
+        "comparable_yoy": {
+          "title": "Comparable Yoy",
+          "type": "boolean"
+        },
+        "export_quantity": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Export Quantity"
+        },
+        "export_unit_price_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Export Unit Price Usd"
+        },
+        "export_value_usd_mn": {
+          "title": "Export Value Usd Mn",
+          "type": "number"
+        },
+        "hs_taxonomy": {
+          "$ref": "#/$defs/HsTaxonomy"
+        },
+        "import_quantity": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Import Quantity"
+        },
+        "import_unit_price_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Import Unit Price Usd"
+        },
+        "import_value_usd_mn": {
+          "title": "Import Value Usd Mn",
+          "type": "number"
+        },
+        "month": {
+          "format": "date",
+          "title": "Month",
+          "type": "string"
+        },
+        "unit_code": {
+          "$ref": "#/$defs/UnitCode"
+        },
+        "yoy_export_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Yoy Export Pct"
+        },
+        "yoy_import_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Yoy Import Pct"
+        }
+      },
+      "required": [
+        "month",
+        "hs_taxonomy",
+        "export_value_usd_mn",
+        "import_value_usd_mn",
+        "export_quantity",
+        "import_quantity",
+        "unit_code",
+        "export_unit_price_usd",
+        "import_unit_price_usd",
+        "yoy_export_pct",
+        "yoy_import_pct",
+        "comparable_yoy"
+      ],
+      "title": "HsnTradePoint",
+      "type": "object"
+    },
+    "LicenseId": {
+      "description": "License identifiers permitted by the ArthaGraph data policy.",
+      "enum": [
+        "GODL-India",
+        "Upstream-Attributed-NonCommercial-Research"
+      ],
+      "title": "LicenseId",
+      "type": "string"
+    },
+    "UnitCode": {
+      "description": "TradeStat unit of quantity.",
+      "enum": [
+        "KGM",
+        "NOS",
+        "LTR",
+        "MTR",
+        "SQM",
+        "GRM",
+        "TNE",
+        "DOZ",
+        "SET",
+        "UNT",
+        "MLT"
+      ],
+      "title": "UnitCode",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/hsn_slice.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Static JSON payload for one HS-code page.",
+  "properties": {
+    "as_of_month": {
+      "format": "date",
+      "title": "As Of Month",
+      "type": "string"
+    },
+    "chapter": {
+      "pattern": "^\\d{2}$",
+      "title": "Chapter",
+      "type": "string"
+    },
+    "coverage_months": {
+      "minimum": 0,
+      "title": "Coverage Months",
+      "type": "integer"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "hs_taxonomy": {
+      "$ref": "#/$defs/HsTaxonomy"
+    },
+    "hsn_code": {
+      "pattern": "^\\d{8}$",
+      "title": "Hsn Code",
+      "type": "string"
+    },
+    "licenses": {
+      "items": {
+        "$ref": "#/$defs/LicenseId"
+      },
+      "title": "Licenses",
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "partners_12m": {
+      "items": {
+        "$ref": "#/$defs/HsnPartnerRow"
+      },
+      "title": "Partners 12M",
+      "type": "array"
+    },
+    "provenance_ids": {
+      "items": {
+        "pattern": "^prov:[A-Za-z0-9][A-Za-z0-9._:-]*$",
+        "type": "string"
+      },
+      "title": "Provenance Ids",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "taxonomy_transitions": {
+      "items": {
+        "$ref": "#/$defs/HsnTaxonomyTransition"
+      },
+      "title": "Taxonomy Transitions",
+      "type": "array"
+    },
+    "timeseries": {
+      "items": {
+        "$ref": "#/$defs/HsnTradePoint"
+      },
+      "title": "Timeseries",
+      "type": "array"
+    },
+    "top_entities": {
+      "items": {
+        "$ref": "#/$defs/EntityRef"
+      },
+      "title": "Top Entities",
+      "type": "array"
+    },
+    "unit_code": {
+      "$ref": "#/$defs/UnitCode"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "hsn_code",
+    "hs_taxonomy",
+    "description",
+    "chapter",
+    "unit_code",
+    "as_of_month",
+    "coverage_months",
+    "timeseries",
+    "partners_12m",
+    "top_entities",
+    "taxonomy_transitions",
+    "provenance_ids",
+    "licenses",
+    "notes"
+  ],
+  "title": "HsnSlice",
+  "type": "object"
+}

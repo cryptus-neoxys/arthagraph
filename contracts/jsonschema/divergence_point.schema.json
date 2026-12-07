@@ -1,0 +1,28 @@
+{
+  "$id": "https://arthagraph.dev/schemas/divergence_point.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One month in an FPI-versus-domestic divergence series.",
+  "properties": {
+    "domestic_net_inr_cr": {
+      "title": "Domestic Net Inr Cr",
+      "type": "number"
+    },
+    "fpi_net_inr_cr": {
+      "title": "Fpi Net Inr Cr",
+      "type": "number"
+    },
+    "month": {
+      "format": "date",
+      "title": "Month",
+      "type": "string"
+    }
+  },
+  "required": [
+    "month",
+    "fpi_net_inr_cr",
+    "domestic_net_inr_cr"
+  ],
+  "title": "DivergencePoint",
+  "type": "object"
+}

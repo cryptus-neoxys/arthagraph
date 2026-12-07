@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "ReviewStatus": {
+      "description": "Human review state of a registry row.",
+      "enum": [
+        "human_verified",
+        "ai_draft_needs_human_review"
+      ],
+      "title": "ReviewStatus",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/registry_sector.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Canonical sector node in the human-reviewed registry.",
+  "properties": {
+    "aliases": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Aliases",
+      "type": "array"
+    },
+    "amfi_labels": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Amfi Labels",
+      "type": "array"
+    },
+    "canonical_name": {
+      "minLength": 1,
+      "title": "Canonical Name",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "evidence_urls": {
+      "items": {
+        "pattern": "^https://",
+        "type": "string"
+      },
+      "title": "Evidence Urls",
+      "type": "array"
+    },
+    "nsdl_labels": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Nsdl Labels",
+      "type": "array"
+    },
+    "parent_sector_id": {
+      "anyOf": [
+        {
+          "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Parent Sector Id"
+    },
+    "review_status": {
+      "$ref": "#/$defs/ReviewStatus"
+    },
+    "sector_id": {
+      "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Sector Id",
+      "type": "string"
+    },
+    "slug": {
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Slug",
+      "type": "string"
+    },
+    "taxonomy_version": {
+      "pattern": "^\\d{4}\\.\\d+$",
+      "title": "Taxonomy Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "sector_id",
+    "canonical_name",
+    "slug",
+    "description",
+    "parent_sector_id",
+    "aliases",
+    "nsdl_labels",
+    "amfi_labels",
+    "taxonomy_version",
+    "review_status",
+    "evidence_urls"
+  ],
+  "title": "RegistrySector",
+  "type": "object"
+}

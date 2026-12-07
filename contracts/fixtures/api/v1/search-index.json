@@ -1,0 +1,241 @@
+{
+  "entries": [
+    {
+      "href": "/sectors/chemicals/",
+      "hsn_code": null,
+      "id": "sector:chemicals",
+      "isin": null,
+      "keywords": [
+        "sector",
+        "chemicals",
+        "29163990",
+        "29339990",
+        "29339999",
+        "38089199"
+      ],
+      "kind": "sector",
+      "label": "Chemicals",
+      "sector_ids": [
+        "sec:chemicals"
+      ],
+      "subtitle": "Sector · 3 mapped entities"
+    },
+    {
+      "href": "/sectors/pharmaceuticals/",
+      "hsn_code": null,
+      "id": "sector:pharmaceuticals",
+      "isin": null,
+      "keywords": [
+        "sector",
+        "pharmaceuticals",
+        "29339990",
+        "29339991",
+        "29420090"
+      ],
+      "kind": "sector",
+      "label": "Pharmaceuticals",
+      "sector_ids": [
+        "sec:pharmaceuticals"
+      ],
+      "subtitle": "Sector · 2 mapped entities"
+    },
+    {
+      "href": "/entities/INE044A01036/",
+      "hsn_code": null,
+      "id": "entity:INE044A01036",
+      "isin": "INE044A01036",
+      "keywords": [
+        "sun pharma",
+        "sun pharmaceutical industries limited",
+        "INE044A01036",
+        "Sun Pharmaceutical Industries Ltd"
+      ],
+      "kind": "entity",
+      "label": "Sun Pharma",
+      "sector_ids": [
+        "sec:pharmaceuticals"
+      ],
+      "subtitle": "Entity · Sun Pharmaceutical Industries Limited"
+    },
+    {
+      "href": "/entities/INE361B01024/",
+      "hsn_code": null,
+      "id": "entity:INE361B01024",
+      "isin": "INE361B01024",
+      "keywords": [
+        "divi's laboratories",
+        "divi's laboratories limited",
+        "INE361B01024",
+        "Divi's Labs",
+        "Divi Laboratories"
+      ],
+      "kind": "entity",
+      "label": "Divi's Laboratories",
+      "sector_ids": [
+        "sec:pharmaceuticals"
+      ],
+      "subtitle": "Entity · Divi's Laboratories Limited"
+    },
+    {
+      "href": "/entities/INE463A01038/",
+      "hsn_code": null,
+      "id": "entity:INE463A01038",
+      "isin": "INE463A01038",
+      "keywords": [
+        "deepak nitrite",
+        "deepak nitrite limited",
+        "INE463A01038",
+        "Deepak Nitrite Ltd",
+        "DNL"
+      ],
+      "kind": "entity",
+      "label": "Deepak Nitrite",
+      "sector_ids": [
+        "sec:chemicals"
+      ],
+      "subtitle": "Entity · Deepak Nitrite Limited"
+    },
+    {
+      "href": "/entities/INE647A01010/",
+      "hsn_code": null,
+      "id": "entity:INE647A01010",
+      "isin": "INE647A01010",
+      "keywords": [
+        "srf",
+        "srf limited",
+        "INE647A01010",
+        "SRF Ltd"
+      ],
+      "kind": "entity",
+      "label": "SRF",
+      "sector_ids": [
+        "sec:chemicals"
+      ],
+      "subtitle": "Entity · SRF Limited"
+    },
+    {
+      "href": "/entities/INE769A01020/",
+      "hsn_code": null,
+      "id": "entity:INE769A01020",
+      "isin": "INE769A01020",
+      "keywords": [
+        "aarti industries",
+        "aarti industries limited",
+        "INE769A01020",
+        "Aarti Industries Ltd",
+        "AIL"
+      ],
+      "kind": "entity",
+      "label": "Aarti Industries",
+      "sector_ids": [
+        "sec:chemicals"
+      ],
+      "subtitle": "Entity · Aarti Industries Limited"
+    },
+    {
+      "href": "/trade/hsn/29163990/",
+      "hsn_code": "29163990",
+      "id": "hsn:29163990",
+      "isin": null,
+      "keywords": [
+        "hsn",
+        "29163990",
+        "aromatic monocarboxylic acids, their anhydrides and derivatives, nes"
+      ],
+      "kind": "hsn",
+      "label": "HS 29163990",
+      "sector_ids": [
+        "sec:chemicals"
+      ],
+      "subtitle": "Aromatic monocarboxylic acids, their anhydrides and derivatives, nes"
+    },
+    {
+      "href": "/trade/hsn/29339990/",
+      "hsn_code": "29339990",
+      "id": "hsn:29339990",
+      "isin": null,
+      "keywords": [
+        "hsn",
+        "29339990",
+        "heterocyclic compounds with nitrogen hetero-atom(s), nes; api intermediates"
+      ],
+      "kind": "hsn",
+      "label": "HS 29339990",
+      "sector_ids": [
+        "sec:chemicals",
+        "sec:pharmaceuticals"
+      ],
+      "subtitle": "Heterocyclic compounds with nitrogen hetero-atom(s), nes; API intermediates"
+    },
+    {
+      "href": "/trade/hsn/29339991/",
+      "hsn_code": "29339991",
+      "id": "hsn:29339991",
+      "isin": null,
+      "keywords": [
+        "hsn",
+        "29339991",
+        "heterocyclic api intermediates, specified subheading introduced in 2026"
+      ],
+      "kind": "hsn",
+      "label": "HS 29339991",
+      "sector_ids": [
+        "sec:pharmaceuticals"
+      ],
+      "subtitle": "Heterocyclic API intermediates, specified subheading introduced in 2026"
+    },
+    {
+      "href": "/trade/hsn/29339999/",
+      "hsn_code": "29339999",
+      "id": "hsn:29339999",
+      "isin": null,
+      "keywords": [
+        "hsn",
+        "29339999",
+        "other heterocyclic compounds, nes; 2026 residual subheading"
+      ],
+      "kind": "hsn",
+      "label": "HS 29339999",
+      "sector_ids": [
+        "sec:chemicals"
+      ],
+      "subtitle": "Other heterocyclic compounds, nes; 2026 residual subheading"
+    },
+    {
+      "href": "/trade/hsn/29420090/",
+      "hsn_code": "29420090",
+      "id": "hsn:29420090",
+      "isin": null,
+      "keywords": [
+        "hsn",
+        "29420090",
+        "other organic compounds, nes; bulk drug intermediates"
+      ],
+      "kind": "hsn",
+      "label": "HS 29420090",
+      "sector_ids": [
+        "sec:pharmaceuticals"
+      ],
+      "subtitle": "Other organic compounds, nes; bulk drug intermediates"
+    },
+    {
+      "href": "/trade/hsn/38089199/",
+      "hsn_code": "38089199",
+      "id": "hsn:38089199",
+      "isin": null,
+      "keywords": [
+        "hsn",
+        "38089199",
+        "insecticides, fungicides, herbicides and similar agrochemicals, nes"
+      ],
+      "kind": "hsn",
+      "label": "HS 38089199",
+      "sector_ids": [
+        "sec:chemicals"
+      ],
+      "subtitle": "Insecticides, fungicides, herbicides and similar agrochemicals, nes"
+    }
+  ],
+  "generated_at_utc": "2026-12-01T00:00:00Z",
+  "schema_version": "1.0.0"
+}

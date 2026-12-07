@@ -1,0 +1,494 @@
+{
+  "$defs": {
+    "DataStatus": {
+      "description": "Revision status of a published data row.",
+      "enum": [
+        "final",
+        "provisional",
+        "revised"
+      ],
+      "title": "DataStatus",
+      "type": "string"
+    },
+    "DivergenceCardData": {
+      "additionalProperties": false,
+      "description": "Precomputed divergence card for one sector.",
+      "properties": {
+        "absorption_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Absorption Ratio"
+        },
+        "as_of_month": {
+          "format": "date",
+          "title": "As Of Month",
+          "type": "string"
+        },
+        "domestic_net_inr_cr": {
+          "title": "Domestic Net Inr Cr",
+          "type": "number"
+        },
+        "fpi_direction": {
+          "enum": [
+            "inflow",
+            "outflow"
+          ],
+          "title": "Fpi Direction",
+          "type": "string"
+        },
+        "fpi_net_inr_cr": {
+          "title": "Fpi Net Inr Cr",
+          "type": "number"
+        },
+        "generated_at_utc": {
+          "format": "date-time",
+          "title": "Generated At Utc",
+          "type": "string"
+        },
+        "headline": {
+          "maxLength": 120,
+          "title": "Headline",
+          "type": "string"
+        },
+        "license": {
+          "$ref": "#/$defs/LicenseId"
+        },
+        "monthly": {
+          "items": {
+            "$ref": "#/$defs/DivergencePoint"
+          },
+          "title": "Monthly",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sector_id": {
+          "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Sector Id",
+          "type": "string"
+        },
+        "sector_name": {
+          "title": "Sector Name",
+          "type": "string"
+        },
+        "slug": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Slug",
+          "type": "string"
+        },
+        "source_note": {
+          "title": "Source Note",
+          "type": "string"
+        },
+        "subhead": {
+          "maxLength": 200,
+          "title": "Subhead",
+          "type": "string"
+        },
+        "window_months": {
+          "minimum": 1,
+          "title": "Window Months",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "generated_at_utc",
+        "sector_id",
+        "sector_name",
+        "slug",
+        "as_of_month",
+        "window_months",
+        "fpi_net_inr_cr",
+        "domestic_net_inr_cr",
+        "absorption_ratio",
+        "fpi_direction",
+        "headline",
+        "subhead",
+        "monthly",
+        "source_note",
+        "license"
+      ],
+      "title": "DivergenceCardData",
+      "type": "object"
+    },
+    "DivergencePoint": {
+      "additionalProperties": false,
+      "description": "One month in an FPI-versus-domestic divergence series.",
+      "properties": {
+        "domestic_net_inr_cr": {
+          "title": "Domestic Net Inr Cr",
+          "type": "number"
+        },
+        "fpi_net_inr_cr": {
+          "title": "Fpi Net Inr Cr",
+          "type": "number"
+        },
+        "month": {
+          "format": "date",
+          "title": "Month",
+          "type": "string"
+        }
+      },
+      "required": [
+        "month",
+        "fpi_net_inr_cr",
+        "domestic_net_inr_cr"
+      ],
+      "title": "DivergencePoint",
+      "type": "object"
+    },
+    "EntityRef": {
+      "additionalProperties": false,
+      "description": "Compact entity reference embedded in slices and search data.",
+      "properties": {
+        "display_name": {
+          "title": "Display Name",
+          "type": "string"
+        },
+        "entity_id": {
+          "pattern": "^ent:[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Entity Id",
+          "type": "string"
+        },
+        "isin": {
+          "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$",
+          "title": "Isin",
+          "type": "string"
+        },
+        "primary_sector_id": {
+          "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Primary Sector Id",
+          "type": "string"
+        },
+        "slug": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Slug",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity_id",
+        "display_name",
+        "isin",
+        "slug",
+        "primary_sector_id"
+      ],
+      "title": "EntityRef",
+      "type": "object"
+    },
+    "LicenseId": {
+      "description": "License identifiers permitted by the ArthaGraph data policy.",
+      "enum": [
+        "GODL-India",
+        "Upstream-Attributed-NonCommercial-Research"
+      ],
+      "title": "LicenseId",
+      "type": "string"
+    },
+    "SectorFlowPoint": {
+      "additionalProperties": false,
+      "description": "One month of sector-level capital-flow telemetry.",
+      "properties": {
+        "amfi_aum_inr_cr": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amfi Aum Inr Cr"
+        },
+        "amfi_net_inr_cr": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amfi Net Inr Cr"
+        },
+        "data_status": {
+          "$ref": "#/$defs/DataStatus"
+        },
+        "fpi_auc_inr_cr": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fpi Auc Inr Cr"
+        },
+        "fpi_net_inr_cr": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fpi Net Inr Cr"
+        },
+        "month": {
+          "format": "date",
+          "title": "Month",
+          "type": "string"
+        }
+      },
+      "required": [
+        "month",
+        "fpi_net_inr_cr",
+        "amfi_net_inr_cr",
+        "fpi_auc_inr_cr",
+        "amfi_aum_inr_cr",
+        "data_status"
+      ],
+      "title": "SectorFlowPoint",
+      "type": "object"
+    },
+    "SectorMetrics": {
+      "additionalProperties": false,
+      "description": "Aggregate metrics shown on a sector page.",
+      "properties": {
+        "amfi_aum_latest_inr_cr": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amfi Aum Latest Inr Cr"
+        },
+        "amfi_net_12m_inr_cr": {
+          "title": "Amfi Net 12M Inr Cr",
+          "type": "number"
+        },
+        "china_import_share_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "China Import Share Pct"
+        },
+        "entity_count": {
+          "minimum": 0,
+          "title": "Entity Count",
+          "type": "integer"
+        },
+        "fpi_auc_latest_inr_cr": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fpi Auc Latest Inr Cr"
+        },
+        "fpi_net_12m_inr_cr": {
+          "title": "Fpi Net 12M Inr Cr",
+          "type": "number"
+        },
+        "hsn_count": {
+          "minimum": 0,
+          "title": "Hsn Count",
+          "type": "integer"
+        },
+        "trade_export_12m_usd_mn": {
+          "title": "Trade Export 12M Usd Mn",
+          "type": "number"
+        },
+        "trade_import_12m_usd_mn": {
+          "title": "Trade Import 12M Usd Mn",
+          "type": "number"
+        },
+        "yoy_export_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Yoy Export Pct"
+        },
+        "yoy_import_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Yoy Import Pct"
+        }
+      },
+      "required": [
+        "fpi_net_12m_inr_cr",
+        "amfi_net_12m_inr_cr",
+        "fpi_auc_latest_inr_cr",
+        "amfi_aum_latest_inr_cr",
+        "trade_export_12m_usd_mn",
+        "trade_import_12m_usd_mn",
+        "yoy_export_pct",
+        "yoy_import_pct",
+        "china_import_share_pct",
+        "entity_count",
+        "hsn_count"
+      ],
+      "title": "SectorMetrics",
+      "type": "object"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/sector_slice.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Static JSON payload for one sector page.",
+  "properties": {
+    "as_of_month": {
+      "format": "date",
+      "title": "As Of Month",
+      "type": "string"
+    },
+    "canonical_name": {
+      "title": "Canonical Name",
+      "type": "string"
+    },
+    "coverage_months": {
+      "minimum": 0,
+      "title": "Coverage Months",
+      "type": "integer"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "divergence": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DivergenceCardData"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "licenses": {
+      "items": {
+        "$ref": "#/$defs/LicenseId"
+      },
+      "title": "Licenses",
+      "type": "array"
+    },
+    "metrics": {
+      "$ref": "#/$defs/SectorMetrics"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "parent_sector_id": {
+      "anyOf": [
+        {
+          "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Parent Sector Id"
+    },
+    "provenance_ids": {
+      "items": {
+        "pattern": "^prov:[A-Za-z0-9][A-Za-z0-9._:-]*$",
+        "type": "string"
+      },
+      "title": "Provenance Ids",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sector_id": {
+      "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Sector Id",
+      "type": "string"
+    },
+    "slug": {
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Slug",
+      "type": "string"
+    },
+    "timeseries": {
+      "items": {
+        "$ref": "#/$defs/SectorFlowPoint"
+      },
+      "title": "Timeseries",
+      "type": "array"
+    },
+    "top_entities": {
+      "items": {
+        "$ref": "#/$defs/EntityRef"
+      },
+      "title": "Top Entities",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "sector_id",
+    "slug",
+    "canonical_name",
+    "description",
+    "parent_sector_id",
+    "as_of_month",
+    "coverage_months",
+    "metrics",
+    "timeseries",
+    "top_entities",
+    "divergence",
+    "provenance_ids",
+    "licenses",
+    "notes"
+  ],
+  "title": "SectorSlice",
+  "type": "object"
+}

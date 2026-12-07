@@ -1,0 +1,42 @@
+{
+  "$id": "https://arthagraph.dev/schemas/reconciliation_check.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Published-versus-computed reconciliation outcome.",
+  "properties": {
+    "computed_total_usd_mn": {
+      "title": "Computed Total Usd Mn",
+      "type": "number"
+    },
+    "dataset": {
+      "title": "Dataset",
+      "type": "string"
+    },
+    "delta_pct": {
+      "title": "Delta Pct",
+      "type": "number"
+    },
+    "published_total_usd_mn": {
+      "title": "Published Total Usd Mn",
+      "type": "number"
+    },
+    "status": {
+      "enum": [
+        "pass",
+        "warn",
+        "fail"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "dataset",
+    "published_total_usd_mn",
+    "computed_total_usd_mn",
+    "delta_pct",
+    "status"
+  ],
+  "title": "ReconciliationCheck",
+  "type": "object"
+}

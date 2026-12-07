@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "ConcordanceChange": {
+      "description": "How an HS code changed between taxonomy editions.",
+      "enum": [
+        "unchanged",
+        "split",
+        "merged",
+        "renumbered",
+        "unit_change",
+        "retired",
+        "introduced"
+      ],
+      "title": "ConcordanceChange",
+      "type": "string"
+    },
+    "HsTaxonomy": {
+      "description": "Published ITC-HS classification edition.",
+      "enum": [
+        "itc_hs_2017",
+        "itc_hs_2022",
+        "itc_hs_2026"
+      ],
+      "title": "HsTaxonomy",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/hsn_taxonomy_transition.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Taxonomy transition shown on an HS-code page.",
+  "properties": {
+    "change_type": {
+      "$ref": "#/$defs/ConcordanceChange"
+    },
+    "effective_from": {
+      "format": "date",
+      "title": "Effective From",
+      "type": "string"
+    },
+    "from_taxonomy": {
+      "$ref": "#/$defs/HsTaxonomy"
+    },
+    "notes": {
+      "title": "Notes",
+      "type": "string"
+    },
+    "predecessor_codes": {
+      "items": {
+        "pattern": "^\\d{8}$",
+        "type": "string"
+      },
+      "title": "Predecessor Codes",
+      "type": "array"
+    },
+    "successor_codes": {
+      "items": {
+        "pattern": "^\\d{8}$",
+        "type": "string"
+      },
+      "title": "Successor Codes",
+      "type": "array"
+    },
+    "to_taxonomy": {
+      "$ref": "#/$defs/HsTaxonomy"
+    },
+    "unit_code_changed": {
+      "title": "Unit Code Changed",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "effective_from",
+    "from_taxonomy",
+    "to_taxonomy",
+    "change_type",
+    "predecessor_codes",
+    "successor_codes",
+    "unit_code_changed",
+    "notes"
+  ],
+  "title": "HsnTaxonomyTransition",
+  "type": "object"
+}

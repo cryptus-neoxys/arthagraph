@@ -1,0 +1,173 @@
+{
+  "$defs": {
+    "ListingStatus": {
+      "description": "Listing state of a registry entity.",
+      "enum": [
+        "listed",
+        "delisted",
+        "unlisted"
+      ],
+      "title": "ListingStatus",
+      "type": "string"
+    },
+    "ReviewStatus": {
+      "description": "Human review state of a registry row.",
+      "enum": [
+        "human_verified",
+        "ai_draft_needs_human_review"
+      ],
+      "title": "ReviewStatus",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/registry_entity.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Listed or unlisted company with sector and HS-code affiliations.",
+  "properties": {
+    "aliases": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Aliases",
+      "type": "array"
+    },
+    "bse_scrip_code": {
+      "anyOf": [
+        {
+          "pattern": "^\\d{6}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Bse Scrip Code"
+    },
+    "display_name": {
+      "minLength": 1,
+      "title": "Display Name",
+      "type": "string"
+    },
+    "entity_id": {
+      "pattern": "^ent:[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Entity Id",
+      "type": "string"
+    },
+    "evidence_urls": {
+      "items": {
+        "pattern": "^https://",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Evidence Urls",
+      "type": "array"
+    },
+    "hsn_codes": {
+      "items": {
+        "pattern": "^\\d{8}$",
+        "type": "string"
+      },
+      "title": "Hsn Codes",
+      "type": "array"
+    },
+    "isin": {
+      "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$",
+      "title": "Isin",
+      "type": "string"
+    },
+    "legal_name": {
+      "minLength": 1,
+      "title": "Legal Name",
+      "type": "string"
+    },
+    "lei": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Z0-9]{20}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Lei"
+    },
+    "listing_status": {
+      "$ref": "#/$defs/ListingStatus"
+    },
+    "nse_symbol": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Z0-9&-]{1,20}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Nse Symbol"
+    },
+    "review_status": {
+      "$ref": "#/$defs/ReviewStatus"
+    },
+    "sector_ids": {
+      "items": {
+        "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Sector Ids",
+      "type": "array"
+    },
+    "slug": {
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Slug",
+      "type": "string"
+    },
+    "website_url": {
+      "anyOf": [
+        {
+          "pattern": "^https://",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Website Url"
+    },
+    "wikidata_qid": {
+      "anyOf": [
+        {
+          "pattern": "^Q\\d+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Wikidata Qid"
+    }
+  },
+  "required": [
+    "entity_id",
+    "isin",
+    "legal_name",
+    "display_name",
+    "slug",
+    "nse_symbol",
+    "bse_scrip_code",
+    "sector_ids",
+    "hsn_codes",
+    "listing_status",
+    "lei",
+    "wikidata_qid",
+    "website_url",
+    "aliases",
+    "review_status",
+    "evidence_urls"
+  ],
+  "title": "RegistryEntity",
+  "type": "object"
+}

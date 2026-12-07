@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "DataStatus": {
+      "description": "Revision status of a published data row.",
+      "enum": [
+        "final",
+        "provisional",
+        "revised"
+      ],
+      "title": "DataStatus",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/sector_flow_point.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One month of sector-level capital-flow telemetry.",
+  "properties": {
+    "amfi_aum_inr_cr": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Amfi Aum Inr Cr"
+    },
+    "amfi_net_inr_cr": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Amfi Net Inr Cr"
+    },
+    "data_status": {
+      "$ref": "#/$defs/DataStatus"
+    },
+    "fpi_auc_inr_cr": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Fpi Auc Inr Cr"
+    },
+    "fpi_net_inr_cr": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Fpi Net Inr Cr"
+    },
+    "month": {
+      "format": "date",
+      "title": "Month",
+      "type": "string"
+    }
+  },
+  "required": [
+    "month",
+    "fpi_net_inr_cr",
+    "amfi_net_inr_cr",
+    "fpi_auc_inr_cr",
+    "amfi_aum_inr_cr",
+    "data_status"
+  ],
+  "title": "SectorFlowPoint",
+  "type": "object"
+}

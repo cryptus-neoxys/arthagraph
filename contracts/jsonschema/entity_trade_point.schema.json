@@ -1,0 +1,39 @@
+{
+  "$id": "https://arthagraph.dev/schemas/entity_trade_point.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Monthly entity-level trade value point.",
+  "properties": {
+    "export_value_usd_mn": {
+      "title": "Export Value Usd Mn",
+      "type": "number"
+    },
+    "hsn_code": {
+      "pattern": "^\\d{8}$",
+      "title": "Hsn Code",
+      "type": "string"
+    },
+    "import_value_usd_mn": {
+      "title": "Import Value Usd Mn",
+      "type": "number"
+    },
+    "month": {
+      "format": "date",
+      "title": "Month",
+      "type": "string"
+    },
+    "net_balance_usd_mn": {
+      "title": "Net Balance Usd Mn",
+      "type": "number"
+    }
+  },
+  "required": [
+    "month",
+    "hsn_code",
+    "export_value_usd_mn",
+    "import_value_usd_mn",
+    "net_balance_usd_mn"
+  ],
+  "title": "EntityTradePoint",
+  "type": "object"
+}

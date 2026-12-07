@@ -1,0 +1,28 @@
+pre-commit:
+  parallel: true
+  commands:
+    gitleaks:
+      run: gitleaks protect --staged --redact --no-banner
+    ruff-check:
+      glob: "*.py"
+      run: |
+        if [ -f pyproject.toml ]; then uv run ruff check --force-exclude {staged_files}; fi
+    ruff-format:
+      glob: "*.py"
+      run: |
+        if [ -f pyproject.toml ]; then uv run ruff format --check --force-exclude {staged_files}; fi
+    ty-check:
+      glob: "*.py"
+      run: |
+        if [ -f pyproject.toml ]; then uv run ty check; fi
+    biome-check:
+      glob: "*.{ts,tsx,js,mjs,json,jsonc,css}"
+      run: |
+        if [ -f package.json ] && [ -d node_modules ]; then pnpm exec biome check --no-errors-on-unmatched {staged_files}; fi
+    registry-validate:
+      glob: "registry/**/*.{yaml,yml,csv}"
+      run: |
+        if [ -f scripts/validate_registry.py ]; then uv run python scripts/validate_registry.py --strict; fi
+    actionlint:
+      glob: ".github/workflows/*.{yml,yaml}"
+      run: actionlint {staged_files}

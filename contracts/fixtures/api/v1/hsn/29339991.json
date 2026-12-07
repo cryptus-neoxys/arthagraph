@@ -1,0 +1,292 @@
+{
+  "as_of_month": "2026-11-01",
+  "chapter": "29",
+  "coverage_months": 8,
+  "description": "Heterocyclic API intermediates, specified subheading introduced in 2026",
+  "generated_at_utc": "2026-12-01T00:00:00Z",
+  "hs_taxonomy": "itc_hs_2026",
+  "hsn_code": "29339991",
+  "licenses": [
+    "GODL-India"
+  ],
+  "notes": [
+    "Year-on-year unit-price changes are suppressed when the taxonomy or unit code differs from the prior-year period."
+  ],
+  "partners_12m": [
+    {
+      "flow_direction": "export",
+      "partner_iso2": "US",
+      "quantity": 1358092.44,
+      "share_pct": 29.5038,
+      "unit_code": "KGM",
+      "unit_price_usd": 21.821666,
+      "value_usd_mn": 29.63584
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "DE",
+      "quantity": 858547.831,
+      "share_pct": 18.5038,
+      "unit_code": "KGM",
+      "unit_price_usd": 21.648906,
+      "value_usd_mn": 18.586621
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "JP",
+      "quantity": 668477.797,
+      "share_pct": 14.6208,
+      "unit_code": "KGM",
+      "unit_price_usd": 21.969718,
+      "value_usd_mn": 14.686269
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "CN",
+      "quantity": 492833.781,
+      "share_pct": 11.0241,
+      "unit_code": "KGM",
+      "unit_price_usd": 22.468835,
+      "value_usd_mn": 11.073401
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "KR",
+      "quantity": 463122.929,
+      "share_pct": 10.1364,
+      "unit_code": "KGM",
+      "unit_price_usd": 21.984934,
+      "value_usd_mn": 10.181727
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "SG",
+      "quantity": 407530.272,
+      "share_pct": 8.6277,
+      "unit_code": "KGM",
+      "unit_price_usd": 21.26552,
+      "value_usd_mn": 8.666343
+    },
+    {
+      "flow_direction": "export",
+      "partner_iso2": "AE",
+      "quantity": 355581.92,
+      "share_pct": 7.5834,
+      "unit_code": "KGM",
+      "unit_price_usd": 21.422262,
+      "value_usd_mn": 7.617369
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "CN",
+      "quantity": 6783573.263,
+      "share_pct": 49.4758,
+      "unit_code": "KGM",
+      "unit_price_usd": 11.822456,
+      "value_usd_mn": 80.198495
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "US",
+      "quantity": 1774486.697,
+      "share_pct": 13.2757,
+      "unit_code": "KGM",
+      "unit_price_usd": 12.12709,
+      "value_usd_mn": 21.51936
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "DE",
+      "quantity": 1496889.798,
+      "share_pct": 11.1165,
+      "unit_code": "KGM",
+      "unit_price_usd": 12.037879,
+      "value_usd_mn": 18.019379
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "JP",
+      "quantity": 1160144.413,
+      "share_pct": 8.5843,
+      "unit_code": "KGM",
+      "unit_price_usd": 11.994087,
+      "value_usd_mn": 13.914873
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "KR",
+      "quantity": 1062408.078,
+      "share_pct": 7.7289,
+      "unit_code": "KGM",
+      "unit_price_usd": 11.792364,
+      "value_usd_mn": 12.528303
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "SG",
+      "quantity": 750448.335,
+      "share_pct": 5.4977,
+      "unit_code": "KGM",
+      "unit_price_usd": 11.874897,
+      "value_usd_mn": 8.911497
+    },
+    {
+      "flow_direction": "import",
+      "partner_iso2": "AE",
+      "quantity": 608415.138,
+      "share_pct": 4.3211,
+      "unit_code": "KGM",
+      "unit_price_usd": 11.512569,
+      "value_usd_mn": 7.004421
+    }
+  ],
+  "provenance_ids": [
+    "prov:tradestat_meidb:2026-04-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-05-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-06-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-07-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-08-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-09-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-10-01:itc_hs_2026",
+    "prov:tradestat_meidb:2026-11-01:itc_hs_2026"
+  ],
+  "schema_version": "1.0.0",
+  "taxonomy_transitions": [
+    {
+      "change_type": "introduced",
+      "effective_from": "2026-04-01",
+      "from_taxonomy": "itc_hs_2022",
+      "notes": "New 2026 subheading carved out of 29339990; unit remains KGM.",
+      "predecessor_codes": [
+        "29339990"
+      ],
+      "successor_codes": [],
+      "to_taxonomy": "itc_hs_2026",
+      "unit_code_changed": false
+    }
+  ],
+  "timeseries": [
+    {
+      "comparable_yoy": false,
+      "export_quantity": 690600.159,
+      "export_unit_price_usd": 21.419113,
+      "export_value_usd_mn": 14.792043,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 2039131.647,
+      "import_unit_price_usd": 11.914999,
+      "import_value_usd_mn": 24.296251,
+      "month": "2026-04-01",
+      "unit_code": "KGM",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 615309.326,
+      "export_unit_price_usd": 21.937335,
+      "export_value_usd_mn": 13.498247,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 1734584.163,
+      "import_unit_price_usd": 11.824965,
+      "import_value_usd_mn": 20.511397,
+      "month": "2026-05-01",
+      "unit_code": "KGM",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 576192.759,
+      "export_unit_price_usd": 22.192724,
+      "export_value_usd_mn": 12.787287,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 1823609.464,
+      "import_unit_price_usd": 11.722015,
+      "import_value_usd_mn": 21.376377,
+      "month": "2026-06-01",
+      "unit_code": "KGM",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 532103.884,
+      "export_unit_price_usd": 21.685019,
+      "export_value_usd_mn": 11.538683,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 1598983.609,
+      "import_unit_price_usd": 11.978978,
+      "import_value_usd_mn": 19.154189,
+      "month": "2026-07-01",
+      "unit_code": "KGM",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 492183.96,
+      "export_unit_price_usd": 21.928878,
+      "export_value_usd_mn": 10.793042,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 1518441.775,
+      "import_unit_price_usd": 11.71347,
+      "import_value_usd_mn": 17.786222,
+      "month": "2026-08-01",
+      "unit_code": "KGM",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 518030.44,
+      "export_unit_price_usd": 21.702443,
+      "export_value_usd_mn": 11.242526,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 1516120.991,
+      "import_unit_price_usd": 11.92195,
+      "import_value_usd_mn": 18.075119,
+      "month": "2026-09-01",
+      "unit_code": "KGM",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 548824.568,
+      "export_unit_price_usd": 22.430895,
+      "export_value_usd_mn": 12.310626,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 1653528.658,
+      "import_unit_price_usd": 11.96155,
+      "import_value_usd_mn": 19.778765,
+      "month": "2026-10-01",
+      "unit_code": "KGM",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    },
+    {
+      "comparable_yoy": false,
+      "export_quantity": 630941.874,
+      "export_unit_price_usd": 21.372993,
+      "export_value_usd_mn": 13.485116,
+      "hs_taxonomy": "itc_hs_2026",
+      "import_quantity": 1751965.415,
+      "import_unit_price_usd": 12.053895,
+      "import_value_usd_mn": 21.118008,
+      "month": "2026-11-01",
+      "unit_code": "KGM",
+      "yoy_export_pct": null,
+      "yoy_import_pct": null
+    }
+  ],
+  "top_entities": [
+    {
+      "display_name": "Divi's Laboratories",
+      "entity_id": "ent:divis-labs",
+      "isin": "INE361B01024",
+      "primary_sector_id": "sec:pharmaceuticals",
+      "slug": "divis-labs"
+    }
+  ],
+  "unit_code": "KGM"
+}

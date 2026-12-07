@@ -1,0 +1,78 @@
+[project]
+name = "arthagraph"
+version = "0.1.0"
+description = "Open Indian capital-flow and real-trade telemetry engine"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "arthagraph-adapters",
+  "arthagraph-contracts",
+  "arthagraph-pipeline",
+  "arthagraph-scripts",
+  "duckdb>=1.1",
+  "httpx>=0.27",
+  "pydantic>=2.9",
+  "python-calamine>=0.3",
+  "pyyaml>=6.0",
+  "selectolax>=0.3.21",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["contracts/python", "adapters", "pipeline", "scripts"]
+
+[tool.uv.sources]
+arthagraph-contracts = { workspace = true }
+arthagraph-adapters = { workspace = true }
+arthagraph-pipeline = { workspace = true }
+arthagraph-scripts = { workspace = true }
+
+[dependency-groups]
+dev = [
+  "hypothesis>=6.115",
+  "jsonschema>=4.23",
+  "pytest>=8.3",
+  "ruff>=0.8",
+  "ty>=0.0.1",
+]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["contracts/python/tests"]
+addopts = "-ra"
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [
+  ".agents",
+  ".opencode",
+  ".venv",
+  "contracts/fixtures",
+  "dist",
+  "node_modules",
+  "og-gen",
+  "mcp",
+  "web",
+]
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "RUF", "S", "SIM", "UP"]
+ignore = ["S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S311"]
+"contracts/scripts/generate_golden_fixtures.py" = ["S311"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.ty.src]
+include = ["adapters", "contracts/python", "pipeline", "scripts"]
+exclude = ["**/tests/**"]
+
+[tool.ty.environment]
+python-version = "3.12"

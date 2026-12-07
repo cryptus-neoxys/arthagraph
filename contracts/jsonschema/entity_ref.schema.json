@@ -1,0 +1,41 @@
+{
+  "$id": "https://arthagraph.dev/schemas/entity_ref.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Compact entity reference embedded in slices and search data.",
+  "properties": {
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "entity_id": {
+      "pattern": "^ent:[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Entity Id",
+      "type": "string"
+    },
+    "isin": {
+      "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$",
+      "title": "Isin",
+      "type": "string"
+    },
+    "primary_sector_id": {
+      "pattern": "^sec:[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Primary Sector Id",
+      "type": "string"
+    },
+    "slug": {
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Slug",
+      "type": "string"
+    }
+  },
+  "required": [
+    "entity_id",
+    "display_name",
+    "isin",
+    "slug",
+    "primary_sector_id"
+  ],
+  "title": "EntityRef",
+  "type": "object"
+}

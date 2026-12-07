@@ -1,0 +1,56 @@
+# scripts/
+
+Repository bootstrap and registry tooling. These scripts are run by humans, CI, and fresh worktrees.
+
+## Ownership
+
+Bootstrap files are Step 0-owned and shared by every worktree. `wt/registry-rosetta` owns registry tooling such as `ai_draft_pr.py`. Do not edit adapters, pipeline, web, contracts, or root lockfiles. Changes to `scripts/bootstrap_infra.sh` affect every worktree, so keep them backward compatible.
+
+## Bootstrap
+
+- `scripts/bootstrap_infra.sh` defaults to `--local-only`. Cloud resources are provisioned only with an explicit `--cloud-only` or `--all`.
+- Support `--dry-run` for every mutating cloud action. Print the command without executing it.
+- Support `--force` only for regenerating local config files. Never force-delete remote resources.
+- The script is idempotent. Check for an existing repo, bucket, dataset, label, or issue before creating it.
+- Do not seed duplicate issues. Compare titles before creating.
+- Keep the local install path macOS and Linux friendly. Do not assume Homebrew everywhere.
+
+## Secrets
+
+- Never hardcode tokens. Read them from `.env` or the environment.
+- Never echo secret values, not even partially. Do not pass tokens as command-line arguments where process lists can see them.
+- Pipe secrets to `gh secret set` through stdin.
+- Never commit `.env`, `.env.*` (except `.env.example`), or generated credential files.
+- `scripts/setup-worktree.sh` may symlink the main checkout's `.env` into a worktree. It must never copy, print, or commit it.
+- Gitleaks runs in pre-commit and CI. Do not add allowlists for real credentials.
+
+## Registry Tooling
+
+- `scripts/validate_registry.py --strict` is the gate. It rejects `ai_draft_needs_human_review` and malformed ISIN, HSN, sector, or evidence fields.
+- Do not add a bypass flag, environment escape, or silent downgrade to the validator.
+- Validation errors must name the file, row, and field.
+- Keep the validator deterministic and offline. No network lookups during validation.
+
+## Shell Standards
+
+- Use `#!/usr/bin/env bash` and `set -euo pipefail`.
+- Quote variables. Prefer arrays over string splitting.
+- Run `bash -n script.sh` before handoff. Run `shellcheck` when installed.
+- Do not pipe remote content into a shell. Download, inspect, then execute.
+- Do not run destructive commands outside a declared build or temp directory.
+- No live database servers, no long-running daemons, and no scheduled portal crawls.
+- Live portal probes stay single-request and manual.
+
+## Commands
+
+```bash
+bash -n scripts/bootstrap_infra.sh
+bash -n scripts/setup-worktree.sh
+uv run python scripts/validate_registry.py --strict
+uv run ruff check scripts
+uv run ty check
+```
+
+## Handoff
+
+Report the script changed, flags added, dry-run output, idempotency check, and validation output. Call out any behavior that changes a fresh worktree setup or a cloud resource.

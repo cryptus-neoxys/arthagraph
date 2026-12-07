@@ -1,0 +1,139 @@
+{
+  "$defs": {
+    "DataStatus": {
+      "description": "Revision status of a published data row.",
+      "enum": [
+        "final",
+        "provisional",
+        "revised"
+      ],
+      "title": "DataStatus",
+      "type": "string"
+    },
+    "FlowDirection": {
+      "description": "Direction of a trade flow.",
+      "enum": [
+        "export",
+        "import"
+      ],
+      "title": "FlowDirection",
+      "type": "string"
+    },
+    "HsTaxonomy": {
+      "description": "Published ITC-HS classification edition.",
+      "enum": [
+        "itc_hs_2017",
+        "itc_hs_2022",
+        "itc_hs_2026"
+      ],
+      "title": "HsTaxonomy",
+      "type": "string"
+    },
+    "UnitCode": {
+      "description": "TradeStat unit of quantity.",
+      "enum": [
+        "KGM",
+        "NOS",
+        "LTR",
+        "MTR",
+        "SQM",
+        "GRM",
+        "TNE",
+        "DOZ",
+        "SET",
+        "UNT",
+        "MLT"
+      ],
+      "title": "UnitCode",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/fact_trade_hsn.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Partner-level monthly HS trade fact from MoCI TradeStat.",
+  "properties": {
+    "_provenance_id": {
+      "pattern": "^prov:[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Provenance Id",
+      "type": "string"
+    },
+    "data_status": {
+      "$ref": "#/$defs/DataStatus"
+    },
+    "flow_direction": {
+      "$ref": "#/$defs/FlowDirection"
+    },
+    "hs_taxonomy": {
+      "$ref": "#/$defs/HsTaxonomy"
+    },
+    "hsn_code": {
+      "pattern": "^\\d{8}$",
+      "title": "Hsn Code",
+      "type": "string"
+    },
+    "implied_unit_price_usd": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Implied Unit Price Usd"
+    },
+    "partner_iso2": {
+      "pattern": "^[A-Z]{2}$",
+      "title": "Partner Iso2",
+      "type": "string"
+    },
+    "period_month": {
+      "format": "date",
+      "title": "Period Month",
+      "type": "string"
+    },
+    "quantity": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Quantity"
+    },
+    "unit_code": {
+      "$ref": "#/$defs/UnitCode"
+    },
+    "value_inr_cr": {
+      "minimum": 0,
+      "title": "Value Inr Cr",
+      "type": "number"
+    },
+    "value_usd_mn": {
+      "minimum": 0,
+      "title": "Value Usd Mn",
+      "type": "number"
+    }
+  },
+  "required": [
+    "period_month",
+    "flow_direction",
+    "hs_taxonomy",
+    "hsn_code",
+    "partner_iso2",
+    "value_usd_mn",
+    "value_inr_cr",
+    "quantity",
+    "unit_code",
+    "implied_unit_price_usd",
+    "data_status",
+    "_provenance_id"
+  ],
+  "title": "FactTradeHsn",
+  "type": "object"
+}

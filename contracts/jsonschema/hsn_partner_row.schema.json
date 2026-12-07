@@ -1,0 +1,89 @@
+{
+  "$defs": {
+    "FlowDirection": {
+      "description": "Direction of a trade flow.",
+      "enum": [
+        "export",
+        "import"
+      ],
+      "title": "FlowDirection",
+      "type": "string"
+    },
+    "UnitCode": {
+      "description": "TradeStat unit of quantity.",
+      "enum": [
+        "KGM",
+        "NOS",
+        "LTR",
+        "MTR",
+        "SQM",
+        "GRM",
+        "TNE",
+        "DOZ",
+        "SET",
+        "UNT",
+        "MLT"
+      ],
+      "title": "UnitCode",
+      "type": "string"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/hsn_partner_row.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Partner-country breakdown for an HS code.",
+  "properties": {
+    "flow_direction": {
+      "$ref": "#/$defs/FlowDirection"
+    },
+    "partner_iso2": {
+      "pattern": "^[A-Z]{2}$",
+      "title": "Partner Iso2",
+      "type": "string"
+    },
+    "quantity": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Quantity"
+    },
+    "share_pct": {
+      "title": "Share Pct",
+      "type": "number"
+    },
+    "unit_code": {
+      "$ref": "#/$defs/UnitCode"
+    },
+    "unit_price_usd": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Unit Price Usd"
+    },
+    "value_usd_mn": {
+      "title": "Value Usd Mn",
+      "type": "number"
+    }
+  },
+  "required": [
+    "partner_iso2",
+    "flow_direction",
+    "value_usd_mn",
+    "share_pct",
+    "quantity",
+    "unit_code",
+    "unit_price_usd"
+  ],
+  "title": "HsnPartnerRow",
+  "type": "object"
+}

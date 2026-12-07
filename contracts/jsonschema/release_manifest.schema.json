@@ -1,0 +1,230 @@
+{
+  "$defs": {
+    "LicenseId": {
+      "description": "License identifiers permitted by the ArthaGraph data policy.",
+      "enum": [
+        "GODL-India",
+        "Upstream-Attributed-NonCommercial-Research"
+      ],
+      "title": "LicenseId",
+      "type": "string"
+    },
+    "ReconciliationCheck": {
+      "additionalProperties": false,
+      "description": "Published-versus-computed reconciliation outcome.",
+      "properties": {
+        "computed_total_usd_mn": {
+          "title": "Computed Total Usd Mn",
+          "type": "number"
+        },
+        "dataset": {
+          "title": "Dataset",
+          "type": "string"
+        },
+        "delta_pct": {
+          "title": "Delta Pct",
+          "type": "number"
+        },
+        "published_total_usd_mn": {
+          "title": "Published Total Usd Mn",
+          "type": "number"
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "warn",
+            "fail"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dataset",
+        "published_total_usd_mn",
+        "computed_total_usd_mn",
+        "delta_pct",
+        "status"
+      ],
+      "title": "ReconciliationCheck",
+      "type": "object"
+    },
+    "ReleaseCoverage": {
+      "additionalProperties": false,
+      "description": "Month coverage declared by a release.",
+      "properties": {
+        "end_month": {
+          "format": "date",
+          "title": "End Month",
+          "type": "string"
+        },
+        "month_count": {
+          "minimum": 0,
+          "title": "Month Count",
+          "type": "integer"
+        },
+        "source_ids": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 3,
+            "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "start_month": {
+          "format": "date",
+          "title": "Start Month",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start_month",
+        "end_month",
+        "month_count",
+        "source_ids"
+      ],
+      "title": "ReleaseCoverage",
+      "type": "object"
+    },
+    "ReleaseFile": {
+      "additionalProperties": false,
+      "description": "One file listed in a release manifest.",
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "gzip_bytes": {
+          "minimum": 0,
+          "title": "Gzip Bytes",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "records": {
+          "minimum": 0,
+          "title": "Records",
+          "type": "integer"
+        },
+        "schema_name": {
+          "title": "Schema Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes",
+        "gzip_bytes",
+        "schema_name",
+        "records"
+      ],
+      "title": "ReleaseFile",
+      "type": "object"
+    }
+  },
+  "$id": "https://arthagraph.dev/schemas/release_manifest.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Top-level manifest for one deterministic data release.",
+  "properties": {
+    "api_base_path": {
+      "const": "/api/v1",
+      "title": "Api Base Path",
+      "type": "string"
+    },
+    "checksum_algorithm": {
+      "const": "sha256",
+      "title": "Checksum Algorithm",
+      "type": "string"
+    },
+    "coverage": {
+      "$ref": "#/$defs/ReleaseCoverage"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/ReleaseFile"
+      },
+      "title": "Files",
+      "type": "array"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "title": "Generated At Utc",
+      "type": "string"
+    },
+    "licenses": {
+      "items": {
+        "$ref": "#/$defs/LicenseId"
+      },
+      "title": "Licenses",
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "pipeline_git_sha": {
+      "pattern": "^[a-f0-9]{40}$",
+      "title": "Pipeline Git Sha",
+      "type": "string"
+    },
+    "reconciliation": {
+      "items": {
+        "$ref": "#/$defs/ReconciliationCheck"
+      },
+      "title": "Reconciliation",
+      "type": "array"
+    },
+    "release_id": {
+      "pattern": "^rel-\\d{4}-\\d{2}-\\d{2}-[a-f0-9]{8}$",
+      "title": "Release Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "snapshot_date": {
+      "format": "date",
+      "title": "Snapshot Date",
+      "type": "string"
+    },
+    "total_gzip_bytes": {
+      "minimum": 0,
+      "title": "Total Gzip Bytes",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "release_id",
+    "snapshot_date",
+    "generated_at_utc",
+    "pipeline_git_sha",
+    "api_base_path",
+    "coverage",
+    "files",
+    "reconciliation",
+    "licenses",
+    "checksum_algorithm",
+    "total_gzip_bytes",
+    "notes"
+  ],
+  "title": "ReleaseManifest",
+  "type": "object"
+}

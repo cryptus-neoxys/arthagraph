@@ -1,0 +1,11 @@
+packages:
+  - contracts/ts
+  - web
+  - og-gen
+  - mcp
+
+onlyBuiltDependencies:
+  - esbuild
+  - lefthook
+  - sharp
+  - workerd
