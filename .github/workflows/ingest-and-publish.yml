@@ -1,0 +1,269 @@
+name: Ingest and publish
+
+on:
+  schedule:
+    # NSDL fortnightly releases: 2nd and 17th.
+    - cron: "30 3 2,17 * *"
+    # AMFI monthly release.
+    - cron: "30 3 12 * *"
+    # MoCI TradeStat monthly release.
+    - cron: "30 3 20 * *"
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: Upstream source set to ingest
+        type: choice
+        options:
+          - all
+          - nsdl_fpi
+          - amfi_monthly
+          - tradestat_meidb
+        default: all
+      snapshot:
+        description: Snapshot date (YYYY-MM-DD); defaults to today in UTC
+        type: string
+        required: false
+      publish:
+        description: Publish to R2, Cloudflare, Hugging Face, and GitHub Releases
+        type: boolean
+        default: true
+  repository_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest-and-publish
+  cancel-in-progress: false
+
+env:
+  HF_DATASET_REPO: ${{ vars.HF_DATASET_REPO || 'cryptus-neoxys/arthagraph-india' }}
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      snapshot: ${{ steps.plan.outputs.snapshot }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: true
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: uv sync --frozen
+      - run: pnpm install --frozen-lockfile
+
+      - name: Resolve ingest plan
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SOURCES: ${{ github.event.inputs.sources || '' }}
+          PAYLOAD_SOURCES: ${{ github.event.client_payload.sources || '' }}
+          INPUT_SNAPSHOT: ${{ github.event.inputs.snapshot || '' }}
+          PAYLOAD_SNAPSHOT: ${{ github.event.client_payload.snapshot || '' }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            sources="${INPUT_SOURCES:-all}"
+          elif [[ "$EVENT_NAME" == "repository_dispatch" ]]; then
+            sources="${PAYLOAD_SOURCES:-all}"
+          else
+            day="$(date -u +%d)"
+            case "$day" in
+              02|17) sources="nsdl_fpi" ;;
+              12) sources="amfi_monthly" ;;
+              20) sources="tradestat_meidb" ;;
+              *) echo "::error::Unexpected schedule day ${day}"; exit 1 ;;
+            esac
+          fi
+          if [[ ! "$sources" =~ ^(all|nsdl_fpi|amfi_monthly|tradestat_meidb)(,(nsdl_fpi|amfi_monthly|tradestat_meidb))*$ ]]; then
+            echo "::error::sources must be all or a comma-separated subset of nsdl_fpi, amfi_monthly, tradestat_meidb"
+            exit 1
+          fi
+          snapshot="${INPUT_SNAPSHOT:-${PAYLOAD_SNAPSHOT:-$(date -u +%F)}}"
+          if [[ ! "$snapshot" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+            echo "::error::snapshot must be YYYY-MM-DD"
+            exit 1
+          fi
+          echo "sources=$sources" >> "$GITHUB_OUTPUT"
+          echo "snapshot=$snapshot" >> "$GITHUB_OUTPUT"
+
+      - name: Polite upstream fetch
+        env:
+          SOURCES: ${{ steps.plan.outputs.sources }}
+          SNAPSHOT: ${{ steps.plan.outputs.snapshot }}
+        run: |
+          set -euo pipefail
+          want() {
+            case ",${SOURCES}," in
+              *",$1,"*) return 0 ;;
+              *) return 1 ;;
+            esac
+          }
+          if want all || want nsdl_fpi; then
+            uv run python -m adapters.nsdl_fpi.fetch --out-dir raw_cache/nsdl_fpi
+          fi
+          if want all || want amfi_monthly; then
+            uv run python -m adapters.amfi_monthly.fetch --out-dir raw_cache/amfi_monthly
+          fi
+          if want all || want tradestat_meidb; then
+            start="$(date -u -d "${SNAPSHOT} -1 month" +%Y-%m-01)"
+            end="$(date -u -d "${SNAPSHOT}" +%Y-%m-%d)"
+            uv run python -m adapters.tradestat_meidb.fetch \
+              --start "$start" --end "$end" --out-dir raw_cache/tradestat_meidb
+          fi
+
+      - name: Build deterministic Gold and slices
+        env:
+          SNAPSHOT: ${{ steps.plan.outputs.snapshot }}
+        run: uv run arthagraph build --out-dir dist-data --snapshot "$SNAPSHOT"
+
+      - name: Fail before prod on upstream drift
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARTHAGRAPH_SNAPSHOT: ${{ steps.plan.outputs.snapshot }}
+        run: |
+          set -euo pipefail
+          report="dist-data/drift_report.json"
+          if [[ ! -f "$report" && -f drift_report.json ]]; then
+            report="drift_report.json"
+          fi
+          uv run python .github/scripts/check_drift.py --report "$report"
+
+      - name: Generate OG cards
+        run: |
+          pnpm --filter @arthagraph/contracts build
+          pnpm --filter og-gen build
+          pnpm --filter og-gen generate --input dist-data/api/v1 --out web/public/og
+
+      - name: Build the static Astro site
+        run: pnpm --filter web build
+
+      - name: Write release notes
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          uv run python .github/scripts/release_notes.py \
+            --manifest dist-data/api/v1/releases/latest.json \
+            --out RELEASE_NOTES.md \
+            --repo "$GITHUB_REPOSITORY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arthagraph-publish
+          path: |
+            dist-data
+            web/dist
+            RELEASE_NOTES.md
+          retention-days: 7
+
+  publish:
+    name: publish
+    needs: build
+    if: ${{ (github.event_name != 'workflow_dispatch' || github.event.inputs.publish == 'true') && (github.event_name != 'repository_dispatch' || github.event.client_payload.publish != false) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production
+      url: https://arthagraph.dev
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/download-artifact@v4
+        with:
+          name: arthagraph-publish
+      - run: pnpm install --frozen-lockfile
+
+      - name: Verify AWS CLI
+        run: aws --version
+
+      - name: Sync Parquet, SQLite, diffs, and slices to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${R2_BUCKET_NAME:-}" ]]; then
+            echo "::error::vars.R2_BUCKET_NAME is not configured"
+            exit 1
+          fi
+          if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+            echo "::error::secrets.CLOUDFLARE_ACCOUNT_ID is not configured"
+            exit 1
+          fi
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          sync_dir() {
+            local source="$1"
+            local destination="$2"
+            if [[ -d "$source" ]]; then
+              aws s3 sync "$source" "s3://${R2_BUCKET_NAME}/${destination}" \
+                --endpoint-url "$endpoint" --only-show-errors
+            fi
+          }
+          sync_dir dist-data/api/v1 v1
+          sync_dir dist-data/parquet v1/parquet
+          sync_dir dist-data/sqlite v1/sqlite
+          sync_dir dist-data/diffs v1/diffs
+
+      - name: Deploy Astro static site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy
+
+      - name: Install Hugging Face CLI
+        run: |
+          uv tool install "huggingface_hub>=1,<2"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Mirror Gold Parquet to Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          SNAPSHOT: ${{ needs.build.outputs.snapshot }}
+        run: |
+          set -euo pipefail
+          first_parquet="$(find dist-data -type f -name '*.parquet' -print -quit)"
+          if [[ -z "$first_parquet" ]]; then
+            echo "::error::no Gold Parquet files were built"
+            exit 1
+          fi
+          hf upload "$HF_DATASET_REPO" dist-data gold \
+            --repo-type dataset \
+            --include "**/*.parquet" \
+            --commit-message "Gold Parquet snapshot ${SNAPSHOT}"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SNAPSHOT: ${{ needs.build.outputs.snapshot }}
+        run: |
+          set -euo pipefail
+          tag="v${SNAPSHOT}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "ArthaGraph ${SNAPSHOT}" --notes-file RELEASE_NOTES.md
+            gh release upload "$tag" dist-data/api/v1/releases/latest.json --clobber
+          else
+            gh release create "$tag" \
+              --title "ArthaGraph ${SNAPSHOT}" \
+              --notes-file RELEASE_NOTES.md \
+              dist-data/api/v1/releases/latest.json
+          fi

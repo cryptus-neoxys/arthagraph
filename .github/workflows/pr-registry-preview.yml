@@ -1,0 +1,84 @@
+name: Registry preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "registry/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: registry-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+
+      - name: Validate registry strictly
+        id: validate
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          uv run python scripts/validate_registry.py --strict 2>&1 | tee validation.txt
+
+      - name: Build registry preview
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          uv run python .github/scripts/registry_preview.py \
+            --base "$BASE_SHA" \
+            --head "$HEAD_SHA" \
+            --validation validation.txt \
+            --out registry-preview.md
+
+      - name: Add preview to job summary
+        run: cat registry-preview.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post or update pull request comment
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const marker = "<!-- arthagraph-registry-preview -->";
+            const body = fs.readFileSync("registry-preview.md", "utf8");
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find((comment) => comment.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Fail when the strict registry gate failed
+        if: steps.validate.outcome == 'failure'
+        run: |
+          echo "::error::validate_registry.py --strict failed; see the preview comment and validation.txt"
+          exit 1

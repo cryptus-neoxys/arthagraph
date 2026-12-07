@@ -1,59 +1,146 @@
 # ArthaGraph
 
-Open, reproducible telemetry for Indian capital flows and real trade. ArthaGraph
-turns public NSDL FPI, AMFI, and MoCI TradeStat releases into deterministic Parquet
-Gold and precompiled JSON slices that a static Astro site, build-time OG cards, and
-a read-only MCP server can consume without a runtime database.
+Open telemetry for Indian capital flows and real trade. ArthaGraph compiles
+official NSDL FPI, AMFI monthly, and MoCI TradeStat releases into deterministic
+Parquet Gold and static JSON slices. A static Astro site, build-time OG cards,
+and a read-only MCP server consume the same release. There is no API key, no
+database, and no request-time server.
 
-## Status
+**30-second tour:** pick a sector, compare foreign portfolio flows with domestic
+mutual-fund flows for the same month, then follow the mapped companies and HSN
+codes into customs trade. Every response carries its snapshot, license, and
+source URL.
 
-Step 0 freezes the cross-language contracts, golden fixtures, and monorepo
-scaffolding. Adapters, registry mappings, the DuckDB pipeline, the consumer site,
-OG generation, MCP tools, and CI land in Wave 1 worktrees.
+## Divergence cards
 
-## Layout
+![Chemical sector divergence card](web/public/og/divergence-chemicals.png)
 
-| Path | Purpose |
+<!-- og-gen writes 1200x630 PNG cards to web/public/og/ during the release build. -->
+
+The card shows six months of FPI net flows against AMFI domestic net flows in
+INR crore. `absorption_ratio` says how many rupees of domestic inflow arrived for
+every rupee of FPI outflow, and the direction field tells you which side moved
+first.
+
+## Live release
+
+All published artifacts share one static prefix:
+
+```text
+https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1
+```
+
+Every file is listed in `releases/latest.json` with its SHA-256, byte size, gzip
+size, schema name, record count, and license.
+
+### DuckDB
+
+```sql
+INSTALL httpfs; LOAD httpfs;
+SELECT canonical_name, as_of_month, metrics.entity_count
+FROM read_json_auto('https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1/sectors/chemicals.json');
+```
+
+### Python
+
+```python
+import json, urllib.request
+
+url = "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1/releases/latest.json"
+print(json.load(urllib.request.urlopen(url))["release_id"])
+```
+
+### curl
+
+```bash
+BASE=https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1
+curl -s "$BASE/releases/latest.json" | jq -r '.release_id, .snapshot_date'
+curl -s "$BASE/divergence/chemicals.json" | jq '{headline, fpi_net_inr_cr, domestic_net_inr_cr}'
+```
+
+### MCP
+
+```json
+{"mcpServers": {
+  "arthagraph": {"command": "npx", "args": ["-y", "@arthagraph/mcp"]}
+}}
+```
+
+The server reads the same release over HTTPS. It exposes `search_indian_economy`,
+`get_sector_flows`, `get_entity_telemetry`, `get_trade_hsn`, and
+`get_latest_divergences`. See [mcp/README.md](mcp/README.md) for the full tool
+surface and configuration.
+
+## What is inside
+
+| Artifact | Contents |
 | --- | --- |
-| `contracts/` | Frozen Pydantic models, JSON Schemas, TypeScript types, golden fixtures |
-| `adapters/` | One government-portal adapter per subfolder |
-| `registry/` | Human-verified sector, entity, and HSN mappings |
-| `pipeline/` | Deterministic DuckDB and Parquet build |
-| `web/` | Static Astro consumer site |
-| `og-gen/` | Build-time 1200x630 social cards |
-| `mcp/` | Read-only stdio MCP server |
-| `scripts/` | Bootstrap and repository maintenance tooling |
+| `releases/latest.json` | Release manifest with checksums and coverage |
+| `search-index.json` | Sectors, listed companies, and HSN codes |
+| `sectors/<slug>.json` | FPI and AMFI flows, metrics, top entities, divergence card |
+| `entities/<ISIN>.json` | Registry identity, verified HSN exposures, trade telemetry |
+| `hsn/<code>.json` | Export/import values, quantities, unit prices, partner rows |
+| `divergence/<slug>.json` | FPI-versus-domestic card with monthly series |
+| Parquet Gold | ZSTD-compressed facts sorted by `(period_date, primary_id)` |
+| SQLite and diffs | Offline query copy and release-to-release changes |
 
-DuckDB-WASM is limited to `web/src/pages/explore.astro` and
-`web/src/components/explore/`. Everything else ships precompiled JSON.
+Facts contain no wall-clock timestamps or random identifiers. Identical inputs
+produce identical bytes and identical SHA-256 hashes.
 
-## Commands
+## Licenses
+
+| Layer | License | Applies to |
+| --- | --- | --- |
+| Code | `Apache-2.0` | Adapters, pipeline, web, OG generator, MCP server |
+| Registry | `ODbL-1.0` | Human-verified sector, entity, and HSN mappings |
+| TradeStat data | `GODL-India` | MoCI export/import facts and partner rows |
+| NSDL and AMFI data | `Upstream-Attributed-NonCommercial-Research` | FPI flows, AUC, AMFI flows, and AUM |
+
+TradeStat and NSDL/AMFI releases remain subject to their upstream terms. Keep
+the source URL and license tag with any redistribution.
+
+## Add a mapping in 5 minutes
+
+Finance analysts can add one company-to-HSN exposure without writing code. Open
+the structured issue form, name the public evidence URL, and the bot opens a
+draft YAML pull request for human review:
+
+**[Map a company to an HSN code](https://github.com/cryptus-neoxys/arthagraph/issues/new?template=map-company-hsn.yml)**
+
+The full analyst walkthrough is in [CONTRIBUTING.md](CONTRIBUTING.md#track-1-yaml-analysts-15-minutes).
+
+## Citation
+
+If you use a release in research or an article, cite the snapshot:
+
+```bibtex
+@misc{arthagraph2026,
+  title        = {ArthaGraph: Open Indian capital-flow and real-trade telemetry},
+  author       = {{ArthaGraph contributors}},
+  year         = {2026},
+  howpublished = {\url{https://github.com/cryptus-neoxys/arthagraph}},
+  note         = {Snapshot 2026-11-30; static release at
+                  https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1}
+}
+```
+
+## Development
 
 ```bash
 uv sync
 uv run pytest
 uv run ruff check .
 pnpm install
+pnpm --filter mcp test && pnpm --filter mcp build
 pnpm --filter web build
-pnpm --filter mcp build
 ```
 
-Regenerate the frozen schemas and fixtures:
-
-```bash
-uv run python contracts/scripts/export_schemas.py
-uv run python contracts/scripts/generate_golden_fixtures.py
-```
-
-Run the full local gate with `just check`.
+Run the full local gate with `just check`. Regenerate frozen contracts with
+`uv run python contracts/scripts/export_schemas.py` and
+`uv run python contracts/scripts/generate_golden_fixtures.py`.
 
 ## Scope
 
-No NSE/BSE price or index redistribution, no IEPF or citizen PII, no live database
-servers, and no runtime WASM OG workers. See `AGENTS.md` for the full invariants and
-the per-worktree ownership map.
-
-## Licenses
-
-TradeStat-derived rows carry `GODL-India`. NSDL and AMFI-derived rows carry
-`Upstream-Attributed-NonCommercial-Research`. The registry is human-verified.
+No NSE/BSE price or index redistribution, no IEPF or citizen PII, no live
+database servers at runtime, and no runtime WASM OG workers. See
+[AGENTS.md](AGENTS.md) for the data invariants and the worktree ownership map.
