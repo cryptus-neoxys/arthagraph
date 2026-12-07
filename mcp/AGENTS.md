@@ -1,6 +1,7 @@
 # mcp/
 
-Read-only MCP server for ArthaGraph data. The first transport is stdio.
+Read-only stdio MCP server for ArthaGraph data. It is published as
+`@arthagraph/mcp` and runs via `npx -y @arthagraph/mcp`.
 
 ## Ownership
 
@@ -8,42 +9,62 @@ Read-only MCP server for ArthaGraph data. The first transport is stdio.
 
 ## Data Access
 
-- Serve prebuilt static JSON slices and Parquet metadata from `dist-data/` or bundled fixtures.
-- No live database, no query server, no DuckDB daemon, and no upstream portal calls at tool runtime.
-- If a deployment needs remote reads, use published static HTTPS artifacts with range requests. Do not add a database dependency.
+- Read precompiled static JSON slices from `ARTHAGRAPH_DATA_URL`, default
+  `https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1`.
+- No live database, no query server, no DuckDB daemon, no API key, and no
+  upstream portal calls at tool runtime.
+- Successful slices are cached in memory and in the OS temp directory
+  (`ARTHAGRAPH_CACHE_DIR`, default `arthagraph-mcp-cache`). Missing slices and
+  errors are never cached.
 - Load data lazily per tool call and keep memory bounded.
-- Return the snapshot, license, and source URL with every data response.
+- Return the release snapshot, license, and source URL with every data response.
 
 ## Server
 
-- Implement stdio first. HTTP transport comes only after the stdio tool surface is stable.
+- stdio is the only transport.
 - Reserve stdout for JSON-RPC. Send logs and diagnostics to stderr only.
 - Never print banners, progress bars, or debug output to stdout.
 - Handle SIGINT and SIGTERM by closing cleanly.
-- Keep startup fast. Do not scan the entire dataset to answer a tool list request.
+- Keep startup fast. Tool listing never touches the network.
 
 ## Tools
 
-- Tool names use snake_case with the `arthagraph_` prefix, for example `arthagraph_get_trade_flows` and `arthagraph_search_entities`.
-- Every tool has a description that states what it returns, the snapshot it reads, and its license.
-- Input schemas are explicit and validated. Reject unknown fields rather than ignoring them.
-- Support pagination with a bounded page size. Never return an unbounded table.
-- Output schemas are stable and typed. Do not return raw DuckDB rows with internal columns.
-- Read-only means no tool mutates data, registry, or files.
+The published v1 surface uses exactly these five snake_case names:
+
+- `search_indian_economy`
+- `get_sector_flows`
+- `get_entity_telemetry`
+- `get_trade_hsn`
+- `get_latest_divergences`
+
+The historical `arthagraph_` prefix convention is superseded for this surface;
+the package name already namespaces the server. New tools should still use
+snake_case and an action-oriented name.
+
+Every tool has a description that states what it returns, the release it reads,
+and its license. Input schemas are explicit and strict; unknown fields are
+rejected. Search, sector, entity, and HSN history are bounded by a maximum page
+or month window.
+
+Responses use one envelope: `snapshot`, `license`, `source_url`, and `data`.
+`get_trade_hsn` defaults `partner_iso2` to `WL`, a world aggregate computed from
+the published partner rows, because India total rows never enter partner facts.
 
 ## Errors
 
 - Return structured errors: `code`, `message`, and an optional `details` object.
-- Use stable codes such as `INVALID_INPUT`, `NOT_FOUND`, `DATA_UNAVAILABLE`, and `INTERNAL`.
+- Stable codes: `INVALID_INPUT`, `NOT_FOUND`, `DATA_UNAVAILABLE`, `INTERNAL`.
 - Never expose stack traces, filesystem paths, environment variables, or tokens.
-- A missing slice is `DATA_UNAVAILABLE`, not an empty result.
+- A missing slice is `DATA_UNAVAILABLE` or `NOT_FOUND`, never an empty result.
 
 ## Testing
 
-- Unit tests run against fixtures in `mcp/test/fixtures/` or `contracts/fixtures/`.
-- No live portal calls and no network access in tests.
-- Cover tool discovery, schema validation, pagination bounds, error codes, and license metadata.
-- Snapshot-test the JSON-RPC responses where practical.
+- Unit tests run against `contracts/fixtures/api/v1` through an injected fetch
+  mock. No live portal or public CDN calls.
+- The stdio smoke test starts a loopback fixture server and spawns the built CLI.
+  Loopback is the only socket used in the suite.
+- Coverage includes tool discovery, strict input validation, pagination bounds,
+  structured error codes, license metadata, caching, and SIGTERM shutdown.
 
 ## Commands
 
@@ -56,4 +77,6 @@ pnpm exec biome check mcp
 
 ## Handoff
 
-Report tools added or changed, input and output schemas, fixture coverage, and the stdio smoke test. Flag any tool that needs a pipeline slice instead of reading a file directly.
+Report tools added or changed, input and output schemas, fixture coverage, and
+the stdio smoke test. Flag any tool that needs a pipeline slice instead of
+reading a file directly.
