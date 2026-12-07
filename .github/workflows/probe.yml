@@ -22,4 +22,11 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen
       - name: One polite request per upstream portal
-        run: just probe
+        run: |
+          set -u
+          rc=0
+          for mod in adapters.nsdl_fpi.fetch adapters.amfi_monthly.fetch adapters.tradestat_meidb.fetch; do
+            echo "=== PROBE: ${mod} ==="
+            uv run python -m "${mod}" --probe || rc=1
+          done
+          exit "$rc"
