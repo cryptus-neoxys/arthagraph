@@ -63,6 +63,8 @@ jobs:
         run: pnpm --filter @arthagraph/contracts build
       - name: MCP tests and build
         run: pnpm --filter mcp test && pnpm --filter mcp build
+      - name: Web tests
+        run: pnpm --filter web test
       - name: Astro build
         run: pnpm --filter web build
 
