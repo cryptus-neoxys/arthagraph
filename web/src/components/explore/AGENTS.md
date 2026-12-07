@@ -43,9 +43,13 @@ Do not edit `web/` core files, `contracts/`, or pipeline code from this worktree
 pnpm --filter web build
 pnpm --filter web exec astro check
 rg -n "duckdb" web/src --glob '!**/components/explore/**' --glob '!**/pages/explore.astro'
+find web/dist -name '*.wasm'   # must print nothing
+find web/dist -type f -size +24M   # must print nothing
 ```
 
-The search must return no DuckDB-WASM import outside the allowed files. Test range requests in a browser with the network panel and confirm `206 Partial Content` responses.
+The search must return no DuckDB-WASM import outside the allowed files. Test range
+requests in a browser with the network panel and confirm `206 Partial Content`
+responses.
 
 ## Handoff
 
@@ -62,7 +66,18 @@ Report the Parquet files queried, columns projected, range request behavior, bun
 - `engine.ts` is the only module that imports `@duckdb/duckdb-wasm`. It registers
   every yearly Parquet object as an HTTP file with direct range reads, unions
   them into the logical `fact_trade_hsn`, `fact_institutional_flows`, and
-  `meta_provenance` views, and terminates on `pagehide`.
+  `meta_provenance` views, and terminates on `pagehide`. The WASM binary is
+  resolved at runtime from `DUCKDB_MVP_WASM_URL`: R2 in production, or the
+  dev-only `/wasm/duckdb-mvp.wasm` route when no `PUBLIC_DUCKDB_WASM_BASE_URL`
+  override is set. Never import the binary with `?url`; Vite would emit a 39 MiB
+  copy into `web/dist/_astro/`.
+- `vite-duckdb-wasm-dev.mjs` is the dev-only Vite middleware that streams the
+  pinned MVP binary from `node_modules`, including range requests.
+  `web/astro.config.mjs` registers it. `web/public/.assetsignore` blocks
+  `**/*.wasm` from static-asset upload as defense-in-depth; the publish workflow
+  restores that dotfile into the downloaded artifact before `wrangler deploy`.
+  `just web-build`, CI, and the publish workflow fail if any `.wasm` file or any
+  file above 24 MiB reaches `web/dist/`.
 - `url-state.ts` stores gzip-compressed, base64url-encoded SQL in `?sql=`.
 - `workbench.ts` owns the DOM, presets, exports, URL sync, and DuckDB CLI
   command. Result rows render up to 200 rows; exports capture up to 10,000.

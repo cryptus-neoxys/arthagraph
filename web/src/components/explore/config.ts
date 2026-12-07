@@ -33,6 +33,19 @@ export const PROD_WASM_BASE_URL = (
     : `${PROD_R2_BASE_URL}/wasm`
 ).replace(/\/+$/, "");
 
+/**
+ * Dev server route for the pinned MVP binary. `vite-duckdb-wasm-dev.mjs` serves
+ * it from `node_modules`; it is never imported with `?url`, so Vite cannot emit
+ * a multi-megabyte `.wasm` copy into `dist/_astro/`.
+ */
+export const DEV_WASM_URL = "/wasm/duckdb-mvp.wasm";
+
+/** Runtime-only WASM URL. Production always reads the pinned object from R2. */
+export const DUCKDB_MVP_WASM_URL =
+  import.meta.env.DEV && !(configuredWasmBase && configuredWasmBase.length > 0)
+    ? DEV_WASM_URL
+    : `${PROD_WASM_BASE_URL}/duckdb-mvp.wasm`;
+
 /** How many rows the workbench keeps in memory for rendering and export. */
 export const MAX_CAPTURE_ROWS = 10_000;
 

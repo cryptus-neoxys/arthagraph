@@ -17,6 +17,8 @@ from adapters.tradestat_meidb.parse import (
     parse_portal_stamp,
     taxonomy_for_period,
 )
+from adapters.tradestat_meidb.partners import country_to_iso2
+from adapters.tradestat_meidb.units import normalize_unit_code
 
 from .conftest import FIXTURES, fixture_path
 
@@ -252,6 +254,194 @@ def test_missing_report_pages_skip_facts(tmp_path: Path) -> None:
     assert any("missing value metrics" in warning for warning in result.warnings)
 
 
+def _partner_page(
+    rows: list[tuple[str, str, str]],
+    *,
+    unit_column: bool = True,
+    header_unit: str | None = None,
+) -> str:
+    body = "\n".join(
+        "<tr><td>1</td><td>29420090</td><td>Test</td><td>{label}</td>{unit}"
+        "<td>0</td><td>{value}</td><td>-</td><td>0</td><td>{value}</td></tr>".format(
+            label=label,
+            unit=f"<td>{unit}</td>" if unit_column else "",
+            value=value,
+        )
+        for label, unit, value in rows
+    )
+    header = (
+        f"<p><b>Commodity:&nbsp;29420090&nbsp;ACETONE&nbsp;Unit:&nbsp;{header_unit}</b></p>"
+        if header_unit is not None
+        else ""
+    )
+    unit_header = "<th>Unit</th>" if unit_column else ""
+    return (
+        "<!DOCTYPE html><html><body>"
+        "<p>Data available:Jan 2018 to Sep 2026 ((R) Revised Final upto Mar 2026, "
+        "(F) Final upto Sep 2026)</p>"
+        f"{header}"
+        '<table id="example1"><tr><th>S.</th><th>HS Code</th><th>Commodity</th>'
+        f"<th>Country</th>{unit_header}<th>Mar-2025 (R)</th><th>Mar-2026 (R)</th>"
+        "<th>% Growth</th><th>Jan-Mar 2025 (R)</th><th>Jan-Mar 2026 (R)</th></tr>"
+        f"{body}</table></body></html>"
+    )
+
+
+def test_warning_summary_collapses_unmapped_partner_labels(tmp_path: Path) -> None:
+    page = _partner_page(
+        [
+            ("MYSTERY LAND", "KGS", "10"),
+            ("MYSTERY LAND", "KGS", "20"),
+            ("OTHER LAND", "KGS", "30"),
+            ("UNSPECIFIED", "KGS", "40"),
+        ]
+    )
+    path = tmp_path / "meidb_export_2026-03-01_value_usd_mn_partner_29420090.html"
+    path.write_text(page, encoding="utf-8")
+
+    result = parse_artifact(path, "prov:tradestat-2026-03")
+
+    assert result.skipped_row_count == 4
+    summaries = [w for w in result.warnings if "unknown or non-country partner" in w]
+    assert summaries == [
+        "4 row(s) with unknown or non-country partner labels "
+        "(4 dropped, 3 distinct, top 3): 'MYSTERY LAND' (2), 'OTHER LAND' (1), "
+        "'UNSPECIFIED' (1)"
+    ]
+
+
+def test_warning_summary_collapses_unmapped_unit_labels(tmp_path: Path) -> None:
+    page = _partner_page(
+        [
+            ("U S A", "CBM", "10"),
+            ("U S A", "CBM", "20"),
+            ("U S A", "THD", "30"),
+            ("U S A", "KGS", "40"),
+        ]
+    )
+    path = tmp_path / "meidb_export_2026-03-01_quantity_partner_29420090.html"
+    path.write_text(page, encoding="utf-8")
+
+    result = parse_artifact(path, "prov:tradestat-2026-03")
+
+    summaries = [w for w in result.warnings if "unknown unit labels" in w]
+    assert summaries == [
+        "3 row(s) with unknown unit labels (3 dropped, 2 distinct, top 2): 'CBM' (2), 'THD' (1)"
+    ]
+
+
+def test_warning_summary_collapses_missing_units(tmp_path: Path) -> None:
+    value = _page(
+        False,
+        [_row("29339990", None, ["0", "10", "-", "0", "10"])],
+        "10",
+        "India's Total Export",
+    )
+    inr = _page(
+        False,
+        [_row("29339990", None, ["0", "83.5", "-", "0", "83.5"])],
+        "83.5",
+        "India's Total Export",
+    )
+    files = []
+    for name, text, report in (
+        ("meidb_export_2026-03-01_value_usd_mn_world.html", value, "value_usd_mn"),
+        ("meidb_export_2026-03-01_value_inr_cr_world.html", inr, "value_inr_cr"),
+    ):
+        (tmp_path / name).write_text(text, encoding="utf-8")
+        files.append(
+            {
+                "path": name,
+                "period_month": "2026-03-01",
+                "flow_direction": "export",
+                "page_kind": "world",
+                "report": report,
+            }
+        )
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps({"schema": "x", "files": files}), encoding="utf-8")
+
+    result = parse_artifact(manifest_path, "prov:tradestat-2026-03")
+
+    assert len(result.rows) == 1
+    assert result.rows[0].unit_code is UnitCode.UNT
+    summaries = [w for w in result.warnings if "missing unit" in w]
+    assert summaries == [
+        "missing unit for 1 fact(s); using UNT (1 distinct HSN, top 1): '29339990' (1)"
+    ]
+
+
+def test_retained_value_rows_with_unknown_units_are_not_dropped(
+    tmp_path: Path,
+) -> None:
+    files = []
+    for report, value in (("value_usd_mn", "10"), ("value_inr_cr", "83.5")):
+        name = f"meidb_export_2026-03-01_{report}_partner_29420090.html"
+        (tmp_path / name).write_text(
+            _partner_page([("U S A", "CBM", value)]),
+            encoding="utf-8",
+        )
+        files.append(
+            {
+                "path": name,
+                "period_month": "2026-03-01",
+                "flow_direction": "export",
+                "page_kind": "partner",
+                "report": report,
+            }
+        )
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps({"schema": "x", "files": files}), encoding="utf-8")
+
+    result = parse_artifact(manifest_path, "prov:tradestat-2026-03")
+
+    assert len(result.rows) == 1
+    assert result.skipped_row_count == 0
+    summaries = [w for w in result.warnings if "unknown unit labels" in w]
+    assert summaries == [
+        "2 row(s) with unknown unit labels (0 dropped, 1 distinct, top 1): 'CBM' (2)"
+    ]
+
+
+def test_partner_quantity_page_reads_unit_from_header(tmp_path: Path) -> None:
+    files = []
+    for report, value in (
+        ("value_usd_mn", "10"),
+        ("value_inr_cr", "83.5"),
+        ("quantity", "100"),
+    ):
+        name = f"meidb_export_2026-03-01_{report}_partner_29420090.html"
+        (tmp_path / name).write_text(
+            _partner_page(
+                [("U S A", "", value)],
+                unit_column=False,
+                header_unit="KGS" if report == "quantity" else None,
+            ),
+            encoding="utf-8",
+        )
+        files.append(
+            {
+                "path": name,
+                "period_month": "2026-03-01",
+                "flow_direction": "export",
+                "page_kind": "partner",
+                "report": report,
+            }
+        )
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps({"schema": "x", "files": files}), encoding="utf-8")
+
+    result = parse_artifact(manifest_path, "prov:tradestat-2026-03")
+
+    assert len(result.rows) == 1
+    row = result.rows[0]
+    assert row.partner_iso2 == "US"
+    assert row.unit_code is UnitCode.KGM
+    assert row.quantity == 100.0
+    assert row.implied_unit_price_usd == pytest.approx(10.0 * 1_000_000.0 / 100.0)
+    assert not any("quantity row without a unit" in w for w in result.warnings)
+
+
 def test_missing_artifact_returns_warning(tmp_path: Path) -> None:
     result = parse_artifact(tmp_path / "nope.html", "prov:tradestat-2026-03")
     assert result.rows == ()
@@ -315,10 +505,93 @@ def test_report_kind_values_match_contract_totals() -> None:
 
 
 def test_country_mapping_prefers_known_aliases() -> None:
-    from adapters.tradestat_meidb.partners import country_to_iso2
-
     assert country_to_iso2("U S A") == "US"
     assert country_to_iso2("CHINA P RP") == "CN"
     assert country_to_iso2("UK") == "GB"
     assert country_to_iso2("UNSPECIFIED") is None
     assert country_to_iso2("IN") is None
+
+
+@pytest.mark.parametrize(
+    ("label", "iso2"),
+    [
+        ("U S A", "US"),
+        ("CHINA P RP", "CN"),
+        ("UK", "GB"),
+        ("U K", "GB"),
+        ("TURKIYE", "TR"),
+        ("NETHERLAND", "NL"),
+        ("TAIWAN", "TW"),
+        ("KOREA RP", "KR"),
+        ("VIETNAM SOC REP", "VN"),
+        ("U ARAB EMTS", "AE"),
+        ("COTE D' IVOIRE", "CI"),
+        ("CZECH REPUBLIC", "CZ"),
+        ("HONG KONG", "HK"),
+        ("EGYPT A RP", "EG"),
+        ("SRI LANKA DSR", "LK"),
+        ("CONGO D. REP.", "CD"),
+        ("CONGO P REP", "CG"),
+        ("US MINOR OUTLYING ISLANDS", "UM"),
+        ("BAHARAIN IS", "BH"),
+        ("BOSNIA-HRZGOVIN", "BA"),
+        ("BR VIRGN IS", "VG"),
+        ("C AFRI REP", "CF"),
+        ("CAPE VERDE IS", "CV"),
+        ("CAYMAN IS", "KY"),
+        ("COOK IS", "CK"),
+        ("CURACAO", "CW"),
+        ("DOMINIC REP", "DO"),
+        ("EQUTL GUINEA", "GQ"),
+        ("FIJI IS", "FJ"),
+        ("FR POLYNESIA", "PF"),
+        ("KIRIBATI REP", "KI"),
+        ("KYRGHYZSTAN", "KG"),
+        ("LAO PD RP", "LA"),
+        ("MARSHALL ISLAND", "MH"),
+        ("NAURU RP", "NR"),
+        ("PANAMA REPUBLIC", "PA"),
+        ("PAPUA N GNA", "PG"),
+        ("SAHARWI A.DM RP", "EH"),
+        ("SOLOMON IS", "SB"),
+        ("ST KITT N A", "KN"),
+        ("ST LUCIA", "LC"),
+        ("ST VINCENT", "VC"),
+        ("TANZANIA REP", "TZ"),
+        ("TURKS C IS", "TC"),
+        ("VANUATU REP", "VU"),
+        ("VIRGIN IS US", "VI"),
+        ("NETHERLANDANTIL", None),
+        ("UNSPECIFIED", None),
+        ("IN", None),
+    ],
+)
+def test_country_mapping_handles_tradestat_spellings(label: str, iso2: str | None) -> None:
+    assert country_to_iso2(label) == iso2
+
+
+@pytest.mark.parametrize(
+    ("label", "code"),
+    [
+        ("KGS", UnitCode.KGM),
+        ("MTS", UnitCode.TNE),
+        ("TON", UnitCode.TNE),
+        ("SQM", UnitCode.SQM),
+        ("SET", UnitCode.SET),
+        ("DOZ", UnitCode.DOZ),
+        ("CBM", None),
+        ("THD", None),
+        ("PRS", None),
+        ("CTM", None),
+        ("KWH", None),
+        ("GRS", None),
+        ("CAR", None),
+        ("CRT", None),
+        ("TKW", None),
+        ("GIF", None),
+    ],
+)
+def test_unit_mapping_covers_contract_codes_and_rejects_unknown(
+    label: str, code: UnitCode | None
+) -> None:
+    assert normalize_unit_code(label) == code

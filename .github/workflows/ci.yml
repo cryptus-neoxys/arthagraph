@@ -67,6 +67,20 @@ jobs:
         run: pnpm --filter web test
       - name: Astro build
         run: pnpm --filter web build
+      - name: Enforce static asset limits
+        run: |
+          oversized="$(find web/dist -type f -size +24M -print)"
+          if [[ -n "$oversized" ]]; then
+            echo "::error::web/dist contains a file above the 24 MiB ceiling"
+            printf '%s\n' "$oversized"
+            exit 1
+          fi
+          wasm="$(find web/dist -type f -name '*.wasm' -print)"
+          if [[ -n "$wasm" ]]; then
+            echo "::error::web/dist must never contain a .wasm file"
+            printf '%s\n' "$wasm"
+            exit 1
+          fi
 
   design:
     name: design

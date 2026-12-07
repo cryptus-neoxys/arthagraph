@@ -20,6 +20,7 @@ import calendar
 import json
 import math
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -208,20 +209,22 @@ class _ParsedTotal:
 @dataclass(slots=True)
 class _WarningCollector:
     messages: list[str] = field(default_factory=list)
-    skipped: dict[str, int] = field(default_factory=dict)
+    skipped: Counter[str] = field(default_factory=Counter)
+    labels: dict[str, Counter[str]] = field(default_factory=dict)
 
     def skip(self, reason: str, count: int = 1) -> None:
-        self.skipped[reason] = self.skipped.get(reason, 0) + count
+        self.skipped[reason] += count
+
+    def skip_label(self, category: str, label: str, *, dropped: bool = True) -> None:
+        if dropped:
+            self.skipped[category] += 1
+        self.labels.setdefault(category, Counter())[label] += 1
 
     def warn(self, message: str) -> None:
         self.messages.append(message)
 
-    def result(self) -> tuple[tuple[str, ...], int]:
-        summary = tuple(
-            f"skipped {count} row(s): {reason}" for reason, count in sorted(self.skipped.items())
-        )
-        total = sum(self.skipped.values())
-        return (tuple(self.messages) + summary, total)
+    def result(self) -> tuple[tuple[str, ...], dict[str, int], dict[str, Counter[str]]]:
+        return tuple(self.messages), dict(self.skipped), self.labels
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,6 +233,8 @@ class _PageFacts:
     totals: tuple[_ParsedTotal, ...]
     warnings: tuple[str, ...]
     skipped_row_count: int
+    skip_counts: tuple[tuple[str, int], ...] = ()
+    unmapped_labels: tuple[tuple[str, str, int], ...] = ()
 
 
 @dataclass(slots=True)
@@ -367,6 +372,19 @@ def _infer_report(path: Path, unit_index: int | None) -> ReportKind | None:
     return None
 
 
+_PAGE_UNIT_RE = re.compile(
+    r"Commodity:\s*\d{6,8}\b.{0,400}?\bUnit:\s*([A-Za-z0-9]+)",
+    re.IGNORECASE,
+)
+
+
+def _page_unit_label(text: str) -> str | None:
+    """Read the page-level unit some partner pages publish in their header."""
+    compact = " ".join(text.split())
+    match = _PAGE_UNIT_RE.search(compact)
+    return match.group(1) if match is not None else None
+
+
 def _parse_page(spec: _PageSpec) -> _PageFacts:
     warnings = _WarningCollector()
     if not spec.path.exists():
@@ -387,7 +405,10 @@ def _parse_page(spec: _PageSpec) -> _PageFacts:
         )
 
     parser = LexborHTMLParser(text)
-    stamp = parse_portal_stamp(parser.text(separator="\n") or "")
+    page_text = parser.text(separator="\n") or ""
+    stamp = parse_portal_stamp(page_text)
+    page_unit = _page_unit_label(page_text)
+    page_unit_code = normalize_unit_code(page_unit) if page_unit is not None else None
     table = parser.css_first("table#example1") or parser.css_first("table")
     if table is None:
         return _PageFacts(
@@ -520,22 +541,30 @@ def _parse_page(spec: _PageSpec) -> _PageFacts:
             continue
 
         if page_kind == "partner":
-            partner = country_to_iso2(_cell(cells, country_index))
+            raw_partner = _clean_header(_cell(cells, country_index))
+            partner = country_to_iso2(raw_partner)
             if partner is None:
-                warnings.skip("unknown or non-country partner label")
+                warnings.skip_label("partner", raw_partner)
                 continue
         else:
             partner = WORLD_PARTNER
 
         unit_code: UnitCode | None = None
         if unit_index is not None:
-            raw_unit = _cell(cells, unit_index)
+            raw_unit = _clean_header(_cell(cells, unit_index))
             unit_code = normalize_unit_code(raw_unit)
             if unit_code is None:
+                warnings.skip_label("unit", raw_unit, dropped=report is ReportKind.QUANTITY)
                 if report is ReportKind.QUANTITY:
-                    warnings.skip("unknown quantity unit label")
                     continue
-                warnings.skip("unknown unit label")
+        elif page_unit is not None:
+            # Partner quantity pages publish the unit in the page header rather
+            # than a table column, e.g. "Commodity: 29141100 ... Unit: KGS".
+            unit_code = page_unit_code
+            if unit_code is None:
+                warnings.skip_label("unit", page_unit, dropped=report is ReportKind.QUANTITY)
+                if report is ReportKind.QUANTITY:
+                    continue
         if report is ReportKind.QUANTITY and unit_code is None:
             warnings.skip("quantity row without a unit")
             continue
@@ -553,12 +582,19 @@ def _parse_page(spec: _PageSpec) -> _PageFacts:
             )
         )
 
-    page_warnings, skipped = warnings.result()
+    messages, skip_counts, labels = warnings.result()
+    unmapped_labels = tuple(
+        (category, label, count)
+        for category, counts in sorted(labels.items())
+        for label, count in sorted(counts.items())
+    )
     return _PageFacts(
         rows=tuple(parsed_rows),
         totals=tuple(totals),
-        warnings=page_warnings,
-        skipped_row_count=skipped,
+        warnings=messages,
+        skipped_row_count=sum(skip_counts.values()),
+        skip_counts=tuple(sorted(skip_counts.items())),
+        unmapped_labels=unmapped_labels,
     )
 
 
@@ -659,6 +695,39 @@ def _combine_status(statuses: set[DataStatus]) -> DataStatus:
     return DataStatus.PROVISIONAL
 
 
+_LABEL_DESCRIPTIONS = {
+    "partner": "unknown or non-country partner labels",
+    "unit": "unknown unit labels",
+}
+
+
+def _top_labels(counts: Counter[str], limit: int = 5) -> str:
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:limit]
+    return ", ".join(f"{label!r} ({count})" for label, count in ranked)
+
+
+def _skip_summary(
+    skip_counts: Counter[str],
+    unmapped: dict[str, Counter[str]],
+) -> tuple[str, ...]:
+    summaries: list[str] = []
+    for category in sorted(unmapped):
+        counts = unmapped[category]
+        description = _LABEL_DESCRIPTIONS.get(category, category)
+        seen = sum(counts.values())
+        dropped = skip_counts.get(category, 0)
+        shown = min(len(counts), 5)
+        summaries.append(
+            f"{seen} row(s) with {description} "
+            f"({dropped} dropped, {len(counts)} distinct, top {shown}): {_top_labels(counts)}"
+        )
+    for reason, count in sorted(skip_counts.items()):
+        if reason in unmapped:
+            continue
+        summaries.append(f"skipped {count} row(s): {reason}")
+    return tuple(summaries)
+
+
 def parse_artifact(raw_path: Path, provenance_id: str) -> ParseResult:
     """Parse one raw HTML page or a fetch manifest into contract facts."""
 
@@ -688,12 +757,18 @@ def parse_artifact(raw_path: Path, provenance_id: str) -> ParseResult:
     accumulators: dict[tuple[date, FlowDirection, str, str], _Accumulator] = {}
     unit_map: dict[tuple[date, FlowDirection, str], UnitCode] = {}
     totals: dict[str, float] = {}
+    skip_counts: Counter[str] = Counter()
+    unmapped: dict[str, Counter[str]] = {}
+    missing_units: Counter[str] = Counter()
     skipped = 0
 
     for spec in specs:
         page = _parse_page(spec)
         warnings.extend(page.warnings)
         skipped += page.skipped_row_count
+        skip_counts.update(dict(page.skip_counts))
+        for category, label, count in page.unmapped_labels:
+            unmapped.setdefault(category, Counter())[label] += count
         for row in page.rows:
             if row.report is ReportKind.QUANTITY and row.unit_code is not None:
                 unit_key = (row.period_month, row.flow_direction, row.hsn_code)
@@ -751,12 +826,9 @@ def parse_artifact(raw_path: Path, provenance_id: str) -> ParseResult:
         if unit_code is None:
             # World pages publish some value rows without a quantity/unit page.
             # Keep the value for reconciliation under the generic UNT code
-            # instead of dropping it; the warning preserves the provenance.
+            # instead of dropping it; the summary warning preserves provenance.
             unit_code = UnitCode.UNT
-            warnings.append(
-                f"missing unit for {hsn_code} {partner_iso2} "
-                f"{period_month.isoformat()} {flow.value}; using UNT"
-            )
+            missing_units[hsn_code] += 1
         quantity = accumulator.values.get(ReportKind.QUANTITY)
         try:
             facts.append(
@@ -791,6 +863,13 @@ def parse_artifact(raw_path: Path, provenance_id: str) -> ParseResult:
             row.partner_iso2,
         )
     )
+    warnings.extend(_skip_summary(skip_counts, unmapped))
+    if missing_units:
+        shown = min(len(missing_units), 5)
+        warnings.append(
+            f"missing unit for {sum(missing_units.values())} fact(s); using UNT "
+            f"({len(missing_units)} distinct HSN, top {shown}): {_top_labels(missing_units)}"
+        )
     return ParseResult(
         provenance_id=provenance_id,
         rows=tuple(facts),

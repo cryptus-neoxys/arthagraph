@@ -246,6 +246,21 @@ jobs:
           PUBLIC_SITE_URL: ${{ env.PUBLIC_SITE_URL }}
         run: uv run python scripts/verify_og_coverage.py --dist-dir web/dist
 
+      - name: Enforce static asset limits
+        run: |
+          oversized="$(find web/dist -type f -size +24M -print)"
+          if [[ -n "$oversized" ]]; then
+            echo "::error::web/dist contains a file above the 24 MiB ceiling"
+            printf '%s\n' "$oversized"
+            exit 1
+          fi
+          wasm="$(find web/dist -type f -name '*.wasm' -print)"
+          if [[ -n "$wasm" ]]; then
+            echo "::error::web/dist must never contain a .wasm file"
+            printf '%s\n' "$wasm"
+            exit 1
+          fi
+
       - name: Write release notes
         env:
           SITE_URL: ${{ env.PUBLIC_SITE_URL }}
@@ -290,6 +305,30 @@ jobs:
         with:
           name: arthagraph-publish
       - run: pnpm install --frozen-lockfile
+
+      # upload-artifact@v4 drops dotfiles by default, so restore the ignore
+      # rules in the artifact before Wrangler reads the assets directory.
+      - name: Restore static asset ignore rules
+        run: |
+          set -euo pipefail
+          test -d web/dist
+          cp web/public/.assetsignore web/dist/.assetsignore
+          test -f web/dist/.assetsignore
+
+      - name: Enforce static asset limits
+        run: |
+          oversized="$(find web/dist -type f -size +24M -print)"
+          if [[ -n "$oversized" ]]; then
+            echo "::error::web/dist contains a file above the 24 MiB ceiling"
+            printf '%s\n' "$oversized"
+            exit 1
+          fi
+          wasm="$(find web/dist -type f -name '*.wasm' -print)"
+          if [[ -n "$wasm" ]]; then
+            echo "::error::web/dist must never contain a .wasm file"
+            printf '%s\n' "$wasm"
+            exit 1
+          fi
 
       - name: Stage DuckDB-WASM for R2
         run: |

@@ -1,11 +1,13 @@
 """Fetch MoCI TradeStat MEIDB monthly 8-digit ITC-HS pages.
 
 The portal protects its POST forms with a Laravel CSRF token. This module opens
-one :class:`httpx.Client` per fetch run, keeps the session cookies, performs a
-fresh ``GET`` token extraction before every ``POST``, and spaces requests at
-least four seconds apart with a small jitter. Downloads are resumable through a
-checkpoint file and are recorded in a deterministic JSON manifest that
-:mod:`adapters.tradestat_meidb.parse` consumes.
+one :class:`httpx.Client` per fetch run, keeps the session cookies, caches the
+token for reuse across ``POST`` requests, and refreshes it only when the portal
+rejects it. Requests are spaced at least four seconds apart with a small jitter
+and use the explicit :data:`FETCH_TIMEOUT` socket timeout. Downloads are
+resumable through a checkpoint file and are recorded in a deterministic JSON
+manifest that :mod:`adapters.tradestat_meidb.parse` consumes. Every finished task
+prints one flushed progress line to stderr.
 
 Live network calls belong only in ``just probe`` or an explicit operator run.
 Unit tests use ``httpx.MockTransport`` and never touch the portal.
@@ -18,6 +20,7 @@ import calendar
 import hashlib
 import json
 import secrets
+import sys
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -53,12 +56,18 @@ PARTNER_IMPORT_ENDPOINT = f"{MEIDB_ROOT}commodity_wise_all_countries_import"
 DEFAULT_USER_AGENT = (
     "ArthaGraph/0.1 (+https://github.com/cryptus-neoxys/arthagraph; data@arthagraph.in)"
 )
+FETCH_TIMEOUT = httpx.Timeout(connect=15.0, read=45.0, write=15.0, pool=15.0)
 MANIFEST_SCHEMA = "arthagraph.tradestat_meidb.manifest.v1"
 CHECKPOINT_SCHEMA = "arthagraph.tradestat_meidb.checkpoint.v1"
 DEFAULT_REGISTRY_DIR = Path(__file__).resolve().parents[2] / "registry"
 HSN_MAPPINGS_DIRNAME = "hsn_to_entity"
 GEO_BLOCK_STATUSES = frozenset({401, 403, 451})
 TRANSIENT_STATUSES = frozenset({408, 425, 429})
+_CSRF_MARKERS = (
+    "csrf token mismatch",
+    "tokenmismatch",
+    "page expired",
+)
 _GEO_MARKERS = (
     "access denied",
     "blocked",
@@ -175,7 +184,6 @@ class FetchConfig:
 
     polite_delay_seconds: float = 4.0
     jitter_seconds: float = 1.0
-    timeout_seconds: float = 60.0
     max_retries: int = 2
     user_agent: str = DEFAULT_USER_AGENT
     flows: tuple[FlowDirection, ...] = (FlowDirection.EXPORT, FlowDirection.IMPORT)
@@ -352,6 +360,10 @@ def _extract_csrf_token(html: str) -> str | None:
     return None
 
 
+def _stderr_progress(line: str) -> None:
+    print(line, file=sys.stderr, flush=True)
+
+
 def _load_checkpoint(path: Path) -> dict[str, dict[str, Any]]:
     if not path.exists():
         return {}
@@ -389,11 +401,14 @@ class TradeStatMeidbAdapter(AdapterProtocol):
         client: httpx.Client | None = None,
         sleep: Callable[[float], None] | None = None,
         now: Callable[[], datetime] | None = None,
+        progress: Callable[[str], None] | None = None,
     ) -> None:
         self.config = config or FetchConfig()
         self._client = client
         self._sleep = sleep or time.sleep
         self._now = now or (lambda: datetime.now(UTC))
+        self._progress = progress or _stderr_progress
+        self._csrf_token: str | None = None
 
     # -- AdapterProtocol -------------------------------------------------
 
@@ -415,39 +430,61 @@ class TradeStatMeidbAdapter(AdapterProtocol):
         out_dir.mkdir(parents=True, exist_ok=True)
         checkpoint_path = out_dir / "fetch_checkpoint.json"
         checkpoint = _load_checkpoint(checkpoint_path)
+        self._csrf_token = None
         client = self._client or httpx.Client(
-            timeout=self.config.timeout_seconds,
+            timeout=FETCH_TIMEOUT,
             follow_redirects=True,
             headers={"User-Agent": self.config.user_agent, "Accept": "text/html"},
         )
         owns_client = self._client is None
         retrieved_at = self._now().astimezone(UTC)
         artifacts: list[RawArtifact] = []
+        task_index = 0
         try:
             for month in sorted({task.period_month for task in tasks}):
                 files: list[MappingLike] = []
                 for task in (item for item in tasks if item.period_month == month):
-                    cached = self._cached_page(task, out_dir, checkpoint)
-                    if cached is None:
-                        html = self._download_task(client, task)
-                        stamp = parse_portal_stamp(html)
-                        self._check_availability(task, stamp)
-                        page_path = out_dir / task.filename
-                        data = html.encode("utf-8")
-                        _write_atomic(page_path, data)
-                        cached = {
-                            "path": page_path.name,
-                            "sha256": _sha256(data),
-                            "size_bytes": len(data),
-                            "source_url": task.endpoint,
-                            "last_updated": (
-                                stamp.last_updated.isoformat()
-                                if stamp.last_updated is not None
-                                else None
-                            ),
-                        }
-                        checkpoint[task.key] = cached
-                        _write_json(checkpoint_path, _checkpoint_payload(checkpoint))
+                    task_index += 1
+                    started = time.monotonic()
+                    try:
+                        cached = self._cached_page(task, out_dir, checkpoint)
+                        if cached is None:
+                            html = self._download_task(client, task)
+                            stamp = parse_portal_stamp(html)
+                            self._check_availability(task, stamp)
+                            page_path = out_dir / task.filename
+                            data = html.encode("utf-8")
+                            _write_atomic(page_path, data)
+                            cached = {
+                                "path": page_path.name,
+                                "sha256": _sha256(data),
+                                "size_bytes": len(data),
+                                "source_url": task.endpoint,
+                                "last_updated": (
+                                    stamp.last_updated.isoformat()
+                                    if stamp.last_updated is not None
+                                    else None
+                                ),
+                            }
+                            checkpoint[task.key] = cached
+                            _write_json(checkpoint_path, _checkpoint_payload(checkpoint))
+                            status = "ok"
+                        else:
+                            status = "cached"
+                    except Exception as exc:
+                        self._progress(
+                            self._progress_line(
+                                task_index,
+                                len(tasks),
+                                task,
+                                f"failed: {type(exc).__name__}",
+                                started,
+                            )
+                        )
+                        raise
+                    self._progress(
+                        self._progress_line(task_index, len(tasks), task, status, started)
+                    )
                     files.append(
                         {
                             "path": cached["path"],
@@ -525,6 +562,40 @@ class TradeStatMeidbAdapter(AdapterProtocol):
             jitter = secrets.randbelow(int(self.config.jitter_seconds * 1000) + 1) / 1000.0
         self._sleep(self.config.polite_delay_seconds + jitter)
 
+    @staticmethod
+    def _progress_line(
+        index: int,
+        total: int,
+        task: _FetchTask,
+        status: str,
+        started: float,
+    ) -> str:
+        elapsed = time.monotonic() - started
+        return (
+            f"[{index}/{total}] {task.flow_direction.value} {task.page_kind} "
+            f"{task.hsn_code or 'all'} {task.report.value} -> {status} ({elapsed:.1f}s)"
+        )
+
+    @staticmethod
+    def _has_csrf_marker(text: str) -> bool:
+        # Token-error pages are tiny; bound the scan so a successful report
+        # page never pays for casefolding the whole table.
+        lowered = text[:4096].casefold()
+        return any(marker in lowered for marker in _CSRF_MARKERS)
+
+    @staticmethod
+    def _is_geo_blocked(text: str) -> bool:
+        lowered = text[:8192].casefold()
+        return any(marker in lowered for marker in _GEO_MARKERS)
+
+    @staticmethod
+    def _is_geo_block_page(text: str) -> bool:
+        """A 200 response that is really an access-block page, not data."""
+        head = text[:8192].casefold()
+        if "data available" in head:
+            return False
+        return any(marker in head for marker in _GEO_MARKERS)
+
     def _request(
         self,
         client: httpx.Client,
@@ -548,6 +619,8 @@ class TradeStatMeidbAdapter(AdapterProtocol):
                     continue
                 raise TradeStatFetchError(f"transport failure for {url}: {exc}") from exc
             if response.status_code in GEO_BLOCK_STATUSES:
+                if allow_csrf_expiry and response.status_code == 403:
+                    return response
                 raise PortalAccessBlockedError(
                     f"portal returned {response.status_code} for {url}; suspected geo/access block"
                 )
@@ -578,13 +651,21 @@ class TradeStatMeidbAdapter(AdapterProtocol):
             return response
         raise TradeStatFetchError(f"request failed for {url}: {last_error}")
 
+    def _fetch_csrf_token(self, client: httpx.Client, task: _FetchTask) -> str:
+        form = self._request(client, "GET", task.endpoint)
+        token = _extract_csrf_token(form.text)
+        if token is None:
+            raise TradeStatFetchError(f"no CSRF token in {task.endpoint}")
+        return token
+
     def _download_task(self, client: httpx.Client, task: _FetchTask) -> str:
         attempts = self.config.max_retries + 1
+        last_status: int | None = None
         for attempt in range(attempts):
-            form = self._request(client, "GET", task.endpoint)
-            token = _extract_csrf_token(form.text)
+            token = self._csrf_token
             if token is None:
-                raise TradeStatFetchError(f"no CSRF token in {task.endpoint}")
+                token = self._fetch_csrf_token(client, task)
+                self._csrf_token = token
             payload = (("_token", token), *task.payload)
             response = self._request(
                 client,
@@ -598,20 +679,41 @@ class TradeStatMeidbAdapter(AdapterProtocol):
                 },
                 allow_csrf_expiry=True,
             )
-            if response.status_code == 419:
-                # The token is minted per page, so a 419 means it expired between
-                # the GET and POST. Re-fetch the form instead of reusing the token.
-                if attempt + 1 < attempts:
-                    self._sleep(self.config.polite_delay_seconds * (attempt + 1))
-                    continue
-                raise TradeStatFetchError(f"CSRF token expired repeatedly for {task.endpoint}")
-            if "text/html" not in response.headers.get("content-type", ""):
-                raise TradeStatFetchError(
-                    f"unexpected content type from {task.endpoint}: "
-                    f"{response.headers.get('content-type')!r}"
-                )
-            return response.text
-        raise TradeStatFetchError(f"could not fetch {task.endpoint} after CSRF retries")
+            last_status = response.status_code
+            text = response.text
+            if response.status_code == 403:
+                # A 403 is only a CSRF failure when the portal says so; an
+                # unmarked 403 is a WAF/geo block and must not burn retries.
+                if self._is_geo_blocked(text) or not self._has_csrf_marker(text):
+                    self._csrf_token = None
+                    raise PortalAccessBlockedError(
+                        f"portal returned 403 for {task.endpoint}; suspected geo/access block"
+                    )
+            elif response.status_code != 419 and not (
+                response.status_code == 200 and self._has_csrf_marker(text)
+            ):
+                if "text/html" not in response.headers.get("content-type", ""):
+                    raise TradeStatFetchError(
+                        f"unexpected content type from {task.endpoint}: "
+                        f"{response.headers.get('content-type')!r}"
+                    )
+                if self._is_geo_block_page(text):
+                    raise PortalAccessBlockedError(
+                        f"portal returned a 200 geo-block page for {task.endpoint}"
+                    )
+                return text
+            self._csrf_token = None
+            if attempt + 1 < attempts:
+                self._sleep(self.config.polite_delay_seconds * (attempt + 1))
+                continue
+        if last_status == 403:
+            raise PortalAccessBlockedError(
+                f"portal returned 403 for {task.endpoint} after CSRF retries; "
+                "suspected geo/access block"
+            )
+        if last_status == 419:
+            raise TradeStatFetchError(f"CSRF token expired repeatedly for {task.endpoint}")
+        raise TradeStatFetchError(f"CSRF token rejected repeatedly for {task.endpoint}")
 
     def _cached_page(
         self,
@@ -850,6 +952,7 @@ __all__ = [
     "DEFAULT_REGISTRY_DIR",
     "DEFAULT_USER_AGENT",
     "EXPORT_ENDPOINT",
+    "FETCH_TIMEOUT",
     "IMPORT_ENDPOINT",
     "MEIDB_ROOT",
     "PARTNER_EXPORT_ENDPOINT",

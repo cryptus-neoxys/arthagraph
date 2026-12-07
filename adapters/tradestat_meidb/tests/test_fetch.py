@@ -31,6 +31,12 @@ MARCH = FetchPeriod(start=date(2026, 3, 1), end=date(2026, 3, 31), cadence=Caden
 FIXED_NOW = datetime(2026, 12, 1, 0, 0, tzinfo=UTC)
 
 
+def ignore_progress(line: str) -> None:
+    """Keep fetch progress out of pytest's captured stderr."""
+
+    del line
+
+
 def fetch_config(**overrides: object) -> FetchConfig:
     values: dict[str, object] = {
         "flows": (FlowDirection.EXPORT,),
@@ -146,6 +152,7 @@ def test_fetch_writes_manifest_and_parse_roundtrip(
         client=make_client(fake_portal),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     artifact = adapter.fetch(MARCH, tmp_path)
 
@@ -164,7 +171,7 @@ def test_fetch_writes_manifest_and_parse_roundtrip(
     assert result.published_grand_totals["export:all:value_usd_mn"] == 200.0
 
 
-def test_fresh_csrf_token_for_every_post(
+def test_csrf_token_is_reused_across_posts(
     tmp_path: Path, fake_portal: FakePortal, recording_sleep
 ) -> None:
     adapter = TradeStatMeidbAdapter(
@@ -172,13 +179,13 @@ def test_fresh_csrf_token_for_every_post(
         client=make_client(fake_portal),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     adapter.fetch(MARCH, tmp_path)
 
-    assert len(fake_portal.get_tokens) == 3
+    assert len(fake_portal.get_tokens) == 1
     assert len(fake_portal.post_tokens) == 3
-    assert len(set(fake_portal.post_tokens)) == 3
-    assert fake_portal.post_tokens == fake_portal.get_tokens
+    assert fake_portal.post_tokens == [fake_portal.get_tokens[0]] * 3
 
 
 def test_polite_delay_and_jitter_are_enforced(
@@ -189,10 +196,11 @@ def test_polite_delay_and_jitter_are_enforced(
         client=make_client(fake_portal),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     adapter.fetch(MARCH, tmp_path)
 
-    assert len(recording_sleep.calls) == 6  # three GETs and three POSTs
+    assert len(recording_sleep.calls) == 4  # one token GET and three POSTs
     assert all(delay >= 4.0 for delay in recording_sleep.calls)
 
 
@@ -204,6 +212,7 @@ def test_checkpoint_resume_makes_no_further_requests(
         client=make_client(fake_portal),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     first.fetch(MARCH, tmp_path)
     calls_before = len(fake_portal.calls)
@@ -216,6 +225,7 @@ def test_checkpoint_resume_makes_no_further_requests(
         client=make_client(fail),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     artifact = second.fetch(MARCH, tmp_path)
 
@@ -233,6 +243,7 @@ def test_resume_rejects_corrupted_cached_page(
         client=make_client(fake_portal),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     artifact = first.fetch(MARCH, tmp_path)
     manifest = json.loads(artifact.path.read_text(encoding="utf-8"))
@@ -245,6 +256,7 @@ def test_resume_rejects_corrupted_cached_page(
         client=make_client(fake_portal),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     second.fetch(MARCH, tmp_path)
 
@@ -259,6 +271,7 @@ def test_fetch_multi_month_writes_one_manifest_per_month(
         client=make_client(fake_portal),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     period = FetchPeriod(
         start=date(2026, 3, 1),
@@ -301,14 +314,255 @@ def test_csrf_expiry_refetches_the_token_and_resumes(
         client=make_client(handler),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
 
     artifact = adapter.fetch(MARCH, tmp_path)
 
     assert posts["count"] == 4  # one expired POST plus the three report pages
-    assert len(fake_portal.get_tokens) == 4  # the retry mints a fresh token
+    assert len(fake_portal.get_tokens) == 2  # the retry mints a fresh token
     result = parse_artifact(artifact.path, "prov:tradestat_live:2026-03")
     assert len(result.rows) == 3
+
+
+def test_post_403_csrf_rejection_refreshes_token_and_resumes(
+    tmp_path: Path, fake_portal: FakePortal, recording_sleep
+) -> None:
+    posts = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            posts["count"] += 1
+            if posts["count"] == 1:
+                return httpx.Response(
+                    403,
+                    text="CSRF token mismatch",
+                    headers={"content-type": "text/html; charset=utf-8"},
+                )
+        return fake_portal(request)
+
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0),
+        client=make_client(handler),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=ignore_progress,
+    )
+
+    artifact = adapter.fetch(MARCH, tmp_path)
+
+    assert posts["count"] == 4
+    assert len(fake_portal.get_tokens) == 2
+    result = parse_artifact(artifact.path, "prov:tradestat_live:2026-03")
+    assert len(result.rows) == 3
+
+
+def test_post_403_geo_block_raises_without_retrying(tmp_path: Path, recording_sleep) -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.method)
+        if request.method == "GET":
+            return httpx.Response(
+                200,
+                text=form_page("csrf-token"),
+                headers={"content-type": "text/html; charset=utf-8"},
+            )
+        return httpx.Response(
+            403,
+            text="Access denied outside India",
+            headers={"content-type": "text/html; charset=utf-8"},
+        )
+
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0),
+        client=make_client(handler),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=ignore_progress,
+    )
+
+    with pytest.raises(PortalAccessBlockedError):
+        adapter.fetch(MARCH, tmp_path)
+
+    assert calls == ["GET", "POST"]
+
+
+def test_200_csrf_marker_refreshes_token_and_resumes(
+    tmp_path: Path, fake_portal: FakePortal, recording_sleep
+) -> None:
+    posts = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            posts["count"] += 1
+            if posts["count"] == 1:
+                return httpx.Response(
+                    200,
+                    text="<html><body>CSRF token mismatch</body></html>",
+                    headers={"content-type": "text/html; charset=utf-8"},
+                )
+        return fake_portal(request)
+
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0),
+        client=make_client(handler),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=ignore_progress,
+    )
+
+    artifact = adapter.fetch(MARCH, tmp_path)
+
+    assert posts["count"] == 4
+    assert len(fake_portal.get_tokens) == 2
+    assert parse_artifact(artifact.path, "prov:tradestat_live:2026-03").rows
+
+
+def test_body_level_geo_block_is_not_cached(tmp_path: Path, recording_sleep) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(
+                200,
+                text=form_page("csrf-token"),
+                headers={"content-type": "text/html; charset=utf-8"},
+            )
+        return httpx.Response(
+            200,
+            text="<html><body>Access denied outside India</body></html>",
+            headers={"content-type": "text/html; charset=utf-8"},
+        )
+
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0),
+        client=make_client(handler),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=ignore_progress,
+    )
+
+    with pytest.raises(PortalAccessBlockedError):
+        adapter.fetch(MARCH, tmp_path)
+
+    assert not list(tmp_path.glob("meidb_*.html"))
+    assert not (tmp_path / "fetch_checkpoint.json").exists()
+
+
+def test_session_cookie_is_sent_on_post(
+    tmp_path: Path, fake_portal: FakePortal, recording_sleep
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(
+                200,
+                text=form_page("csrf-token"),
+                headers={
+                    "content-type": "text/html; charset=utf-8",
+                    "set-cookie": "session=abc; Path=/",
+                },
+            )
+        assert "session=abc" in request.headers.get("cookie", "")
+        return fake_portal(request)
+
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0),
+        client=make_client(handler),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=ignore_progress,
+    )
+
+    artifact = adapter.fetch(MARCH, tmp_path)
+
+    assert artifact.path.exists()
+
+
+def test_progress_reports_each_task_and_cached_resume(
+    tmp_path: Path, fake_portal: FakePortal, recording_sleep
+) -> None:
+    lines: list[str] = []
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(),
+        client=make_client(fake_portal),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=lines.append,
+    )
+    adapter.fetch(MARCH, tmp_path)
+
+    assert len(lines) == 3
+    assert lines[0].startswith("[1/3] export world all quantity -> ok (")
+    assert lines[0].endswith("s)")
+    assert [line.split()[4] for line in lines] == [
+        "quantity",
+        "value_inr_cr",
+        "value_usd_mn",
+    ]
+    assert all(line.split()[3] == "all" for line in lines)
+
+    cached_lines: list[str] = []
+    second = TradeStatMeidbAdapter(
+        fetch_config(),
+        client=make_client(fake_portal),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=cached_lines.append,
+    )
+    second.fetch(MARCH, tmp_path)
+
+    assert len(cached_lines) == 3
+    assert [line.split()[0] for line in cached_lines] == ["[1/3]", "[2/3]", "[3/3]"]
+    assert all(" -> cached (" in line for line in cached_lines)
+
+
+def test_progress_reports_failed_task_before_raising(tmp_path: Path, recording_sleep) -> None:
+    def failing(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, text="unavailable")
+
+    lines: list[str] = []
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0, max_retries=0),
+        client=make_client(failing),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=lines.append,
+    )
+
+    with pytest.raises(TradeStatFetchError):
+        adapter.fetch(MARCH, tmp_path)
+
+    assert len(lines) == 1
+    assert lines[0].startswith("[1/3] export world all quantity -> failed: PortalEndpointError (")
+
+
+def test_default_client_uses_fetch_timeout(
+    tmp_path: Path,
+    fake_portal: FakePortal,
+    recording_sleep,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+    real_client = httpx.Client
+
+    def factory(**kwargs: object) -> httpx.Client:
+        captured.update(kwargs)
+        return real_client(transport=httpx.MockTransport(fake_portal), follow_redirects=True)
+
+    monkeypatch.setattr(fetch_module.httpx, "Client", factory)
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=ignore_progress,
+    )
+    adapter.fetch(MARCH, tmp_path)
+
+    timeout = captured["timeout"]
+    assert isinstance(timeout, httpx.Timeout)
+    assert timeout.connect == 15.0
+    assert timeout.read == 45.0
+    assert timeout.write == 15.0
+    assert timeout.pool == 15.0
 
 
 def test_mid_run_5xx_resumes_without_refetching_completed_pages(
@@ -333,6 +587,7 @@ def test_mid_run_5xx_resumes_without_refetching_completed_pages(
         client=make_client(failing),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     with pytest.raises(TradeStatFetchError):
         first.fetch_many(period, tmp_path)
@@ -349,12 +604,13 @@ def test_mid_run_5xx_resumes_without_refetching_completed_pages(
         client=make_client(fake_portal),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     artifacts = second.fetch_many(period, tmp_path)
 
     assert len(artifacts) == 2
-    # Only the two missing April pages are re-fetched (one GET and one POST each).
-    assert len(fake_portal.calls) - calls_before == 4
+    # Only the two missing April pages are re-fetched (one token GET and two POSTs).
+    assert len(fake_portal.calls) - calls_before == 3
     march_keys = {key for key in checkpoint["tasks"] if ":2026-03-01:" in key}
     assert march_keys <= completed
 
@@ -368,6 +624,7 @@ def test_fetch_raises_on_access_block(tmp_path: Path, recording_sleep) -> None:
         client=make_client(blocked),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     with pytest.raises(PortalAccessBlockedError):
         adapter.fetch(MARCH, tmp_path)
@@ -406,6 +663,7 @@ def test_fetch_rejects_period_outside_portal_availability(tmp_path: Path, record
         client=make_client(stale),
         sleep=recording_sleep,
         now=lambda: FIXED_NOW,
+        progress=ignore_progress,
     )
     april = FetchPeriod(
         start=date(2026, 4, 1),
