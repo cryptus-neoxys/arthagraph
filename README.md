@@ -24,21 +24,27 @@ first.
 
 ## Live release
 
-All published artifacts share one static prefix:
+All published artifacts share one static R2 origin with two frozen prefixes:
 
 ```text
-https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1
+https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev
+  /api/v1   JSON slices + releases/latest.json
+  /v1       Parquet, SQLite, diffs, and releases/manifest.json
+  /wasm     pinned DuckDB-WASM MVP binary (outside the Worker asset limit)
 ```
 
-Every file is listed in `releases/latest.json` with its SHA-256, byte size, gzip
-size, schema name, record count, and license.
+Every artifact is listed in the canonical manifest at
+`/v1/releases/manifest.json` with its SHA-256, byte size, gzip size, schema name,
+record count, and license. The consumer alias `/api/v1/releases/latest.json`
+contains the same payload. In the manifest, JSON paths are relative to
+`/api/v1`; bulk paths carry the `v1/` prefix.
 
 ### DuckDB
 
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SELECT canonical_name, as_of_month, metrics.entity_count
-FROM read_json_auto('https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1/sectors/chemicals.json');
+FROM read_json_auto('https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/api/v1/sectors/chemicals.json');
 ```
 
 ### Python
@@ -46,16 +52,17 @@ FROM read_json_auto('https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1/sect
 ```python
 import json, urllib.request
 
-url = "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1/releases/latest.json"
+url = "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1/releases/manifest.json"
 print(json.load(urllib.request.urlopen(url))["release_id"])
 ```
 
 ### curl
 
 ```bash
-BASE=https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1
-curl -s "$BASE/releases/latest.json" | jq -r '.release_id, .snapshot_date'
-curl -s "$BASE/divergence/chemicals.json" | jq '{headline, fpi_net_inr_cr, domestic_net_inr_cr}'
+API=https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/api/v1
+DATA=https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1
+curl -s "$DATA/releases/manifest.json" | jq -r '.release_id, .snapshot_date'
+curl -s "$API/divergence/chemicals.json" | jq '{headline, fpi_net_inr_cr, domestic_net_inr_cr}'
 ```
 
 ### MCP
@@ -75,14 +82,16 @@ surface and configuration.
 
 | Artifact | Contents |
 | --- | --- |
-| `releases/latest.json` | Release manifest with checksums and coverage |
-| `search-index.json` | Sectors, listed companies, and HSN codes |
-| `sectors/<slug>.json` | FPI and AMFI flows, metrics, top entities, divergence card |
-| `entities/<ISIN>.json` | Registry identity, verified HSN exposures, trade telemetry |
-| `hsn/<code>.json` | Export/import values, quantities, unit prices, partner rows |
-| `divergence/<slug>.json` | FPI-versus-domestic card with monthly series |
-| Parquet Gold | ZSTD-compressed facts sorted by `(period_date, primary_id)` |
-| SQLite and diffs | Offline query copy and release-to-release changes |
+| `/v1/releases/manifest.json` | Canonical release manifest with checksums and coverage |
+| `/api/v1/releases/latest.json` | Consumer alias used by web and MCP |
+| `/api/v1/search-index.json` | Sectors, listed companies, and HSN codes |
+| `/api/v1/sectors/<slug>.json` | FPI and AMFI flows, metrics, top entities, divergence card |
+| `/api/v1/entities/<ISIN>.json` | Registry identity, verified HSN exposures, trade telemetry |
+| `/api/v1/hsn/<code>.json` | Export/import values, quantities, unit prices, partner rows |
+| `/api/v1/divergence/<slug>.json` | FPI-versus-domestic card with monthly series |
+| `/v1/fact_*/year=YYYY/data.parquet` | ZSTD-compressed facts sorted by `(period_date, primary_id)` |
+| `/v1/arthagraph-latest.sqlite` | Offline query copy |
+| `/v1/diffs/<YYYY-MM-DD>.ndjson` | Release-to-release changes |
 
 Facts contain no wall-clock timestamps or random identifiers. Identical inputs
 produce identical bytes and identical SHA-256 hashes.
@@ -120,7 +129,7 @@ If you use a release in research or an article, cite the snapshot:
   year         = {2026},
   howpublished = {\url{https://github.com/cryptus-neoxys/arthagraph}},
   note         = {Snapshot 2026-11-30; static release at
-                  https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1}
+                  https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/api/v1}
 }
 ```
 

@@ -1,26 +1,22 @@
 import * as duckdb from "@duckdb/duckdb-wasm";
-import ehWorkerUrl from "@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url";
 import mvpWorkerUrl from "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url";
-import ehWasmUrl from "@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url";
-import mvpWasmUrl from "@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url";
+import localMvpWasmUrl from "@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url";
 
-import { MAX_CAPTURE_ROWS, PARQUET_FILES, type ParquetFile } from "./config";
+import { MAX_CAPTURE_ROWS, PARQUET_FILES, type ParquetFile, PROD_WASM_BASE_URL } from "./config";
 import { isNumericType, normalizeCell } from "./format";
 import type { Cell, QueryExecution, WorkbenchEngine } from "./types";
 
 const BUNDLES: duckdb.DuckDBBundles = {
   mvp: {
-    mainModule: mvpWasmUrl,
+    // The EH binary is 34 MiB, over Cloudflare's 25 MiB asset cap. Production
+    // loads the pinned MVP binary from R2; Vite serves the local copy in dev.
+    mainModule: import.meta.env.DEV ? localMvpWasmUrl : `${PROD_WASM_BASE_URL}/duckdb-mvp.wasm`,
     mainWorker: mvpWorkerUrl,
-  },
-  eh: {
-    mainModule: ehWasmUrl,
-    mainWorker: ehWorkerUrl,
   },
 };
 
 export async function createEngine(
-  urls: Record<ParquetFile, string>,
+  urls: Record<ParquetFile, readonly string[]>,
   onProgress: (message: string) => void,
 ): Promise<WorkbenchEngine> {
   onProgress("Selecting the DuckDB-WASM bundle…");
@@ -57,18 +53,28 @@ export async function createEngine(
     });
 
     onProgress("Registering Parquet range readers…");
+    const aliasesByTable = new Map<ParquetFile, string[]>();
     for (const file of PARQUET_FILES) {
-      const url = urls[file];
-      if (!url) throw new Error(`Missing Parquet URL for ${file}.`);
-      await database.registerFileURL(file, url, duckdb.DuckDBDataProtocol.HTTP, false);
+      const fileUrls = urls[file];
+      if (!fileUrls || fileUrls.length === 0) throw new Error(`Missing Parquet URL for ${file}.`);
+      const relation = file.replace(/\.parquet$/, "");
+      const aliases: string[] = [];
+      for (const [index, url] of fileUrls.entries()) {
+        const alias = `${relation}_${index}.parquet`;
+        await database.registerFileURL(alias, url, duckdb.DuckDBDataProtocol.HTTP, false);
+        aliases.push(alias);
+      }
+      aliasesByTable.set(file, aliases);
     }
 
     onProgress("Creating read-only relations…");
     connection = await database.connect();
     for (const file of PARQUET_FILES) {
       const relation = file.replace(/\.parquet$/, "");
+      const aliases = aliasesByTable.get(file) ?? [];
+      const list = aliases.map((alias) => `'${alias}'`).join(", ");
       await connection.query(
-        `CREATE OR REPLACE VIEW ${relation} AS SELECT * FROM read_parquet('${file}');`,
+        `CREATE OR REPLACE VIEW ${relation} AS SELECT * FROM read_parquet([${list}]);`,
       );
     }
 

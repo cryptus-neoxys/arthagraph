@@ -29,6 +29,8 @@ sectors:
       - Capital Markets
     nsdl_labels:
       - Financial Services
+      # 2026 NSDL residual bucket; aliased pending Step 0 taxonomy review.
+      - Sovereign
     amfi_labels:
       - Banks
       - Finance
@@ -72,6 +74,7 @@ sectors:
       - Refining
     nsdl_labels:
       - Oil & Gas
+      - Oil, Gas & Consumable Fuels
     amfi_labels:
       - Oil & Gas
       - Petroleum Products
@@ -94,6 +97,7 @@ sectors:
     nsdl_labels:
       - Automobile
       - Auto Ancillaries
+      - Automobile and Auto Components
     amfi_labels:
       - Automobile
       - Auto Components
@@ -182,6 +186,8 @@ sectors:
     nsdl_labels:
       - Metals & Mining
       - Metals
+      # 2026 NSDL residual materials bucket; aliased pending Step 0 taxonomy review.
+      - Forest Materials
     amfi_labels:
       - Metals & Mining
       - Metals
@@ -388,6 +394,10 @@ sectors:
       - Hospitality
     nsdl_labels:
       - Services
+      # 2026 NSDL residual/conglomerate buckets; aliased pending Step 0 taxonomy review.
+      - Consumer Services
+      - Diversified
+      - Others
     amfi_labels:
       - Services
       - Retail
@@ -451,6 +461,7 @@ sectors:
     nsdl_labels:
       - Media & Entertainment
       - Media
+      - Media, Entertainment & Publication
     amfi_labels:
       - Media & Entertainment
       - Media

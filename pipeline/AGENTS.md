@@ -52,11 +52,17 @@ dist-data/v1/releases/manifest.json
 dist-data/api/v1/sectors/<slug>.json
 dist-data/api/v1/entities/<isin>.json
 dist-data/api/v1/hsn/<hsn8>.json
+dist-data/api/v1/divergence/<slug>.json
 dist-data/api/v1/divergences/latest.json
-dist-data/api/v1/search-index.json
+dist-data/api/v1/releases/latest.json
 ```
+The canonical manifest is ``v1/releases/manifest.json``; ``api/v1/releases/latest.json``
+is an identical consumer alias for web and MCP. Manifest ``files[].path`` values
+are relative to ``/api/v1`` for JSON slices and carry the ``v1/`` prefix for bulk
+Parquet, SQLite, diffs, and the canonical manifest.
 
-Every file except the manifest is listed in the manifest with `sha256`, byte size,
+Every v1/api artifact except the canonical manifest and its consumer alias is
+listed in the manifest with `sha256`, byte size,
 gzip size, schema name, and record count. `--verify-checksums` re-hashes every listed
 artifact after the build.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render deterministic GitHub Release notes from the published release manifest.
 
-The notes only use values inside ``releases/latest.json`` plus the repository
+The notes only use values inside ``releases/manifest.json`` plus the repository
 name passed on the command line. No wall-clock timestamp, random identifier, or
 machine path is introduced, so regenerating the same manifest produces the same
 Markdown.
@@ -158,7 +158,7 @@ def render_notes(manifest: dict[str, Any], repo: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--manifest", type=Path, default=Path("dist-data/api/v1/releases/latest.json")
+        "--manifest", type=Path, default=Path("dist-data/v1/releases/manifest.json")
     )
     parser.add_argument("--out", type=Path, default=Path("RELEASE_NOTES.md"))
     parser.add_argument("--repo", default="")

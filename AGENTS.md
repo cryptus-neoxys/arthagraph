@@ -31,9 +31,11 @@ Full local gate, then deterministic fixture regeneration:
 ```bash
 just check
 uv run python contracts/scripts/generate_golden_fixtures.py
+just stage-bronze
+just build-live
 ```
 
-`just build` is the pipeline entry point. In Step 0 its CLI prints a Wave 1 notice and exits non-zero; the real DuckDB build lands in `wt/pipeline-duckdb`. Live portal probes are manual, single-request runs of `just probe`.
+`just build` is the fixture build. `just stage-bronze` turns downloaded raw adapter artifacts into Bronze Parquet; `just build-live` runs the deterministic Gold/slice build from that Bronze directory. Live portal probes are manual, single-request runs of `just probe`.
 
 ## Change Workflow
 

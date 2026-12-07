@@ -20,7 +20,7 @@ Example MCP client configuration:
       "command": "npx",
       "args": ["-y", "@arthagraph/mcp"],
       "env": {
-        "ARTHAGRAPH_DATA_URL": "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1"
+        "ARTHAGRAPH_DATA_URL": "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/api/v1"
       }
     }
   }
@@ -50,10 +50,10 @@ Successful responses share one envelope:
     "generated_at_utc": "2026-12-01T00:00:00Z",
     "pipeline_git_sha": "17f4c464f83d927261f9c4dfcdb95379833fc161",
     "api_base_url": "/api/v1",
-    "data_url": "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1"
+    "data_url": "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/api/v1"
   },
   "license": ["GODL-India"],
-  "source_url": "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1/hsn/29339990.json",
+  "source_url": "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/api/v1/hsn/29339990.json",
   "data": {}
 }
 ```
@@ -76,7 +76,7 @@ Codes: `INVALID_INPUT`, `NOT_FOUND`, `DATA_UNAVAILABLE`, `INTERNAL`.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `ARTHAGRAPH_DATA_URL` | `https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1` | Release prefix that serves `releases/latest.json` and the slices |
+| `ARTHAGRAPH_DATA_URL` | `https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/api/v1` | Release prefix that serves `releases/latest.json` and the slices |
 | `ARTHAGRAPH_CACHE_DIR` | OS temp dir + `arthagraph-mcp-cache` | Local cache; `off` disables disk caching |
 | `ARTHAGRAPH_CACHE_TTL_SECONDS` | `900` | Cache lifetime |
 | `ARTHAGRAPH_REQUEST_TIMEOUT_SECONDS` | `10` | Per-request timeout |

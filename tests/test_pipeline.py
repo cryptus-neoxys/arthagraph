@@ -76,6 +76,10 @@ def _validate_slice(path: Path) -> None:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if path.name == "search-index.json":
         schema_name = "search_index_file.schema.json"
+    elif path.name == "latest.json" and path.parent.name == "releases":
+        schema = json.loads((SCHEMAS / "release_manifest.schema.json").read_text())
+        jsonschema.Draft202012Validator(schema).validate(payload)
+        return
     elif path.name == "latest.json":
         schema = json.loads((SCHEMAS / "divergence_card_data.schema.json").read_text())
         validator = jsonschema.Draft202012Validator(schema)
@@ -115,6 +119,15 @@ def test_two_runs_are_byte_identical_and_manifest_checksums_verify(tmp_path: Pat
     assert "v1/arthagraph-latest.sqlite" in paths
     assert "v1/diffs/2026-11-30.ndjson" in paths
     assert "v1/releases/manifest.json" not in paths
+    assert "sectors/chemicals.json" in paths
+    assert "divergence/chemicals.json" in paths
+    assert "divergences/latest.json" in paths
+    assert "search-index.json" in paths
+    assert not any(path.startswith("api/v1/") for path in paths)
+    latest_path = first.out_dir / "api" / "v1" / "releases" / "latest.json"
+    assert latest_path.is_file()
+    assert latest_path.read_bytes() == first.manifest_path.read_bytes()
+    assert "releases/latest.json" not in paths
     assert first.manifest.coverage.month_count == 24
     assert first.manifest.checksum_algorithm == "sha256"
 
@@ -410,3 +423,26 @@ def test_taxonomy_gate_fails_on_unmapped_nsdl_sector(tmp_path: Path) -> None:
     with pytest.raises(GateFailure) as error:
         _build(tmp_path, bronze)
     _assert_gate_failure(error.value, "NSDL_UNMAPPED_SECTOR", "DUPLICATE_PRIMARY_KEY")
+
+
+def test_fortnightly_nsdl_period_end_is_allowed(tmp_path: Path) -> None:
+    bronze = _copy_bronze(tmp_path)
+    flows = bronze / "fact_institutional_flows.parquet"
+    _rewrite_parquet(
+        flows,
+        flows,
+        """
+        SELECT
+            DATE '2026-11-15' AS period_end_date,
+            'fortnightly' AS cadence,
+            'nsdl_fpi_sectoral' AS source_id,
+            'sec:chemicals' AS canonical_sector_id,
+            'equity' AS instrument_class,
+            CAST(100.0 AS DOUBLE) AS net_flow_inr_cr,
+            CAST(20000.0 AS DOUBLE) AS auc_or_aum_inr_cr,
+            'final' AS data_status,
+            'prov:nsdl_fpi:2026-11-15' AS _provenance_id
+        """,
+    )
+    result = _build(tmp_path, bronze)
+    assert not result.gate_report.failures

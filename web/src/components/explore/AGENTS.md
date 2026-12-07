@@ -23,6 +23,9 @@ Do not edit `web/` core files, `contracts/`, or pipeline code from this worktree
 - No runtime OG rendering and no WASM OG worker. OG cards are generated at build time by `og-gen/`.
 - Load the WASM bundle lazily after a user action or when the island becomes visible.
 - Pin the `@duckdb/duckdb-wasm` version in `web/package.json`. Do not load a floating CDN build.
+- The MVP WASM binary is larger than the 25 MiB Workers Static Assets cap. It is
+  served from the pinned R2 `/wasm/duckdb-mvp.wasm`; the worker JS stays in the
+  Worker bundle. Do not re-enable the EH bundle or upload WASM into `web/dist`.
 - Serve WASM assets as static files. No server-side proxy.
 
 ## UX and Failure
@@ -52,13 +55,14 @@ Report the Parquet files queried, columns projected, range request behavior, bun
 
 - `presets.ts` holds the five one-click SQL presets. World totals use
   `partner_iso2 = 'WL'`; China slices use `'CN'`.
-- `sources.ts` resolves `PUBLIC_PARQUET_BASE_URL`, falls back to the Vite-served
-  repository fixtures in dev, and defaults to the published R2 `/v1` base in
-  production. `dev-fixtures.ts` is dynamically imported behind `import.meta.env.DEV`
-  and is not emitted in the production build.
-- `engine.ts` is the only module that imports `@duckdb/duckdb-wasm`. It is
-  dynamically imported on the first Run, registers each Parquet object as an HTTP
-  file with direct range reads, and is terminated on `pagehide`.
+- `sources.ts` resolves `PUBLIC_PARQUET_BASE_URL` (default R2 `/v1`),
+  fetches `/api/v1/releases/latest.json`, and derives the manifest-listed
+  `fact_*/year=YYYY/data.parquet` objects. `dev-fixtures.ts` is dynamically
+  imported behind `import.meta.env.DEV` and is not emitted in production.
+- `engine.ts` is the only module that imports `@duckdb/duckdb-wasm`. It registers
+  every yearly Parquet object as an HTTP file with direct range reads, unions
+  them into the logical `fact_trade_hsn`, `fact_institutional_flows`, and
+  `meta_provenance` views, and terminates on `pagehide`.
 - `url-state.ts` stores gzip-compressed, base64url-encoded SQL in `?sql=`.
 - `workbench.ts` owns the DOM, presets, exports, URL sync, and DuckDB CLI
   command. Result rows render up to 200 rows; exports capture up to 10,000.

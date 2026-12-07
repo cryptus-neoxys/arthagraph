@@ -45,7 +45,7 @@ export function registerSearchTool(server: McpServer, client: DataClient): void 
 
 Returns ranked entries with id, kind, label, subtitle, href, keywords, sector_ids, isin, hsn_code, and a relevance score. Pass a returned sector slug to get_sector_flows, an ISIN to get_entity_telemetry, or an HSN code to get_trade_hsn. Results are bounded to 25 per page.
 
-Snapshot: reads search-index.json from the release pinned by ARTHAGRAPH_DATA_URL (default https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1).
+Snapshot: reads search-index.json from the release pinned by ARTHAGRAPH_DATA_URL (default https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/api/v1).
 License: registry metadata is ODbL-1.0; sectors may link to NSDL/AMFI (Upstream-Attributed-NonCommercial-Research) and TradeStat (GODL-India) slices.`,
       inputSchema: searchInput,
       outputSchema: responseEnvelopeSchema,

@@ -10,7 +10,7 @@ interface Props {
   title: string;
   description: string;
   canonicalPath?: string;
-  ogKind: "home" | "sector" | "entity" | "hsn" | "release" | "dataset";
+  ogKind: "default" | "sector" | "entity" | "hsn";
   ogId: string;
   ogTitle?: string;
   ogDescription?: string;
@@ -40,7 +40,10 @@ const {
 
 const release = getRelease();
 const canonical = new URL(canonicalPath, Astro.site ?? Astro.url).toString();
-const ogImage = new URL(`/og/${ogKind}/${ogId}.png`, Astro.site ?? Astro.url).toString();
+const ogImage = new URL(
+  ogKind === "default" ? "/og/default.png" : `/og/${ogKind}/${ogId}.png`,
+  Astro.site ?? Astro.url,
+).toString();
 const jsonLdItems = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
 const effectiveLicenses = licenses.length > 0 ? licenses : release.licenses;
 const siteName = "ArthaGraph";

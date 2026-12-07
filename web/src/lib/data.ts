@@ -64,9 +64,10 @@ function readJson<T>(relativePath: string): T {
   return parsed;
 }
 
-function listJsonStems(relativeDir: string): string[] {
+function listJsonStems(relativeDir: string, optional = false): string[] {
   const absolute = path.join(dataDir(), relativeDir);
   if (!existsSync(absolute)) {
+    if (optional) return [];
     throw new Error(`Missing slice directory "${relativeDir}" under ${dataDir()}.`);
   }
   return readdirSync(absolute)
@@ -134,7 +135,7 @@ export function getHsnByCode(code: string): HsnRecord {
 
 export function getDivergences(): DivergenceCardData[] {
   if (!divergenceCache) {
-    divergenceCache = listJsonStems("divergence").map((slug) =>
+    divergenceCache = listJsonStems("divergence", true).map((slug) =>
       readJson<DivergenceCardData>(`divergence/${slug}.json`),
     );
   }
@@ -281,7 +282,8 @@ export function getEntitiesForSector(sector: SectorRecord): EntityRecord[] {
 }
 
 export function getHsnForEntity(entity: EntityRecord): HsnRecord[] {
-  return entity.hsn_codes.map((code) => getHsnByCode(code));
+  const available = new Set(getHsnSlices().map((hsn) => hsn.hsn_code));
+  return entity.hsn_codes.filter((code) => available.has(code)).map((code) => getHsnByCode(code));
 }
 
 export function getSectorTradeHsn(sector: SectorRecord): SectorTradeHsn[] {
@@ -493,21 +495,30 @@ export function isChina(partner: { partner_iso2?: string; code?: string }): bool
   return partnerCode(partner.partner_iso2 ?? partner.code) === "CN";
 }
 
+export function releaseArtifactUrl(relativePath: string, links: ReleaseLinks): string {
+  if (relativePath.startsWith("v1/")) {
+    return `${links.base}/${relativePath}`;
+  }
+  return `/api/v1/${relativePath}`;
+}
+
 export function getReleaseLinks(release: ReleaseManifest): ReleaseLinks {
   const configured = process.env.PUBLIC_R2_BASE_URL?.trim();
   const root = (
-    configured && configured.length > 0 ? configured : "https://data.arthagraph.dev"
+    configured && configured.length > 0
+      ? configured
+      : "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev"
   ).replace(/\/+$/, "");
-  const base = `${root}/releases/${release.release_id}`;
+  const year = release.coverage.end_month.slice(0, 4);
   return {
-    base,
+    base: root,
     parquet: {
-      institutionalFlows: `${base}/parquet/fact_institutional_flows.parquet`,
-      tradeHsn: `${base}/parquet/fact_trade_hsn.parquet`,
-      provenance: `${base}/parquet/meta_provenance.parquet`,
+      institutionalFlows: `${root}/v1/fact_institutional_flows/year=${year}/data.parquet`,
+      tradeHsn: `${root}/v1/fact_trade_hsn/year=${year}/data.parquet`,
+      provenance: `${root}/v1/meta_provenance.parquet`,
     },
-    sqlite: `${base}/arthagraph.sqlite`,
-    diff: `${base}/diff.json`,
-    checksums: `${base}/SHA256SUMS`,
+    sqlite: `${root}/v1/arthagraph-latest.sqlite`,
+    diff: `${root}/v1/diffs/${release.snapshot_date}.ndjson`,
+    checksums: `${root}/v1/releases/manifest.json`,
   };
 }

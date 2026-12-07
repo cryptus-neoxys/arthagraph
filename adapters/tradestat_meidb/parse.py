@@ -749,12 +749,14 @@ def parse_artifact(raw_path: Path, provenance_id: str) -> ParseResult:
             continue
         unit_code = accumulator.unit_code or unit_map.get((period_month, flow, hsn_code))
         if unit_code is None:
-            skipped += 1
+            # World pages publish some value rows without a quantity/unit page.
+            # Keep the value for reconciliation under the generic UNT code
+            # instead of dropping it; the warning preserves the provenance.
+            unit_code = UnitCode.UNT
             warnings.append(
                 f"missing unit for {hsn_code} {partner_iso2} "
-                f"{period_month.isoformat()} {flow.value}"
+                f"{period_month.isoformat()} {flow.value}; using UNT"
             )
-            continue
         quantity = accumulator.values.get(ReportKind.QUANTITY)
         try:
             facts.append(

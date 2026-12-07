@@ -450,7 +450,11 @@ const jsonLd = [
             {evidence.map(({ exposure, hsn }) => (
               <tr>
                 <th scope="row" class="font-normal">
-                  <a class="text-accent" href={`/trade/hsn/${exposure.hsn_code}/`}>{exposure.hsn_code}</a>
+                  {hsn ? (
+                    <a class="text-accent" href={`/trade/hsn/${exposure.hsn_code}/`}>{exposure.hsn_code}</a>
+                  ) : (
+                    <span class="num text-muted">{exposure.hsn_code}</span>
+                  )}
                   {hsn && <span class="ml-2 text-muted">{hsn.description}</span>}
                 </th>
                 <td>{EXPOSURE_ROLE_LABELS[exposure.exposure_role] ?? exposure.exposure_role}</td>

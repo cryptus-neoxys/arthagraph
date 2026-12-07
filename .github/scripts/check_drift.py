@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail an ingest run when upstream data drifted, and keep one issue updated.
 
-The pipeline is expected to write ``dist-data/drift_report.json``. A report with
+The pipeline is expected to write ``dist-data/v1/releases/drift_report.json``. A report with
 drift opens or updates a single labeled GitHub issue before any production
 artifact is overwritten, then exits non-zero. A missing report fails closed so a
 pipeline regression cannot silently publish unchecked data.
@@ -45,7 +45,15 @@ def _drift_present(report: dict[str, Any]) -> bool:
         if isinstance(value, (list, dict)) and value:
             return True
 
-    return report.get("status") in {"drift", "mismatch", "failed"}
+    if report.get("status") in {"drift", "mismatch", "failed", "fail"}:
+        return True
+    gates = report.get("gates")
+    if isinstance(gates, dict):
+        for gate in gates.values():
+            if isinstance(gate, dict) and gate.get("status") == "fail":
+                return True
+    issues = report.get("issues")
+    return isinstance(issues, list) and len(issues) > 0
 
 
 def _excerpt(report: dict[str, Any]) -> str:
@@ -83,7 +91,9 @@ def _ensure_label(repo: str, label: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--report", type=Path, default=Path("dist-data/drift_report.json"))
+    parser.add_argument(
+        "--report", type=Path, default=Path("dist-data/v1/releases/drift_report.json")
+    )
     parser.add_argument("--label", default="upstream-drift")
     parser.add_argument("--title", default="Upstream drift detected in scheduled ingest")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))

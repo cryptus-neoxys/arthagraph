@@ -100,10 +100,10 @@ function planRender(
 ): readonly RenderPlan[] {
   const seen = new Set<string>();
   return cards.map((card) => {
-    const key = `${card.type}/${safeFileStem(card.id)}`;
+    const key = card.type === "default" ? "default" : `${card.type}/${safeFileStem(card.id)}`;
     if (seen.has(key)) throw new Error(`Duplicate card output ${key}`);
     seen.add(key);
-    const relativePath = `${card.type}/${safeFileStem(card.id)}.png`;
+    const relativePath = card.type === "default" ? "default.png" : `${key}.png`;
     const inputHash = sha256(
       stableStringify({
         renderer: RENDERER_VERSION,

@@ -21,9 +21,9 @@ const python = [
 ].join("\n");
 
 const curl = [
-  `curl -sL '${links.diff}' -o diff.json`,
+  `curl -sL '${links.diff}' -o release-diff.ndjson`,
   `curl -sL '${links.parquet.tradeHsn}' -o fact_trade_hsn.parquet`,
-  `curl -sL '${links.checksums}' -o SHA256SUMS`,
+  `curl -sL '${links.checksums}' -o manifest.json`,
 ].join("\n");
 
 const samples = [

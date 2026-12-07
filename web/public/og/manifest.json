@@ -9,6 +9,19 @@
   },
   "cards": [
     {
+      "id": "default",
+      "type": "default",
+      "canonical_id": "2026-11-30",
+      "path": "default.png",
+      "sha256": "d20d0c71d363444020c8d1e2b9c8d840598de56f23c4599d0fc956fd86831a72",
+      "bytes": 47213,
+      "width": 1200,
+      "height": 630,
+      "source_file": "releases/latest.json",
+      "as_of_month": "2026-11-30",
+      "license": "GODL-India · Upstream-Attributed-NonCommercial-Research"
+    },
+    {
       "id": "sector/chemicals",
       "type": "sector",
       "canonical_id": "sec:chemicals",
@@ -204,5 +217,5 @@
       "license": "GODL-India"
     }
   ],
-  "total_bytes": 846225
+  "total_bytes": 893438
 }

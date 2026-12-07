@@ -40,7 +40,7 @@ dev = [
 
 [tool.pytest.ini_options]
 minversion = "8.0"
-testpaths = ["contracts/python/tests"]
+testpaths = ["contracts/python/tests", "adapters", "pipeline", "tests"]
 addopts = "-ra"
 pythonpath = ["."]
 

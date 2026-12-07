@@ -4,6 +4,7 @@
  */
 
 export {
+  buildDefaultCard,
   buildDivergenceCard,
   buildEntityCard,
   buildHsnCard,

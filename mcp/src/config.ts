@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 import type { LicenseId, ReleaseManifest } from "@arthagraph/contracts";
 
-/** Public R2 bucket that serves the precompiled v1 slices. */
-export const DEFAULT_DATA_URL = "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1";
+/** Public R2 bucket that serves the precompiled API slices under /api/v1. */
+export const DEFAULT_DATA_URL = "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/api/v1";
 
 /** Static slices change only when a release is published, so 15 minutes is plenty. */
 export const DEFAULT_CACHE_TTL_SECONDS = 900;

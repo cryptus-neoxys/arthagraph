@@ -19,7 +19,7 @@ export interface QueryResult {
 
 export interface ResolvedSources {
   /** Parquet URLs registered with DuckDB-WASM for range reads. */
-  urls: Record<ParquetFile, string>;
+  urls: Record<ParquetFile, readonly string[]>;
   /** Absolute base used by the copyable DuckDB CLI command. */
   baseUrl: string;
   /** True when the browser is reading the repository fixtures in dev. */

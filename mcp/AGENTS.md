@@ -10,7 +10,7 @@ Read-only stdio MCP server for ArthaGraph data. It is published as
 ## Data Access
 
 - Read precompiled static JSON slices from `ARTHAGRAPH_DATA_URL`, default
-  `https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1`.
+  `https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/api/v1`.
 - No live database, no query server, no DuckDB daemon, no API key, and no
   upstream portal calls at tool runtime.
 - Successful slices are cached in memory and in the OS temp directory

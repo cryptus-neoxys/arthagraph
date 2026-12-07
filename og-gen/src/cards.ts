@@ -535,6 +535,42 @@ export function buildDivergenceCard(card: DivergenceCardData): CardModel {
   };
 }
 
+export function buildDefaultCard(bundle: InputBundle): CardModel {
+  const release = bundle.manifest?.data;
+  const months = release?.coverage.month_count ?? bundle.sectors[0]?.data.timeseries.length ?? 0;
+  const snapshot = release?.snapshot_date ?? bundle.snapshotDate;
+  return {
+    type: "default",
+    typeLabel: "OVERVIEW / 01",
+    id: "default",
+    canonicalLabel: "SNAPSHOT",
+    canonicalId: snapshot,
+    title: "ArthaGraph",
+    subtitle: "India's capital flows and real trade, compiled into one static ledger.",
+    heroLabel: "COVERAGE",
+    heroNumber: String(months),
+    heroUnit: "MONTHS",
+    heroTone: "accent",
+    delta: null,
+    warning: null,
+    stats: [
+      stat("SECTORS", formatCount(bundle.sectors.length)),
+      stat("HSN8 CODES", formatCount(bundle.hsn.length)),
+      stat("ENTITY PAGES", formatCount(bundle.entities.length)),
+    ],
+    chart: emptyChart(
+      "NSDL FPI · AMFI · MoCI TRADESTAT",
+      "Static release · no request-time database",
+    ),
+    source: "NSDL FPI · AMFI monthly · MoCI TradeStat",
+    license: licenseText(
+      release?.licenses ?? ["GODL-India", "Upstream-Attributed-NonCommercial-Research"],
+    ),
+    asOf: snapshot,
+    permalink: "/",
+  };
+}
+
 function planned(
   type: PlannedCard["type"],
   id: string,
@@ -549,7 +585,9 @@ function planned(
  * card type and id so manifests and caches are byte-stable.
  */
 export function planCards(bundle: InputBundle): readonly PlannedCard[] {
-  const cards: PlannedCard[] = [];
+  const cards: PlannedCard[] = [
+    planned("default", "default", "releases/latest.json", buildDefaultCard(bundle)),
+  ];
   for (const source of bundle.sectors) {
     cards.push(
       planned("sector", source.data.slug, source.relativePath, buildSectorCard(source.data)),
@@ -577,6 +615,7 @@ export function planCards(bundle: InputBundle): readonly PlannedCard[] {
   }
 
   const order: Record<PlannedCard["type"], number> = {
+    default: -1,
     sector: 0,
     divergence: 1,
     entity: 2,

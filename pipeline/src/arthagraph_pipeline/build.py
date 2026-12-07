@@ -183,7 +183,14 @@ def build_pipeline(
         )
         manifest_path = output_path / "v1" / "releases" / "manifest.json"
         manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+        # The canonical manifest lives under /v1/releases/manifest.json; the
+        # consumer/MCP alias keeps the historical releases/latest.json shape
+        # under /api/v1 so web and MCP read one static tree.
+        latest_path = output_path / "api" / "v1" / "releases" / "latest.json"
+        latest_path.parent.mkdir(parents=True, exist_ok=True)
+        latest_path.write_bytes(manifest_path.read_bytes())
         artifacts.append(Artifact(manifest_path, "ReleaseManifest", len(manifest.files)))
+        artifacts.append(Artifact(latest_path, "ReleaseManifest", len(manifest.files)))
 
         if verify_checksums:
             errors = verify_manifest(output_path)

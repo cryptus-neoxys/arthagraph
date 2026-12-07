@@ -250,7 +250,10 @@ def _schema_domain_issues(connection: duckdb.DuckDBPyConnection) -> list[GateIss
             "cadence NOT IN ('daily', 'weekly', 'fortnightly', 'monthly', 'quarterly', 'annual')",
         ),
         ("FLOW_DATA_STATUS_DOMAIN", "data_status NOT IN ('final', 'provisional', 'revised')"),
-        ("FLOW_PERIOD_NOT_MONTH_END", "period_end_date <> last_day(period_end_date)"),
+        (
+            "FLOW_PERIOD_NOT_MONTH_END",
+            "cadence = 'monthly' AND period_end_date <> last_day(period_end_date)",
+        ),
         ("NON_FINITE_NET_FLOW", "isnan(net_flow_inr_cr) OR isinf(net_flow_inr_cr)"),
     )
     provenance_predicates = (

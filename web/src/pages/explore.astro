@@ -13,6 +13,9 @@ const sourceLabel = configuredBase
 const title = "Explore · SQL workbench · ArthaGraph";
 const description =
   "Query ArthaGraph's static Gold Parquet in the browser with DuckDB-WASM, HTTP range requests, and shareable SQL URLs. No server-side database.";
+const site = Astro.site ?? new URL("https://arthagraph.dev");
+const canonical = new URL(Astro.url.pathname, site).toString();
+const ogImage = new URL("/og/default.png", site).toString();
 ---
 
 <!doctype html>
@@ -24,6 +27,21 @@ const description =
     <meta name="theme-color" content="#09090B" />
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:site_name" content="ArthaGraph" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={title} />
     <title>{title}</title>
   </head>
   <body>
@@ -34,6 +52,7 @@ const description =
         <a class="brand" href="/">artha<span class="brand-accent">graph</span></a>
         <span class="crumb">explore</span>
         <nav class="topnav" aria-label="Page">
+          <a href="/">Ledger</a>
           <a href="#workbench">Workbench</a>
           <a href="#schema">Schema</a>
           <a href="#isolation">Isolation</a>
@@ -48,7 +67,6 @@ const description =
     <main id="main" class="shell">
       <section class="hero" aria-labelledby="page-title">
         <div class="hero-copy">
-          <p class="eyebrow">Developer surface / 01</p>
           <h1 id="page-title">
             Query the release <span class="accent">in your browser.</span>
             <span class="cursor" aria-hidden="true">_</span>
@@ -109,7 +127,7 @@ hsn_code | partner_iso2 | value_usd_mn | unit_code
 
       <section class="page-section" id="schema" aria-labelledby="schema-title">
         <div class="section-head">
-          <p class="section-kicker">02 / schema</p>
+          <p class="section-kicker">Schema</p>
           <div>
             <h2 id="schema-title">Three frozen relations.</h2>
             <p>
@@ -153,7 +171,7 @@ hsn_code | partner_iso2 | value_usd_mn | unit_code
 
       <section class="page-section" id="isolation" aria-labelledby="isolation-title">
         <div class="section-head">
-          <p class="section-kicker">03 / isolation</p>
+          <p class="section-kicker">Isolation</p>
           <div>
             <h2 id="isolation-title">Static by construction.</h2>
             <p>
@@ -230,7 +248,7 @@ hsn_code | partner_iso2 | value_usd_mn | unit_code
         --border-strong: #3f3f46;
         --ink: #f4f4f5;
         --muted: #a1a1aa;
-        --faint: #8b8b94;
+        --faint: #a1a1aa;
         --emerald: #10b981;
         --accent: #38bdf8;
         --danger: #f87171;
@@ -395,6 +413,10 @@ hsn_code | partner_iso2 | value_usd_mn | unit_code
         color: var(--muted);
       }
 
+      .footer a {
+        color: var(--muted);
+      }
+
       .topnav a:hover {
         color: var(--accent);
         text-decoration: none;
@@ -428,23 +450,6 @@ hsn_code | partner_iso2 | value_usd_mn | unit_code
         gap: clamp(2rem, 5vw, 4rem);
         grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr);
         padding: clamp(3rem, 7vw, 6rem) 0 clamp(2rem, 4vw, 3rem);
-      }
-
-      .eyebrow {
-        align-items: center;
-        color: var(--emerald);
-        display: flex;
-        font-size: 0.58rem;
-        gap: 0.6rem;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-      }
-
-      .eyebrow::before {
-        background: var(--emerald);
-        content: "";
-        height: 1px;
-        width: 1.5rem;
       }
 
       .hero h1 {
@@ -696,7 +701,7 @@ hsn_code | partner_iso2 | value_usd_mn | unit_code
         padding-top: 0.5rem;
       }
 
-      .note-card code {
+      .note-card p code {
         color: var(--accent);
         font-size: 0.58rem;
       }
@@ -718,7 +723,7 @@ hsn_code | partner_iso2 | value_usd_mn | unit_code
         line-height: 1.6;
       }
 
-      .check-list code {
+      .check-list span code {
         color: var(--ink);
       }
 
@@ -736,10 +741,6 @@ hsn_code | partner_iso2 | value_usd_mn | unit_code
         gap: 0.75rem 2rem;
         justify-content: space-between;
         padding: 1.5rem 0 2rem;
-      }
-
-      .footer a {
-        color: var(--muted);
       }
 
       @keyframes blink {

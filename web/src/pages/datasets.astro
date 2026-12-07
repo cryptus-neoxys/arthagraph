@@ -11,6 +11,7 @@ import {
   getRelease,
   getReleaseLinks,
   getSectors,
+  releaseArtifactUrl,
 } from "../lib/data";
 import {
   formatBytes,
@@ -27,7 +28,7 @@ const links = getReleaseLinks(release);
 const sectors = getSectors();
 const hsnSlices = getHsnSlices();
 const site = Astro.site ?? new URL("https://arthagraph.dev");
-const latestJson = (path: string) => `/api/v1/${path}`;
+const partitionYear = release.coverage.end_month.slice(0, 4);
 
 const sources = [
   {
@@ -107,8 +108,8 @@ const jsonLd = [
   title="Datasets — static JSON, Parquet, and SQLite | ArthaGraph"
   description="Direct downloads for NSDL FPI, AMFI monthly, and DGFT TradeStat HSN8 data. Static JSON slices, Parquet, SQLite, and release diffs, all attributed and checksummed."
   canonicalPath="/datasets/"
-  ogKind="dataset"
-  ogId="index"
+  ogKind="default"
+  ogId="default"
   licenses={release.licenses}
   generatedAt={release.generated_at_utc}
   jsonLd={jsonLd}
@@ -198,14 +199,14 @@ const jsonLd = [
       <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         {[
           {
-            name: "fact_trade_hsn.parquet",
+            name: `fact_trade_hsn/year=${partitionYear}/data.parquet`,
             label: "TradeStat partner-level HSN8 facts",
             href: links.parquet.tradeHsn,
             format: "Parquet · ZSTD",
             note: "Sorted by (period_date, primary_id). Partner rows, value, quantity, unit, taxonomy.",
           },
           {
-            name: "fact_institutional_flows.parquet",
+            name: `fact_institutional_flows/year=${partitionYear}/data.parquet`,
             label: "NSDL and AMFI institution flows",
             href: links.parquet.institutionalFlows,
             format: "Parquet · ZSTD",
@@ -219,22 +220,22 @@ const jsonLd = [
             note: "Snapshot dates, source ids, upstream URLs, and license tags.",
           },
           {
-            name: "arthagraph.sqlite",
+            name: "arthagraph-latest.sqlite",
             label: "Portable SQLite snapshot",
             href: links.sqlite,
             format: "SQLite",
             note: "The same release tables in one file for offline analysis.",
           },
           {
-            name: "diff.json",
+            name: "release diff (NDJSON)",
             label: "Release diff",
             href: links.diff,
             format: "JSON",
             note: "Machine-readable change set between this release and the prior snapshot.",
           },
           {
-            name: "SHA256SUMS",
-            label: "Release checksums",
+            name: "manifest.json",
+            label: "Release manifest",
             href: links.checksums,
             format: "text/plain",
             note: "Verify every bulk object before use.",
@@ -285,7 +286,7 @@ const jsonLd = [
             {release.files.map((file) => (
               <tr>
                 <th scope="row" class="font-normal">
-                  <a class="text-accent" href={latestJson(file.path)}>{file.path}</a>
+                  <a class="text-accent" href={releaseArtifactUrl(file.path, links)}>{file.path}</a>
                 </th>
                 <td class="text-muted">{file.schema_name}</td>
                 <td class="numeric">{formatNumber(file.records)}</td>
@@ -304,7 +305,7 @@ const jsonLd = [
                   </button>
                 </td>
                 <td>
-                  <a class="label text-accent no-underline hover:underline" href={latestJson(file.path)}>open</a>
+                  <a class="label text-accent no-underline hover:underline" href={releaseArtifactUrl(file.path, links)}>open</a>
                 </td>
               </tr>
             ))}

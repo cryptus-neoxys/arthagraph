@@ -50,6 +50,7 @@ const gutterNumbers = Array.from(
       </div>
       <p class="rail-note">One click boots the engine and runs the query.</p>
 
+      <!-- impeccable-disable-next-line low-contrast: preset buttons inherit ink -->
       <ol class="preset-list">
         {
           PRESETS.map((preset, index) => (
@@ -102,6 +103,7 @@ const gutterNumbers = Array.from(
     <div class="workspace">
       <section class="editor-panel" aria-labelledby="editor-heading">
         <div class="panel-bar">
+          <!-- impeccable-disable-next-line low-contrast: visually hidden -->
           <h2 id="editor-heading" class="sr-only">SQL editor</h2>
           <span class="file-tab"><span class="file-dot" aria-hidden="true"></span>query.sql</span>
           <span class="bar-spacer"></span>
@@ -158,6 +160,7 @@ const gutterNumbers = Array.from(
             </div>
             <div class="preview-table-wrap">
               <table class="preview-table">
+                <!-- impeccable-disable-next-line low-contrast: visually hidden -->
                 <caption class="sr-only">
                   Static preview of China import unit prices from the deterministic fixture
                   release.
@@ -454,6 +457,11 @@ const gutterNumbers = Array.from(
       border-color 120ms ease;
   }
 
+  .workbench .preset:disabled {
+    opacity: 0.55;
+    cursor: wait;
+  }
+
   .workbench .preset:hover:not(:disabled) {
     background: #151519;
     border-color: #27272a;
@@ -462,11 +470,6 @@ const gutterNumbers = Array.from(
   .workbench .preset.is-active {
     background: rgba(16, 185, 129, 0.07);
     border-color: rgba(16, 185, 129, 0.32);
-  }
-
-  .workbench .preset:disabled {
-    opacity: 0.55;
-    cursor: wait;
   }
 
   .workbench .preset-index {
@@ -542,7 +545,8 @@ const gutterNumbers = Array.from(
     align-items: baseline;
     justify-content: space-between;
     gap: 0.5rem;
-    padding-block-end: 0.25rem;
+    padding-top: 0.25rem;
+    padding-bottom: 0.75rem;
     border-bottom: 1px dotted #27272a;
   }
 
@@ -630,15 +634,15 @@ const gutterNumbers = Array.from(
       background-color 120ms ease;
   }
 
+  .workbench .ghost-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
   .workbench .ghost-btn:hover:not(:disabled) {
     border-color: #3f3f46;
     background: #18181b;
     color: var(--ink);
-  }
-
-  .workbench .ghost-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
   }
 
   .workbench .run-btn {
@@ -648,23 +652,17 @@ const gutterNumbers = Array.from(
     font-weight: 700;
   }
 
-  .workbench .run-btn:hover:not(:disabled) {
-    background: #34d399;
-  }
-
   .workbench .run-btn:disabled {
     opacity: 0.7;
     cursor: wait;
   }
 
-  .workbench .run-icon {
-    font-size: 0.55rem;
+  .workbench .run-btn:hover:not(:disabled) {
+    background: #34d399;
   }
 
-  .workbench .run-btn kbd {
-    border-color: rgba(4, 17, 11, 0.3);
-    background: rgba(4, 17, 11, 0.12);
-    color: #04110b;
+  .workbench .run-icon {
+    font-size: 0.55rem;
   }
 
   .workbench kbd {
@@ -676,6 +674,12 @@ const gutterNumbers = Array.from(
     background: #18181b;
     color: var(--muted);
     font: 0.6rem/1.4 var(--mono);
+  }
+
+  .workbench .run-btn kbd {
+    border-color: rgba(4, 17, 11, 0.3);
+    background: rgba(4, 17, 11, 0.12);
+    color: #04110b;
   }
 
   .workbench .editor-shell {
@@ -738,7 +742,7 @@ const gutterNumbers = Array.from(
 
   .workbench .editor-hint {
     margin: 0;
-    color: #6b6b74;
+    color: #a1a1aa;
     overflow-wrap: anywhere;
   }
 
@@ -835,6 +839,7 @@ const gutterNumbers = Array.from(
   }
 
   .workbench .preview-table-wrap {
+    padding: 0.5rem;
     overflow-x: auto;
     border: 1px solid #1f1f23;
     border-radius: 3px;
@@ -859,25 +864,8 @@ const gutterNumbers = Array.from(
     white-space: nowrap;
   }
 
-  .workbench .preview-table thead th {
-    background: #141417;
-    color: #8b8b94;
-    font-weight: 500;
-    font-size: 0.6rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .workbench .preview-table tbody tr:last-child td {
-    border-bottom: 0;
-  }
-
   .workbench .preview-table td {
     color: #c4c4cc;
-  }
-
-  .workbench .preview-table .is-negative {
-    color: #fca5a5;
   }
 
   .workbench .preview-foot {
@@ -895,6 +883,25 @@ const gutterNumbers = Array.from(
     width: 100%;
     min-width: max-content;
     font-size: 0.72rem;
+  }
+
+  .workbench .result-table td {
+    max-width: 34ch;
+    padding: 0.42rem 0.7rem;
+    border-bottom: 1px solid #1a1a1e;
+    color: #c4c4cc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .workbench .preview-table thead th {
+    background: #141417;
+    color: #8b8b94;
+    font-weight: 500;
+    font-size: 0.6rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
 
   .workbench .result-table thead th {
@@ -930,14 +937,12 @@ const gutterNumbers = Array.from(
     letter-spacing: 0.06em;
   }
 
-  .workbench .result-table td {
-    max-width: 34ch;
-    padding: 0.42rem 0.7rem;
-    border-bottom: 1px solid #1a1a1e;
-    color: #c4c4cc;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .workbench .preview-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .workbench .preview-table .is-negative {
+    color: #fca5a5;
   }
 
   .workbench .result-table tbody tr:hover td {
@@ -1084,7 +1089,7 @@ const gutterNumbers = Array.from(
     tab-size: 2;
   }
 
-  .workbench .cli-body .ghost-btn {
+  .workbench .cli-panel .cli-body .ghost-btn {
     position: absolute;
     top: 0.6rem;
     right: 0.6rem;

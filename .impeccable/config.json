@@ -1,0 +1,6 @@
+{
+  "detector": {
+    "extensions": [{ "ext": ".astro", "engine": "html" }],
+    "ignoreRules": ["undersized-ui-text", "tiny-text"]
+  }
+}

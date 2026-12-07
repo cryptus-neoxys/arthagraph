@@ -394,6 +394,7 @@ class SliceBuilder:
         self.snapshot = snapshot
         self.sip_available = sip_available
         self.generated_at = _generated_at(snapshot)
+        self.mapped_hsn_codes = frozenset(mapping.hsn_code for mapping in registry.mappings)
         self.trade_rows = self._rows("fact_trade_hsn")
         self.flow_rows = self._rows("fact_institutional_flows")
         self.effective_trade = self._rows("trade_effective")
@@ -1056,7 +1057,7 @@ class SliceBuilder:
                     isin=entity.isin,
                 )
             )
-        for hsn_code in sorted(self.hsn_months):
+        for hsn_code in sorted(set(self.hsn_months) & self.mapped_hsn_codes):
             entries.append(
                 SearchIndexEntry(
                     id=f"hsn:{hsn_code}",
@@ -1156,7 +1157,7 @@ def write_slices(
             )
         )
 
-    for hsn_code in sorted(builder.hsn_months):
+    for hsn_code in sorted(set(builder.hsn_months) & builder.mapped_hsn_codes):
         slice_value = builder.hsn_slice(hsn_code)
         artifacts.append(
             _write_json_slice(
@@ -1275,8 +1276,10 @@ def _schema_name_for(path: Path) -> str:
         return "HsnSlice"
     if path.parent.name == "divergence":
         return "DivergenceCardData"
+    if path.parent.name == "divergences" and name == "latest.json":
+        return "DivergenceCardSet"
     if name == "latest.json":
-        return "DivergenceCardData"
+        return "Artifact"
     if name == "search-index.json":
         return "SearchIndexFile"
     if name == "drift_report.json":
@@ -1311,6 +1314,8 @@ def write_manifest(
             if path == manifest_path:
                 continue
             relative = path.relative_to(out_dir).as_posix()
+            if relative.startswith("api/v1/"):
+                relative = relative[len("api/v1/") :]
             data = path.read_bytes()
             files.append(
                 ReleaseFile(
@@ -1393,8 +1398,17 @@ def verify_manifest(out_dir: Path) -> list[str]:
         return [f"missing manifest: {manifest_path}"]
     payload = json.loads(manifest_path.read_text(encoding="utf-8"))
     problems: list[str] = []
+    latest_path = out_dir / "api" / "v1" / "releases" / "latest.json"
+    if not latest_path.is_file():
+        problems.append("missing consumer manifest alias: api/v1/releases/latest.json")
+    elif latest_path.read_bytes() != manifest_path.read_bytes():
+        problems.append("consumer manifest alias does not match v1/releases/manifest.json")
     for record in payload.get("files", []):
-        path = out_dir / record["path"]
+        relative = record["path"]
+        if relative.startswith("v1/"):
+            path = out_dir / relative
+        else:
+            path = out_dir / "api" / "v1" / relative
         if not path.is_file():
             problems.append(f"missing artifact: {record['path']}")
             continue
@@ -1423,6 +1437,8 @@ def check_slice_artifacts(out_dir: Path, contracts_dir: Path) -> list[Artifact]:
             _validate(payload, "DivergenceCardData", contracts_dir)
         elif path.name == "search-index.json":
             _validate(payload, "SearchIndexFile", contracts_dir)
+        elif path.name == "latest.json" and path.parent.name == "releases":
+            _validate(payload, "ReleaseManifest", contracts_dir)
         elif path.name == "latest.json":
             for card in payload.get("cards", []):
                 _validate(card, "DivergenceCardData", contracts_dir)

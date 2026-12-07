@@ -34,6 +34,11 @@ HTML page with an optional `<stem>.meta.json` sidecar.
 {"reachable": true, "status_code": 200, "last_updated": "2026-11-18", "geo_blocked_suspected": false}
 ```
 
+The CLI loads unique 8-digit `hsn_code` values from
+`registry/hsn_to_entity/*.yaml` for partner splits by default. `--hsn` overrides
+that list. `--latest` reads the portal's published range and fetches the newest
+month; `--start` and `--end` must span one calendar month.
+
 ## Parser invariants
 
 - Fact key: `(hs_taxonomy, hsn_code, partner_iso2, period_month, flow_direction)`.

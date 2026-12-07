@@ -14,6 +14,7 @@ import type { OgManifest } from "../types.js";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_DIR = resolve(HERE, "../../../contracts/fixtures/api/v1");
 const BUDGET = 120 * 1024;
+const CARD_COUNT = 16;
 
 function sha256(buffer: Buffer): string {
   return createHash("sha256").update(buffer).digest("hex");
@@ -37,19 +38,20 @@ test("renders every card as a valid 1200x630 PNG under 120 KB", async () => {
       force: true,
     });
 
-    assert.equal(result.rendered, 15);
+    assert.equal(result.rendered, CARD_COUNT);
     assert.equal(result.skipped, 0);
     const manifest = JSON.parse(readFileSync(result.manifestPath, "utf8")) as OgManifest;
-    assert.equal(manifest.cards.length, 15);
+    assert.equal(manifest.cards.length, CARD_COUNT);
     assert.equal(
       manifest.total_bytes,
       manifest.cards.reduce((sum, card) => sum + card.bytes, 0),
     );
 
     const kinds = new Set(manifest.cards.map((card) => card.type));
-    for (const kind of ["sector", "entity", "hsn", "divergence"] as const) {
+    for (const kind of ["default", "sector", "entity", "hsn", "divergence"] as const) {
       assert.ok(kinds.has(kind), `missing ${kind} card`);
     }
+    assert.equal(manifest.cards[0]?.path, "default.png");
 
     for (const card of manifest.cards) {
       const png = readFileSync(join(outDir, card.path));
@@ -70,19 +72,19 @@ test("cache hits skip unchanged cards and manifest is stable", async () => {
   try {
     const first = await generateOgCards({ inputDir: FIXTURE_DIR, outDir });
     const firstManifest = readFileSync(first.manifestPath, "utf8");
-    assert.equal(first.rendered, 15);
+    assert.equal(first.rendered, CARD_COUNT);
     assert.equal(first.skipped, 0);
 
     const second = await generateOgCards({ inputDir: FIXTURE_DIR, outDir });
     const secondManifest = readFileSync(second.manifestPath, "utf8");
     assert.equal(second.rendered, 0);
-    assert.equal(second.skipped, 15);
+    assert.equal(second.skipped, CARD_COUNT);
     assert.equal(secondManifest, firstManifest);
 
     const cache = JSON.parse(readFileSync(join(outDir, ".og-cache.json"), "utf8")) as {
       entries: Record<string, unknown>;
     };
-    assert.equal(Object.keys(cache.entries).length, 15);
+    assert.equal(Object.keys(cache.entries).length, CARD_COUNT);
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

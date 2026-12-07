@@ -40,7 +40,7 @@ The published Grand Total row is never emitted as a fact. Its modelled class val
 
 Reconciliation treats a one-INR-crore difference as published rounding and allows at most 0.05% relative drift above that floor. A larger mismatch adds a warning; tests fail on it.
 
-Sector labels resolve through `registry/sectors.yaml` (`nsdl_labels`). Parse raises `UnmappedSectorError` listing every missing label. It never drops an unmapped sector. Set `ARTHAGRAPH_SECTOR_REGISTRY` to point at an alternate registry during local testing.
+Sector labels resolve through `registry/sectors.yaml` (`nsdl_labels`). Parse raises `UnmappedSectorError` listing every missing label. It never drops an unmapped sector. When two published labels resolve to the same canonical sector (for example `Power` and `Utilities`), the parser sums their net/AUC values into one canonical fact set and emits an explicit `merged NSDL labels ...` warning. Set `ARTHAGRAPH_SECTOR_REGISTRY` to point at an alternate registry during local testing.
 
 The license tag for downloaded metadata is `Upstream-Attributed-NonCommercial-Research`. Fact rows carry no retrieval timestamp; the sidecar owns it.
 

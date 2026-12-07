@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import httpx
+import yaml
 from arthagraph_contracts.models import (
     AdapterProtocol,
     Cadence,
@@ -33,6 +34,7 @@ from arthagraph_contracts.models import (
     LicenseId,
     ParseResult,
     RawArtifact,
+    normalize_hsn_code,
 )
 from selectolax.lexbor import LexborHTMLParser
 
@@ -52,6 +54,8 @@ DEFAULT_USER_AGENT = (
 )
 MANIFEST_SCHEMA = "arthagraph.tradestat_meidb.manifest.v1"
 CHECKPOINT_SCHEMA = "arthagraph.tradestat_meidb.checkpoint.v1"
+DEFAULT_REGISTRY_DIR = Path(__file__).resolve().parents[2] / "registry"
+HSN_MAPPINGS_DIRNAME = "hsn_to_entity"
 GEO_BLOCK_STATUSES = frozenset({401, 403, 451})
 _GEO_MARKERS = (
     "access denied",
@@ -113,6 +117,54 @@ class PortalAccessBlockedError(TradeStatFetchError):
 
 class PortalEndpointError(TradeStatFetchError):
     """The portal responded with an unexpected HTTP status."""
+
+
+def load_registry_hsn_codes(registry_dir: Path | None = None) -> tuple[str, ...]:
+    """Return the sorted, de-duplicated HSN codes mapped in the registry.
+
+    Reads every top-level ``hsn_to_entity/*.yaml`` file under ``registry_dir``
+    and collects the ``hsn_code`` value of each row in the top-level
+    ``mappings`` list. Drafts live in ``hsn_to_entity/drafts/`` and are ignored
+    because only top-level files are globbed.
+
+    Codes are normalised with
+    :func:`arthagraph_contracts.models.normalize_hsn_code`, so short codes are
+    zero-padded to eight digits. Values that cannot become an eight-digit code
+    raise :class:`ValueError` with the offending file and row.
+    """
+
+    root = Path(registry_dir) if registry_dir is not None else DEFAULT_REGISTRY_DIR
+    mappings_dir = root / HSN_MAPPINGS_DIRNAME
+    if not mappings_dir.is_dir():
+        raise ValueError(f"registry HSN mappings directory not found: {mappings_dir}")
+
+    codes: set[str] = set()
+    for path in sorted(mappings_dir.glob("*.yaml")):
+        try:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except yaml.YAMLError as exc:
+            raise ValueError(f"{path}: invalid YAML: {exc}") from exc
+        if not isinstance(document, dict) or not isinstance(document.get("mappings"), list):
+            raise ValueError(f"{path}: expected a top-level 'mappings' list")
+        for index, mapping in enumerate(document["mappings"]):
+            if not isinstance(mapping, dict):
+                raise ValueError(f"{path}: mappings[{index}] must be a mapping")
+            raw = mapping.get("hsn_code")
+            if not isinstance(raw, str):
+                raise ValueError(
+                    f"{path}: mappings[{index}] hsn_code must be a string, got {type(raw).__name__}"
+                )
+            try:
+                code = normalize_hsn_code(raw)
+            except ValueError as exc:
+                raise ValueError(f"{path}: mappings[{index}] {exc}") from exc
+            if len(code) != 8:
+                raise ValueError(f"{path}: mappings[{index}] HSN code {raw!r} is not eight digits")
+            codes.add(code)
+
+    if not codes:
+        raise ValueError(f"no HSN codes found in {mappings_dir}/*.yaml")
+    return tuple(sorted(codes))
 
 
 @dataclass(frozen=True, slots=True)
@@ -600,15 +652,69 @@ def _parse_flow(value: str) -> tuple[FlowDirection, ...]:
     return (FlowDirection(value),)
 
 
+def latest_published_month(
+    client: httpx.Client | None = None,
+    *,
+    timeout_seconds: float = 60.0,
+) -> date:
+    """Read the portal's own published range and return its latest month."""
+    owns_client = client is None
+    if client is None:
+        client = httpx.Client(
+            timeout=timeout_seconds,
+            follow_redirects=True,
+            headers={"User-Agent": DEFAULT_USER_AGENT, "Accept": "text/html"},
+        )
+    try:
+        response = client.get(EXPORT_ENDPOINT)
+    except httpx.HTTPError as exc:
+        raise TradeStatFetchError(f"could not read TradeStat publication range: {exc}") from exc
+    finally:
+        if owns_client:
+            client.close()
+    if response.status_code in GEO_BLOCK_STATUSES:
+        raise PortalAccessBlockedError(
+            f"TradeStat blocked the publication-range request with HTTP {response.status_code}"
+        )
+    if response.status_code >= 400:
+        raise PortalEndpointError(
+            f"TradeStat returned HTTP {response.status_code} for the publication range"
+        )
+    stamp = parse_portal_stamp(response.text)
+    if stamp.available_to is None:
+        raise TradeStatFetchError("TradeStat publication range did not expose an end month")
+    return date(stamp.available_to.year, stamp.available_to.month, 1)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", action="store_true", help="single-request portal health check")
+    parser.add_argument("--latest", action="store_true", help="fetch the portal's latest month")
     parser.add_argument("--start", help="first period month, YYYY-MM-DD")
     parser.add_argument("--end", help="last period month, YYYY-MM-DD")
     parser.add_argument("--out-dir", default="raw_cache/tradestat_meidb")
     parser.add_argument("--flow", choices=("export", "import", "all"), default="all")
-    parser.add_argument("--hsn", action="append", default=[], help="partner-breakdown HS code")
-    parser.add_argument("--no-world", action="store_true", help="skip all-commodity pages")
+    parser.add_argument(
+        "--registry-dir",
+        default="registry",
+        metavar="DIR",
+        help=(
+            "registry root holding hsn_to_entity/*.yaml; mapped codes are "
+            "fetched for partner splits by default (default: %(default)s)"
+        ),
+    )
+    parser.add_argument(
+        "--hsn",
+        action="append",
+        default=None,
+        metavar="HSN_CODE",
+        help=("partner-breakdown HS code; repeat to add more and override the registry default"),
+    )
+    parser.add_argument(
+        "--no-world",
+        action="store_true",
+        help="skip all-commodity pages (world pages are fetched by default)",
+    )
     parser.add_argument("--delay", type=float, default=4.0)
     parser.add_argument("--jitter", type=float, default=1.0)
     args = parser.parse_args(argv)
@@ -618,20 +724,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0 if result["reachable"] else 1
 
-    if not args.start or not args.end:
-        parser.error("--start and --end are required unless --probe is used")
+    if args.latest:
+        if args.start or args.end:
+            parser.error("--latest cannot be combined with --start or --end")
+        latest = latest_published_month()
+        start = latest
+        end = latest
+    elif args.start and args.end:
+        start = date.fromisoformat(args.start)
+        end = date.fromisoformat(args.end)
+    else:
+        parser.error("--start and --end are required unless --probe or --latest is used")
+    partner_hsn_codes = (
+        tuple(args.hsn) if args.hsn else load_registry_hsn_codes(Path(args.registry_dir))
+    )
     config = FetchConfig(
         polite_delay_seconds=args.delay,
         jitter_seconds=args.jitter,
         flows=_parse_flow(args.flow),
         include_world_pages=not args.no_world,
-        partner_hsn_codes=tuple(args.hsn),
+        partner_hsn_codes=partner_hsn_codes,
     )
     adapter = TradeStatMeidbAdapter(config)
     artifact = adapter.fetch(
         FetchPeriod(
-            start=date.fromisoformat(args.start),
-            end=date.fromisoformat(args.end),
+            start=start,
+            end=end,
             cadence=Cadence.MONTHLY,
         ),
         Path(args.out_dir),
@@ -660,6 +778,7 @@ if __name__ == "__main__":
 
 
 __all__ = [
+    "DEFAULT_REGISTRY_DIR",
     "DEFAULT_USER_AGENT",
     "EXPORT_ENDPOINT",
     "IMPORT_ENDPOINT",
@@ -672,6 +791,8 @@ __all__ = [
     "PortalEndpointError",
     "TradeStatFetchError",
     "TradeStatMeidbAdapter",
+    "latest_published_month",
+    "load_registry_hsn_codes",
     "main",
     "probe",
 ]

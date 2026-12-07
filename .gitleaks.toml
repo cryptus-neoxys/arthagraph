@@ -16,9 +16,10 @@ regex = '''hf_[A-Za-z0-9]{30,}'''
 tags = ["key", "huggingface"]
 
 [allowlist]
-description = "Allow local-only env files and generated fixtures"
+description = "Allow local-only env files, raw portal cache, and generated fixtures"
 paths = [
   '''^\.env$''',
   '''\.env\.example$''',
+  '''raw_cache/.*''',
   '''contracts/fixtures/.*''',
 ]

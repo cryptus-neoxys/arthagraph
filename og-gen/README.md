@@ -14,6 +14,7 @@ pnpm --filter @arthagraph/og-gen generate \
 
 | Path | Contents |
 | --- | --- |
+| `<out>/default.png` | Branded overview card for top-level pages |
 | `<out>/sector/<slug>.png` | Sector flow card |
 | `<out>/divergence/<slug>.png` | FPI vs domestic divergence card |
 | `<out>/entity/<isin>.png` | Entity trade card |

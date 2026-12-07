@@ -156,22 +156,32 @@ def parse_report_html(
     registry = _coerce_registry(sector_registry)
     resolved = registry.resolve_all(labels)
     _reject_duplicate_labels(labels)
-    if len(set(resolved.values())) != len(resolved):
-        raise ReportLayoutError("multiple NSDL sector rows resolve to the same canonical sector id")
     period_end = layout.period_end
 
+    grouped: dict[str, list[_SectorRow]] = {}
+    for sector_row in sector_rows:
+        grouped.setdefault(resolved[sector_row.label], []).append(sector_row)
+
+    aggregates: dict[tuple[str, InstrumentClass], list[float]] = {}
+    for sector_id in sorted(grouped):
+        for sector_row in grouped[sector_id]:
+            values = list(sector_row.values)
+            for instrument_class in _INSTRUMENT_ORDER:
+                net_flow = _class_value(values, layout.latest_net, instrument_class)
+                auc = _class_value(values, layout.latest_auc, instrument_class)
+                if auc < 0:
+                    raise ReportLayoutError(
+                        f"negative AUC {auc!r} for sector {sector_row.label!r} "
+                        f"and {instrument_class.value}"
+                    )
+                accumulator = aggregates.setdefault((sector_id, instrument_class), [0.0, 0.0])
+                accumulator[0] += net_flow
+                accumulator[1] += auc
+
     facts: list[FactInstitutionalFlow] = []
-    for sector_row in sorted(sector_rows, key=lambda item: resolved[item.label]):
-        sector_id = resolved[sector_row.label]
-        values = list(sector_row.values)
+    for sector_id in sorted(grouped):
         for instrument_class in _INSTRUMENT_ORDER:
-            net_flow = _class_value(values, layout.latest_net, instrument_class)
-            auc = _class_value(values, layout.latest_auc, instrument_class)
-            if auc < 0:
-                raise ReportLayoutError(
-                    f"negative AUC {auc!r} for sector {sector_row.label!r} "
-                    f"and {instrument_class.value}"
-                )
+            net_flow, auc = aggregates[(sector_id, instrument_class)]
             facts.append(
                 FactInstitutionalFlow(
                     period_end_date=period_end,
@@ -179,20 +189,27 @@ def parse_report_html(
                     source_id=SOURCE_ID,
                     canonical_sector_id=sector_id,
                     instrument_class=instrument_class,
-                    net_flow_inr_cr=net_flow,
-                    auc_or_aum_inr_cr=auc,
+                    net_flow_inr_cr=round(net_flow, 6),
+                    auc_or_aum_inr_cr=round(auc, 6),
                     data_status=DataStatus.PROVISIONAL,
                     provenance_id=provenance_id,
                 )
             )
 
     totals = _published_totals(grand_total, layout)
-    warnings = _warnings(grand_total, layout)
+    warnings = list(_warnings(grand_total, layout))
+    for sector_id, rows in sorted(grouped.items()):
+        if len(rows) > 1:
+            warnings.append(
+                "merged NSDL labels "
+                + ", ".join(repr(row.label) for row in rows)
+                + f" into {sector_id}"
+            )
     result = ParseResult(
         provenance_id=provenance_id,
         rows=tuple(facts),
         published_grand_totals=totals,
-        warnings=warnings,
+        warnings=tuple(dict.fromkeys(warnings)),
         skipped_row_count=0,
     )
     drift = reconciliation_errors(result)

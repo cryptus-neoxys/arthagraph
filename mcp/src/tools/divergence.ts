@@ -44,7 +44,7 @@ License: NSDL and AMFI-derived fields are Upstream-Attributed-NonCommercial-Rese
         const manifest = await client.getManifest();
         const files = manifest.files.filter(
           (file) =>
-            file.schema_name === "DivergenceCardData" || file.path.startsWith("divergence/"),
+            file.schema_name === "DivergenceCardData" && !file.path.startsWith("divergences/"),
         );
         if (files.length === 0) {
           throw dataUnavailable("The current release does not publish divergence cards.", {

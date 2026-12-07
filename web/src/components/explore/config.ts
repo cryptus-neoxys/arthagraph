@@ -11,8 +11,27 @@ export const PARQUET_FILES = [
 
 export type ParquetFile = (typeof PARQUET_FILES)[number];
 
-/** Published R2 release base for production builds. */
-export const PROD_PARQUET_BASE_URL = "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1";
+/** Public R2 bucket origin for WASM and bulk data. */
+const configuredR2Base = import.meta.env.PUBLIC_R2_BASE_URL?.trim();
+export const PROD_R2_BASE_URL = (
+  configuredR2Base && configuredR2Base.length > 0
+    ? configuredR2Base
+    : "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev"
+).replace(/\/+$/, "");
+
+/** Published R2 partition base for production builds. */
+const configuredBase = import.meta.env.PUBLIC_PARQUET_BASE_URL?.trim();
+export const PROD_PARQUET_BASE_URL = (
+  configuredBase && configuredBase.length > 0 ? configuredBase : `${PROD_R2_BASE_URL}/v1`
+).replace(/\/+$/, "");
+
+/** DuckDB-WASM MVP binary is too large for a Worker asset; R2 serves it. */
+const configuredWasmBase = import.meta.env.PUBLIC_DUCKDB_WASM_BASE_URL?.trim();
+export const PROD_WASM_BASE_URL = (
+  configuredWasmBase && configuredWasmBase.length > 0
+    ? configuredWasmBase
+    : `${PROD_R2_BASE_URL}/wasm`
+).replace(/\/+$/, "");
 
 /** How many rows the workbench keeps in memory for rendering and export. */
 export const MAX_CAPTURE_ROWS = 10_000;

@@ -22,8 +22,10 @@ Static Astro consumer site. `wt/web-core` owns this tree except the explore isla
 - The build-time loader lives in `src/lib/data.ts`. It resolves `PUBLIC_DATA_DIR` (default
   `../contracts/fixtures/api/v1`) and fails the build on a missing slice. `scripts/publish-data.mjs`
   copies the JSON tree to the gitignored `public/api/v1/` before dev and build, so browser islands
-  and external consumers share the same static files. `PUBLIC_R2_BASE_URL` overrides the R2 base
-  used for Parquet, SQLite, diff, and checksum links.
+  and external consumers share the same static files. `PUBLIC_R2_BASE_URL` overrides the R2 origin
+  used for Parquet, SQLite, diff, and checksum links. `PUBLIC_PARQUET_BASE_URL` overrides the
+  `/v1` Parquet prefix used by `/explore`; the island derives partition URLs from
+  `/api/v1/releases/latest.json`.
 - Never query a live database and never start a database server.
 - Never import DuckDB-WASM here. That is exclusive to the explore island.
 - Treat missing slices as a build error, not as an empty state.

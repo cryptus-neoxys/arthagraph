@@ -1,0 +1,3 @@
+# DuckDB-WASM MVP is 39 MiB, above the Workers Static Assets per-file cap.
+# It is uploaded to R2 under /wasm and loaded from there; never upload it here.
+_astro/*.wasm

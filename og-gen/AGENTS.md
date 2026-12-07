@@ -20,8 +20,9 @@ contracts, or root lockfiles.
 
 ## Output
 
-- Cards are exactly 1200x630 PNG at `<out>/<type>/<id>.png`.
-  Types are `sector`, `divergence`, `entity`, and `hsn`.
+- Cards are exactly 1200x630 PNG. Standard cards live at
+  `<out>/<type>/<id>.png`; the overview card is `<out>/default.png`.
+  Types are `default`, `sector`, `divergence`, `entity`, and `hsn`.
 - The default output is `web/public/og/`. The generator writes
   `manifest.json` with each card's path, byte count, dimensions, canonical id,
   source slice, license, and SHA-256.

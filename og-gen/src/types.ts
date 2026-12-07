@@ -6,7 +6,7 @@
  * second source of truth for a public JSON shape.
  */
 
-export type CardType = "sector" | "entity" | "hsn" | "divergence";
+export type CardType = "default" | "sector" | "entity" | "hsn" | "divergence";
 
 export type Tone = "positive" | "negative" | "neutral" | "warning" | "accent";
 

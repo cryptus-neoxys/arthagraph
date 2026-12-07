@@ -528,6 +528,9 @@ def _parse_report_sheet(report: _ReportSheet, state: _ParseState) -> None:
             _capture_total(state, row, header, "grand_total")
             state.saw_grand_total = True
             continue
+        if _row_contains(row, "fund of funds") and _row_contains(row, "overseas"):
+            _capture_total(state, row, header, "fund_of_funds_overseas")
+            continue
         if _row_contains(row, "fund of funds") and _row_contains(row, "domestic"):
             _capture_total(state, row, header, "fund_of_funds_domestic")
             continue

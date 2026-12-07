@@ -8,15 +8,19 @@ from pathlib import Path
 
 import httpx
 import pytest
-from arthagraph_contracts.models import Cadence, FetchPeriod, FlowDirection
+import yaml
+from arthagraph_contracts.models import Cadence, FetchPeriod, FlowDirection, RawArtifact
 
+import adapters.tradestat_meidb.fetch as fetch_module
 from adapters.tradestat_meidb.fetch import (
+    DEFAULT_REGISTRY_DIR,
     EXPORT_ENDPOINT,
     FetchConfig,
     PortalAccessBlockedError,
     ReportKind,
     TradeStatFetchError,
     TradeStatMeidbAdapter,
+    load_registry_hsn_codes,
     probe,
 )
 from adapters.tradestat_meidb.parse import parse_artifact
@@ -42,6 +46,92 @@ def fetch_config(**overrides: object) -> FetchConfig:
     }
     values.update(overrides)
     return FetchConfig(**values)  # type: ignore[arg-type]
+
+
+def write_registry(root: Path, files: dict[str, list[dict[str, str]]]) -> Path:
+    mappings_dir = root / "hsn_to_entity"
+    mappings_dir.mkdir(parents=True, exist_ok=True)
+    for name, mappings in files.items():
+        (mappings_dir / name).write_text(
+            yaml.safe_dump({"mappings": mappings}, sort_keys=False),
+            encoding="utf-8",
+        )
+    return root
+
+
+def capture_fetch(monkeypatch: pytest.MonkeyPatch, captured: dict[str, FetchConfig]) -> None:
+    def fake_fetch(self: TradeStatMeidbAdapter, period: FetchPeriod, out_dir: Path) -> RawArtifact:
+        captured["config"] = self.config
+        path = Path(out_dir) / "manifest.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}\n", encoding="utf-8")
+        return RawArtifact(
+            path=path,
+            sha256="0" * 64,
+            source_url="https://tradestat.commerce.gov.in/meidb/",
+            retrieved_at_utc=FIXED_NOW,
+            content_type="application/json",
+            size_bytes=3,
+        )
+
+    monkeypatch.setattr(TradeStatMeidbAdapter, "fetch", fake_fetch)
+
+
+# ---------------------------------------------------------------------------
+# Registry HSN codes
+# ---------------------------------------------------------------------------
+
+
+def test_registry_hsn_codes_are_normalised_deduped_and_sorted(tmp_path: Path) -> None:
+    registry = write_registry(
+        tmp_path / "registry",
+        {
+            "chemicals.yaml": [
+                {"hsn_code": "30049099"},
+                {"hsn_code": "5411"},
+                {"hsn_code": "30049099"},
+                {"hsn_code": "29024300"},
+            ],
+            "pharma.yaml": [{"hsn_code": "00005411"}],
+        },
+    )
+    drafts = registry / "hsn_to_entity" / "drafts"
+    drafts.mkdir()
+    (drafts / "candidate.yaml").write_text(
+        yaml.safe_dump({"mappings": [{"hsn_code": "39046100"}]}),
+        encoding="utf-8",
+    )
+
+    assert load_registry_hsn_codes(registry) == ("00005411", "29024300", "30049099")
+
+
+@pytest.mark.parametrize("bad_code", ["123456789", "12AB5678", ""])
+def test_registry_rejects_invalid_hsn_codes(tmp_path: Path, bad_code: str) -> None:
+    registry = write_registry(
+        tmp_path / "registry",
+        {"broken.yaml": [{"hsn_code": bad_code}]},
+    )
+
+    with pytest.raises(ValueError) as excinfo:
+        load_registry_hsn_codes(registry)
+    message = str(excinfo.value)
+    assert "broken.yaml" in message
+    assert repr(bad_code) in message
+
+
+def test_registry_loader_rejects_missing_directory(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="not found"):
+        load_registry_hsn_codes(tmp_path / "missing")
+
+
+def test_registry_loader_defaults_to_repository_registry() -> None:
+    assert Path(__file__).resolve().parents[3] / "registry" == DEFAULT_REGISTRY_DIR
+    codes = load_registry_hsn_codes()
+    assert len(codes) == 20
+    assert len(set(codes)) == 20
+    assert codes == tuple(sorted(codes))
+    assert all(len(code) == 8 and code.isdigit() for code in codes)
+    assert {"29024300", "29420090", "30049099"} <= set(codes)
 
 
 def test_fetch_writes_manifest_and_parse_roundtrip(
@@ -278,3 +368,129 @@ def test_probe_handles_transport_failure() -> None:
         "last_updated": None,
         "geo_blocked_suspected": False,
     }
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+
+def test_cli_uses_registry_hsn_codes_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = write_registry(
+        tmp_path / "registry",
+        {
+            "chemicals.yaml": [{"hsn_code": "29024300"}, {"hsn_code": "5411"}],
+            "pharma.yaml": [{"hsn_code": "30049099"}],
+        },
+    )
+    captured: dict[str, FetchConfig] = {}
+    capture_fetch(monkeypatch, captured)
+
+    exit_code = fetch_module.main(
+        [
+            "--start",
+            "2026-03-01",
+            "--end",
+            "2026-03-31",
+            "--registry-dir",
+            str(registry),
+            "--out-dir",
+            str(tmp_path / "out"),
+            "--delay",
+            "0",
+            "--jitter",
+            "0",
+        ]
+    )
+
+    assert exit_code == 0
+    config = captured["config"]
+    assert config.partner_hsn_codes == ("00005411", "29024300", "30049099")
+    assert config.include_world_pages is True
+    tasks = fetch_module._tasks_for_period(MARCH, config)
+    world = [task for task in tasks if task.page_kind == "world"]
+    partner = [task for task in tasks if task.page_kind == "partner"]
+    assert len(world) == 6  # two flows x three reports
+    assert len(partner) == 18  # three codes x two flows x three reports
+    assert {task.hsn_code for task in partner} == {"00005411", "29024300", "30049099"}
+
+
+def test_cli_hsn_flags_override_registry_without_reading_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: dict[str, FetchConfig] = {}
+    capture_fetch(monkeypatch, captured)
+
+    exit_code = fetch_module.main(
+        [
+            "--start",
+            "2026-03-01",
+            "--end",
+            "2026-03-31",
+            "--registry-dir",
+            str(tmp_path / "absent-registry"),
+            "--hsn",
+            "30049099",
+            "--hsn",
+            "29024300",
+            "--out-dir",
+            str(tmp_path / "out"),
+            "--delay",
+            "0",
+            "--jitter",
+            "0",
+        ]
+    )
+
+    assert exit_code == 0
+    assert captured["config"].partner_hsn_codes == ("30049099", "29024300")
+
+
+def test_cli_no_world_keeps_registry_partner_splits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = write_registry(
+        tmp_path / "registry",
+        {"pharma.yaml": [{"hsn_code": "30049099"}]},
+    )
+    captured: dict[str, FetchConfig] = {}
+    capture_fetch(monkeypatch, captured)
+
+    exit_code = fetch_module.main(
+        [
+            "--start",
+            "2026-03-01",
+            "--end",
+            "2026-03-31",
+            "--registry-dir",
+            str(registry),
+            "--no-world",
+            "--out-dir",
+            str(tmp_path / "out"),
+            "--delay",
+            "0",
+            "--jitter",
+            "0",
+        ]
+    )
+
+    assert exit_code == 0
+    config = captured["config"]
+    assert config.include_world_pages is False
+    assert config.partner_hsn_codes == ("30049099",)
+    tasks = fetch_module._tasks_for_period(MARCH, config)
+    assert tasks
+    assert all(task.page_kind == "partner" for task in tasks)
+
+
+def test_cli_help_documents_registry_default_and_world_pages(capsys) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        fetch_module.main(["--help"])
+
+    assert excinfo.value.code == 0
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "hsn_to_entity/*.yaml" in help_text
+    assert "default: registry" in help_text
+    assert "world pages are fetched by default" in help_text

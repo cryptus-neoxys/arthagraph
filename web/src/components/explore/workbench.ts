@@ -359,14 +359,15 @@ export async function mountWorkbench(root: HTMLElement): Promise<void> {
   }
 
   function buildCurrentCli(sources: ResolvedSources): string {
-    const base = sources.baseUrl.replace(/\/+$/, "");
     const views = PARQUET_FILES.map((file) => {
       const relation = file.replace(/\.parquet$/, "");
-      return `CREATE OR REPLACE VIEW ${relation} AS SELECT * FROM read_parquet('${base}/${file}');`;
+      const list = sources.urls[file].map((url) => `'${url}'`).join(", ");
+      return `CREATE OR REPLACE VIEW ${relation} AS SELECT * FROM read_parquet([${list}]);`;
     }).join("\n");
     let query = editor.value.trim().replace(/;+\s*$/, "");
     for (const file of PARQUET_FILES) {
-      query = query.replaceAll(`read_parquet('${file}')`, `read_parquet('${base}/${file}')`);
+      const list = sources.urls[file].map((url) => `'${url}'`).join(", ");
+      query = query.replaceAll(`read_parquet('${file}')`, `read_parquet([${list}])`);
     }
     return [
       "duckdb :memory: <<'ARTHAGRAPH_SQL'",

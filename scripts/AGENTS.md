@@ -26,7 +26,10 @@ Bootstrap files are Step 0-owned and shared by every worktree. `wt/registry-rose
 
 ## Registry Tooling
 
-- `scripts/validate_registry.py --strict` is the gate. It rejects `ai_draft_needs_human_review` and malformed ISIN, HSN, sector, or evidence fields.
+- `stage_bronze.py` bridges downloaded adapter raw artifacts into the pipeline's
+  Bronze Parquet contract. It is offline, deterministic, and never calls a portal.
+- `verify_og_coverage.py` checks every emitted `og:image` against `web/dist/og/`.
+- `validate_registry.py --strict` is the gate. It rejects `ai_draft_needs_human_review` and malformed ISIN, HSN, sector, or evidence fields.
 - Do not add a bypass flag, environment escape, or silent downgrade to the validator.
 - Validation errors must name the file, row, and field.
 - Keep the validator deterministic and offline. No network lookups during validation.

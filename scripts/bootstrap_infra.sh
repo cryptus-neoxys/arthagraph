@@ -11,6 +11,7 @@ GH_REPO_NAME="${GH_REPO_NAME:-arthagraph}"
 GH_REPO="${GH_OWNER}/${GH_REPO_NAME}"
 
 CF_R2_BUCKET="${CF_R2_BUCKET:-arthagraph-data}"
+CF_R2_PUBLIC_URL="${CF_R2_PUBLIC_URL:-https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev}"
 CF_WORKER_NAME="${CF_WORKER_NAME:-arthagraph-web}"
 CF_R2_LOCATION="${CF_R2_LOCATION:-apac}"
 
@@ -383,6 +384,8 @@ CLOUDFLARE_ACCOUNT_ID=
 # 2. Cloudflare R2 S3-Compatible API Keys (for rclone / DuckDB / S3 uploads in CI)
 R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=
+# Public R2 origin (GitHub Actions variable R2_PUBLIC_URL; not a secret)
+R2_PUBLIC_URL=https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev
 
 # 3. Hugging Face Fine-Grained Write Token (https://huggingface.co/settings/tokens)
 HF_TOKEN=
@@ -583,6 +586,7 @@ provision_github() {
 
   if ! $DRY_RUN; then
     gh variable set R2_BUCKET_NAME --repo "${GH_REPO}" --body "${CF_R2_BUCKET}"
+    gh variable set R2_PUBLIC_URL --repo "${GH_REPO}" --body "${CF_R2_PUBLIC_URL}"
     gh variable set CF_WORKER_NAME --repo "${GH_REPO}" --body "${CF_WORKER_NAME}"
     gh variable set HF_DATASET_REPO --repo "${GH_REPO}" --body "${HF_NAMESPACE}/${HF_DATASET_NAME}"
   fi

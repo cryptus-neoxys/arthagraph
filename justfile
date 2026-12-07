@@ -38,13 +38,22 @@ contracts:
 build snapshot="2026-11-30":
     uv run arthagraph build --from-fixtures --out-dir dist-data --snapshot {{snapshot}} --verify-checksums
 
+# Stage downloaded raw_cache artifacts into the pipeline Bronze contract
+stage-bronze snapshot="2026-11-30":
+    uv run python scripts/stage_bronze.py --raw-dir raw_cache --out-dir raw_cache/bronze --registry-dir registry --snapshot {{snapshot}}
+
+# Build Gold and slices from the staged live Bronze snapshot
+build-live snapshot="2026-11-30":
+    uv run arthagraph build --bronze-dir raw_cache/bronze --registry-dir registry --out-dir dist-data --snapshot {{snapshot}} --verify-checksums
+
 # Generate static 1200x630 OG PNG cards from fixtures or built slices
 og input="contracts/fixtures/api/v1" out="web/public/og":
     pnpm --filter og-gen generate --input {{input}} --out {{out}}
 
-# Build static Astro consumer site
+# Build static Astro consumer site and prove every OG image resolves
 web-build:
     pnpm --filter web build
+    uv run python scripts/verify_og_coverage.py --dist-dir web/dist
 
 # Run Impeccable zero-LLM design slop detector on web/src
 slop:
