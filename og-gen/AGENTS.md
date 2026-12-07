@@ -1,48 +1,62 @@
 # og-gen/
 
-Build-time social card generator. This package never runs at request time.
+Build-time social card and release-note generator. This package never runs at
+request time.
 
 ## Ownership
 
-`wt/og-cards-release` owns `og-gen/`. Do not edit web pages, pipeline code, contracts, or root lockfiles.
+`wt/og-cards-release` owns `og-gen/`. Do not edit web pages, pipeline code,
+contracts, or root lockfiles.
 
 ## Runtime
 
-- Node.js build script using `satori` for layout and `resvg` for PNG rasterization.
+- Node.js build scripts using `satori` for layout and `@resvg/resvg-js` for PNG
+  rasterization.
 - No Cloudflare Worker, no runtime WASM, no server, and no browser automation.
-- No network calls during generation. Fonts and assets are vendored in the repository.
-- Generation runs as `pnpm --filter og-gen generate` in CI or locally, before the web build.
+- No network calls during generation. Fonts are vendored in `fonts/` and loaded
+  by path. Never fetch a font in CI.
+- `pnpm --filter og-gen generate` builds the TypeScript and writes both the PNG
+  cards and `RELEASE_NOTES.md` before the web build.
 
 ## Output
 
-- Cards are exactly 1200x630 PNG.
-- Write to `web/public/og/` with stable, slug-based filenames.
-- Emit a manifest mapping card id to output path and `sha256`.
-- Do not overwrite unrelated files in `web/public/og/`.
-- Keep source text and data snapshots in the build metadata, not in pixel-only form.
-
-## Determinism
-
-- Same input fixtures produce byte-identical PNGs.
-- No `Date.now()`, random IDs, locale-dependent formatting, or machine-specific font fallbacks.
-- Sort collections before rendering. Use fixed number and date formatters.
-- Pin the satori and resvg versions. Font files are checked in and loaded by path.
-- Render text with embedded font data, not system fonts.
+- Cards are exactly 1200x630 PNG at `<out>/<type>/<id>.png`.
+  Types are `sector`, `divergence`, `entity`, and `hsn`.
+- The default output is `web/public/og/`. The generator writes
+  `manifest.json` with each card's path, byte count, dimensions, canonical id,
+  source slice, license, and SHA-256.
+- `RELEASE_NOTES.md` is written beside the cards by default. Override it with
+  `--notes <file>`.
+- `.og-cache.json` stores content hashes, not timestamps. Unchanged cards are
+  skipped and the manifest stays byte-identical.
+- Do not overwrite unrelated files in `web/public/og/`. The generator only
+  writes its own type directories, manifest, cache, and notes file.
 
 ## Inputs
 
-- Read fixtures from `contracts/fixtures/api/v1/` or built slices from `dist-data/`.
-- Validate input against the frozen contract before rendering.
-- A missing field is a build error, not a reason to render a placeholder card.
+- Read compiled slices from `contracts/fixtures/api/v1/` or built `dist-data/`.
+- Divergence input is read from `divergences/latest.json` when present, then
+  `divergence/*.json`, then the `divergence` object embedded in a sector slice.
+- Release notes read `manifest.json` or `releases/latest.json` and optionally
+  `drift_report.json`.
+- Validate the fields the renderer consumes before rendering. A missing required
+  field is a build error, not a placeholder card.
 - Never fetch NSDL, AMFI, TradeStat, or any portal at generation time.
 
-## Design and Compliance
+## Design and compliance
 
-- Keep text inside a safe margin. Assume the card is viewed at 300 px wide.
-- Body text contrast must remain readable after downscaling.
-- Show the ArthaGraph name, snapshot period, and license or source attribution on every card.
-- Do not use NSE/BSE prices, OHLCV, bhavcopies, Nifty index values, or citizen PII.
-- Follow `DESIGN.md` once it exists for palette and typography.
+- Palette: obsidian canvas, surface, hairline, primary/secondary ink, emerald
+  inflow, rose outflow, amber taxonomy/unit warning, sky secondary series.
+- Type: Inter for display and body, JetBrains Mono for ids, labels, axes, and
+  numbers. Fonts are embedded from local `.ttf` files.
+- Keep text inside the safe margin. The title, hero number, and chart must read
+  at 300 px; supporting stats and legal text are secondary.
+- Every card shows the canonical id, snapshot period, upstream authority,
+  license, and `arthagraph.org`.
+- Do not use NSE/BSE prices, OHLCV, bhavcopies, Nifty index values, or citizen
+  PII.
+- `WL`/`ALL` world partner rows never become a top-partner callout.
+- A null AMFI SIP value falls back to the equity/sectoral net flow label.
 
 ## Verification
 
@@ -52,8 +66,12 @@ pnpm --filter og-gen test
 pnpm exec biome check og-gen
 ```
 
-Generate twice into separate directories and compare `sha256` hashes. Check PNG dimensions and inspect the smallest rendered size.
+Generate twice into separate directories and compare `sha256` values. The test
+suite also checks the PNG magic bytes, 1200x630 dimensions, and the 120 KB card
+budget for every card.
 
 ## Handoff
 
-Report cards generated, input snapshot, output manifest hash, byte sizes, and the determinism check. Flag any card that needs a new fixture or slice instead of hardcoding values.
+Report cards generated, release-note hash, input snapshot, output manifest
+hash, byte sizes, cache hit count, and the determinism check. Flag any card that
+needs a new fixture or slice instead of hardcoding values.
