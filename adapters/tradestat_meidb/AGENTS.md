@@ -18,10 +18,16 @@ calendar month so `published_grand_totals` never collide across periods.
 ## Fetch contract
 
 `fetch.py` uses one `httpx.Client` per run so Laravel session cookies survive.
-Each POST is preceded by a fresh GET for `input[name="_token"]`; a token is never
-reused. A 419 on the POST re-fetches the form and retries with a new token.
-Requests wait at least four seconds plus jitter, retry at most twice on
-transport, 408/425/429, or 5xx failures, and never run in parallel.
+The CSRF token is fetched once and reused across POSTs; it is refreshed only
+when the portal returns a marked 403/419 or a token-mismatch page. An unmarked
+403, a body-level geo-block page, and a 200 page without the `Data available`
+stamp raise `PortalAccessBlockedError` instead of being checkpointed as data.
+Requests use the module-level `FETCH_TIMEOUT` (15s connect/write/pool, 45s read),
+wait at least four seconds plus jitter, retry at most twice on transport,
+408/425/429, or 5xx failures, and never run in parallel. Every finished task
+prints one flushed stderr line:
+`[i/N] <flow> <scope> <hsn> <metric> -> <status> (Xs)`, where status is `cached`,
+`ok`, or `failed: <ExceptionClassName>`.
 
 `fetch_checkpoint.json` records completed downloads by task key and SHA-256. A
 rerun skips every page whose bytes still match. `fetch_many()` processes a range
@@ -53,7 +59,12 @@ exits non-zero with a JSON error and resumes from the checkpoint on the next run
 - `India's Total Export/Import` rows go only to `published_grand_totals` as
   `export:all:<metric>` or `import:all:<metric>`.
 - Partner-page `Total` rows use scope `hsn_<code>`; they never overwrite `all`.
-- Units normalise to UN/CEFACT. Unknown labels skip the row.
+- Units normalise to UN/CEFACT. Unknown labels skip the row. Partner quantity
+  pages may publish the unit only in the page header
+  (`Commodity: … Unit: KGS`); use it when the table has no Unit column.
+- Skipped-row warnings aggregate per category and show up to five labels by
+  count, so an unmapped partner or unit never prints one line per row. Rows kept
+  despite an unknown unit are reported as retained, not skipped.
 - `implied_unit_price_usd` exists only when quantity is greater than zero.
 - World-level commodity pages use partner code `WL`. Real country pages use ISO2.
 

@@ -1,16 +1,17 @@
 import * as duckdb from "@duckdb/duckdb-wasm";
 import mvpWorkerUrl from "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url";
-import localMvpWasmUrl from "@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url";
 
-import { MAX_CAPTURE_ROWS, PARQUET_FILES, type ParquetFile, PROD_WASM_BASE_URL } from "./config";
+import { DUCKDB_MVP_WASM_URL, MAX_CAPTURE_ROWS, PARQUET_FILES, type ParquetFile } from "./config";
 import { isNumericType, normalizeCell } from "./format";
 import type { Cell, QueryExecution, WorkbenchEngine } from "./types";
 
 const BUNDLES: duckdb.DuckDBBundles = {
   mvp: {
-    // The EH binary is 34 MiB, over Cloudflare's 25 MiB asset cap. Production
-    // loads the pinned MVP binary from R2; Vite serves the local copy in dev.
-    mainModule: import.meta.env.DEV ? localMvpWasmUrl : `${PROD_WASM_BASE_URL}/duckdb-mvp.wasm`,
+    // The EH binary is 34 MiB and the MVP binary is 39 MiB, both over
+    // Cloudflare's 25 MiB asset cap. Never import either with Vite `?url`:
+    // production reads the pinned object from R2 and dev uses a Vite
+    // middleware, so `dist/` stays free of `.wasm` files.
+    mainModule: DUCKDB_MVP_WASM_URL,
     mainWorker: mvpWorkerUrl,
   },
 };

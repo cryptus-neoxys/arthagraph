@@ -30,6 +30,7 @@ _UNIT_ALIASES: dict[str, UnitCode] = {
     "TONNE": UnitCode.TNE,
     "TONNES": UnitCode.TNE,
     "MT": UnitCode.TNE,
+    "MTS": UnitCode.TNE,
     "METRIC TON": UnitCode.TNE,
     "METRIC TONS": UnitCode.TNE,
     "METRIC TONNE": UnitCode.TNE,
@@ -72,6 +73,12 @@ _UNIT_ALIASES: dict[str, UnitCode] = {
     "SQUARE METER": UnitCode.SQM,
     "SQUARE METERS": UnitCode.SQM,
 }
+
+# TradeStat also publishes labels whose UN/CEFACT codes (CBM, THD, PRS, CTM,
+# CRT, KWH, GRS, CAR, TKW, GIF) are absent from the frozen contract ``UnitCode``
+# enum. They deliberately stay unmapped: guessing a near-equivalent code would
+# corrupt quantities and implied unit prices. Map them only after the contract
+# adds those codes.
 
 _UNIT_CODES = {member.value for member in UnitCode}
 

@@ -54,6 +54,8 @@ og input="contracts/fixtures/api/v1" out="web/public/og":
 # Build static Astro consumer site and prove every OG image resolves
 web-build:
     pnpm --filter web build
+    @if [ -n "$(find web/dist -type f -size +24M -print)" ]; then echo 'ERROR: web/dist has a file above 24 MiB' >&2; find web/dist -type f -size +24M >&2; exit 1; fi
+    @if [ -n "$(find web/dist -type f -name '*.wasm' -print)" ]; then echo 'ERROR: web/dist must never contain a .wasm file' >&2; find web/dist -type f -name '*.wasm' >&2; exit 1; fi
     uv run python scripts/verify_og_coverage.py --dist-dir web/dist
 
 # Run Impeccable zero-LLM design slop detector on web/src
