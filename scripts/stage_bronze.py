@@ -20,9 +20,11 @@ Metadata gaps in the adapters are handled as follows:
   raw payload digest are required. Missing or null values fail loudly instead of
   being guessed.
 
-Outputs are deterministic: facts carry no wall-clock timestamps, tables are
-written with ZSTD in the frozen ``TableSpec`` sort order, and the summary is
-emitted as sorted JSON.
+Every eligible artifact at or before the cutoff is aggregated, so a restored raw
+archive becomes a multi-period Bronze history. Outputs are deterministic: facts
+carry no wall-clock timestamps, duplicate keys resolve to the freshest
+provenance, tables are written with ZSTD in the frozen ``TableSpec`` sort order,
+and the summary is emitted as sorted JSON.
 """
 
 from __future__ import annotations
@@ -34,7 +36,7 @@ import json
 import math
 import re
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from enum import Enum
@@ -69,6 +71,8 @@ DEFAULT_REGISTRY_DIR = REPO_ROOT / "registry"
 
 TRADESTAT_SOURCE_ID: Final = "tradestat_meidb"
 DEFAULT_PARSER_VERSION: Final = "0.1.0"
+
+_MIN_DATETIME: Final = datetime.min.replace(tzinfo=UTC)
 
 SOURCE_AUTHORITY_FALLBACK: Final[dict[str, str]] = {
     NSDL_SOURCE_ID: NSDL_SOURCE_AUTHORITY,
@@ -368,7 +372,7 @@ def _tradestat_manifest_period(raw_path: Path, metadata: Mapping[str, Any]) -> d
 # ---------------------------------------------------------------------------
 
 
-def _discover_nsdl(raw_dir: Path, snapshot: date) -> _NsdlArtifact:
+def _discover_nsdl(raw_dir: Path, snapshot: date) -> list[_NsdlArtifact]:
     directory = raw_dir / "nsdl_fpi"
     candidates: list[_NsdlArtifact] = []
     errors: list[StageBronzeError] = []
@@ -404,10 +408,15 @@ def _discover_nsdl(raw_dir: Path, snapshot: date) -> _NsdlArtifact:
             f"{NSDL_SOURCE_ID}: no report on or before snapshot {snapshot.isoformat()}; "
             f"latest available is {latest.isoformat()}"
         )
-    return max(eligible, key=lambda item: (item.period_end, item.raw_path.name))
+    # Keep one report per period. Re-downloading the same report under another
+    # name must not create duplicate provenance ids or duplicate fact rows.
+    by_period: dict[date, _NsdlArtifact] = {}
+    for candidate in sorted(eligible, key=lambda item: (item.period_end, item.raw_path.name)):
+        by_period[candidate.period_end] = candidate
+    return [by_period[period] for period in sorted(by_period)]
 
 
-def _discover_amfi(raw_dir: Path, snapshot: date) -> _AmfiArtifact:
+def _discover_amfi(raw_dir: Path, snapshot: date) -> list[_AmfiArtifact]:
     directory = raw_dir / "amfi_monthly"
     candidates: list[_AmfiArtifact] = []
     errors: list[StageBronzeError] = []
@@ -457,17 +466,21 @@ def _discover_amfi(raw_dir: Path, snapshot: date) -> _AmfiArtifact:
             f"{AMFI_SOURCE_ID}: no workbook on or before snapshot {snapshot.isoformat()}; "
             f"latest available is {latest.isoformat()}"
         )
-    return max(
+    # Keep the best workbook per month: a revision wins over the original.
+    by_period: dict[date, _AmfiArtifact] = {}
+    for candidate in sorted(
         eligible,
         key=lambda item: (
             item.period_end,
             item.revised,
             item.raw_path.name,
         ),
-    )
+    ):
+        by_period[candidate.period_end] = candidate
+    return [by_period[period] for period in sorted(by_period)]
 
 
-def _discover_tradestat(raw_dir: Path, snapshot: date) -> _TradeStatArtifact:
+def _discover_tradestat(raw_dir: Path, snapshot: date) -> list[_TradeStatArtifact]:
     directory = raw_dir / "tradestat_meidb"
     candidates: list[_TradeStatArtifact] = []
     errors: list[StageBronzeError] = []
@@ -502,7 +515,12 @@ def _discover_tradestat(raw_dir: Path, snapshot: date) -> _TradeStatArtifact:
             f"{TRADESTAT_SOURCE_ID}: no manifest on or before snapshot {snapshot.isoformat()}; "
             f"latest available is {latest.isoformat()}"
         )
-    return max(eligible, key=lambda item: (item.period_end, item.raw_path.name))
+    # One manifest per month keeps provenance ids unique when a re-fetch writes
+    # a second copy of the same month under a different file name.
+    by_period: dict[date, _TradeStatArtifact] = {}
+    for candidate in sorted(eligible, key=lambda item: (item.period_end, item.raw_path.name)):
+        by_period[candidate.period_end] = candidate
+    return [by_period[period] for period in sorted(by_period)]
 
 
 # ---------------------------------------------------------------------------
@@ -892,6 +910,34 @@ def _assert_unique(keys: Sequence[tuple[Any, ...]], *, table: str) -> None:
         )
 
 
+def _dedupe_rows[RowT](
+    rows: Sequence[RowT],
+    *,
+    key: Callable[[RowT], tuple[Any, ...]],
+    provenance_id: Callable[[RowT], str],
+    freshness: Mapping[str, tuple[date, datetime, str]],
+) -> tuple[list[RowT], list[tuple[Any, ...]]]:
+    """Keep one row per primary key, preferring the freshest provenance.
+
+    Overlapping snapshots can repeat a fact key. The winner is deterministic: the
+    provenance with the latest upstream update date, then retrieval time, then id.
+    """
+    winners: dict[tuple[Any, ...], RowT] = {}
+    duplicates: list[tuple[Any, ...]] = []
+    for row in rows:
+        row_key = key(row)
+        current = winners.get(row_key)
+        if current is None:
+            winners[row_key] = row
+            continue
+        duplicates.append(row_key)
+        row_rank = freshness.get(provenance_id(row), (date.min, _MIN_DATETIME, ""))
+        current_rank = freshness.get(provenance_id(current), (date.min, _MIN_DATETIME, ""))
+        if row_rank > current_rank:
+            winners[row_key] = row
+    return list(winners.values()), duplicates
+
+
 def _cell(value: Any) -> Any:
     if isinstance(value, Enum):
         return value.value
@@ -1011,9 +1057,12 @@ def stage_bronze(
 ) -> dict[str, Any]:
     """Stage adapter downloads into the pipeline Bronze contract.
 
-    ``snapshot`` is an inclusive data cutoff. Only the latest artifact at or
-    before the cutoff is used for each source, and every fact row is filtered to
-    the cutoff. Missing sources raise :class:`MissingSourceError` unless
+    ``snapshot`` is an inclusive data cutoff. Every artifact at or before the
+    cutoff is aggregated for each source, so a restored raw archive builds a
+    multi-period history instead of only the latest snapshot. Every fact row is
+    filtered to the cutoff, and duplicate primary keys across overlapping
+    snapshots are resolved deterministically in favour of the freshest
+    provenance. Missing sources raise :class:`MissingSourceError` unless
     ``allow_missing_source`` is true, in which case they are skipped and reported
     in the summary warnings.
     """
@@ -1031,23 +1080,24 @@ def stage_bronze(
     )
     for source_id, discover in discoverers:
         try:
-            artifact = discover()
+            artifacts = discover()
         except MissingSourceError as exc:
             if not allow_missing_source:
                 raise
             staging_warnings.append(f"skipped missing source: {exc}")
             continue
-        if source_id == NSDL_SOURCE_ID:
-            staged.append(
-                _stage_nsdl(
-                    cast(_NsdlArtifact, artifact),
-                    registry_path=registry_path,
+        for artifact in artifacts:
+            if source_id == NSDL_SOURCE_ID:
+                staged.append(
+                    _stage_nsdl(
+                        cast(_NsdlArtifact, artifact),
+                        registry_path=registry_path,
+                    )
                 )
-            )
-        elif source_id == AMFI_SOURCE_ID:
-            staged.append(_stage_amfi(cast(_AmfiArtifact, artifact)))
-        else:
-            staged.append(_stage_tradestat(cast(_TradeStatArtifact, artifact)))
+            elif source_id == AMFI_SOURCE_ID:
+                staged.append(_stage_amfi(cast(_AmfiArtifact, artifact)))
+            else:
+                staged.append(_stage_tradestat(cast(_TradeStatArtifact, artifact)))
 
     flows: list[FactInstitutionalFlow] = []
     trades: list[FactTradeHsn] = []
@@ -1066,10 +1116,47 @@ def stage_bronze(
             f"{source.source_id}: {warning}" for warning in source.result.warnings
         )
 
+    freshness = {
+        source.provenance.provenance_id: (
+            source.provenance.upstream_updated_date,
+            source.provenance.retrieved_at_utc,
+            source.provenance.provenance_id,
+        )
+        for source in staged
+    }
+    flows, flow_duplicates = _dedupe_rows(
+        flows,
+        key=_flow_primary_key,
+        provenance_id=lambda row: row.provenance_id,
+        freshness=freshness,
+    )
+    trades, trade_duplicates = _dedupe_rows(
+        trades,
+        key=_trade_primary_key,
+        provenance_id=lambda row: row.provenance_id,
+        freshness=freshness,
+    )
+    if flow_duplicates:
+        source_warnings.append(
+            f"fact_institutional_flows: dropped {len(flow_duplicates)} duplicate primary "
+            "key(s) from overlapping snapshots; "
+            + ", ".join(repr(key) for key in sorted(flow_duplicates)[:5])
+        )
+    if trade_duplicates:
+        source_warnings.append(
+            f"fact_trade_hsn: dropped {len(trade_duplicates)} duplicate primary "
+            "key(s) from overlapping snapshots; "
+            + ", ".join(repr(key) for key in sorted(trade_duplicates)[:5])
+        )
+
     flows.sort(key=_flow_sort_key)
     trades.sort(key=_trade_sort_key)
     _assert_unique([_flow_primary_key(row) for row in flows], table="fact_institutional_flows")
     _assert_unique([_trade_primary_key(row) for row in trades], table="fact_trade_hsn")
+    _assert_unique(
+        [(source.provenance.provenance_id,) for source in staged],
+        table="meta_provenance",
+    )
 
     provenance_rows = [
         _model_row(source.provenance, META_PROVENANCE_TABLE)
@@ -1110,16 +1197,29 @@ def stage_bronze(
     _write_json(output_root / "published_grand_totals.json", totals)
 
     sources_summary: dict[str, Any] = {}
-    for source in sorted(staged, key=lambda item: item.source_id):
+    for source in sorted(
+        staged,
+        key=lambda item: (item.source_id, item.period_end, item.provenance.provenance_id),
+    ):
         source_flows, source_trades = _filter_rows(source, snapshot)
-        sources_summary[source.source_id] = {
-            "period_end_date": source.period_end.isoformat(),
-            "provenance_id": source.provenance.provenance_id,
-            "raw_path": str(source.raw_path),
-            "rows": len(source_flows) + len(source_trades),
-            "skipped_row_count": source.result.skipped_row_count,
-            "warnings": sorted(source.result.warnings),
-        }
+        entry = sources_summary.setdefault(
+            source.source_id,
+            {"artifacts": [], "period_end_dates": [], "provenance_ids": []},
+        )
+        entry["artifacts"].append(
+            {
+                "period_end_date": source.period_end.isoformat(),
+                "provenance_id": source.provenance.provenance_id,
+                "raw_path": str(source.raw_path),
+                "rows": len(source_flows) + len(source_trades),
+                "skipped_row_count": source.result.skipped_row_count,
+                "warnings": sorted(source.result.warnings),
+            }
+        )
+        entry["period_end_dates"].append(source.period_end.isoformat())
+        entry["provenance_ids"].append(source.provenance.provenance_id)
+    for entry in sources_summary.values():
+        entry["artifact_count"] = len(entry["artifacts"])
 
     summary: dict[str, Any] = {
         "counts": counts,

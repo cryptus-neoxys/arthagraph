@@ -394,3 +394,4 @@ __pycache__/
 !contracts/fixtures/**
 !og-gen/fonts/
 !og-gen/fonts/**
+.DS_Store

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import calendar
 import hashlib
 import json
 import re
@@ -71,6 +72,22 @@ def _write_sidecar(raw_path: Path, metadata: dict[str, Any]) -> None:
     _write_json(raw_path.with_name(raw_path.name + ".meta.json"), metadata)
 
 
+def _nsdl_html(period_end: str) -> str:
+    html = (NSDL_FIXTURES / "nsdl_fortnightly_2026-11-30.html").read_text(encoding="utf-8")
+    end = date.fromisoformat(period_end)
+    if end == date(2026, 11, 30):
+        return html
+    month = calendar.month_name[end.month]
+    for old, new in {
+        "November 15, 2026": f"{month} 15, {end.year}",
+        "November 30, 2026": f"{month} {end.day}, {end.year}",
+        "November 01-15, 2026": f"{month} 01-15, {end.year}",
+        "November 16-30, 2026": f"{month} 16-{end.day}, {end.year}",
+    }.items():
+        html = html.replace(old, new)
+    return html
+
+
 def _write_nsdl(
     raw_dir: Path,
     *,
@@ -81,7 +98,7 @@ def _write_nsdl(
     directory = raw_dir / "nsdl_fpi"
     directory.mkdir(parents=True, exist_ok=True)
     raw_path = directory / name
-    shutil.copyfile(NSDL_FIXTURES / "nsdl_fortnightly_2026-11-30.html", raw_path)
+    raw_path.write_text(_nsdl_html(period_end), encoding="utf-8")
     metadata: dict[str, Any] = {
         "adapter_version": "0.1.0",
         "content_type": "text/html",
@@ -136,17 +153,27 @@ def _write_amfi(
     return raw_path
 
 
-def _write_tradestat(raw_dir: Path) -> Path:
-    directory = raw_dir / "tradestat_meidb"
-    directory.mkdir(parents=True, exist_ok=True)
-    pages = (
+_TRADESTAT_PAGES: dict[str, tuple[tuple[str, str, str], ...]] = {
+    "2026-03-01": (
+        ("meidb_export_2026-03-01_value_usd_mn_world.html", "export", "value_usd_mn"),
+        ("meidb_export_2026-03-01_value_inr_cr_world.html", "export", "value_inr_cr"),
+        ("meidb_export_2026-03-01_quantity_world.html", "export", "quantity"),
+    ),
+    "2026-04-01": (
         ("meidb_export_2026-04-01_value_usd_mn_world.html", "export", "value_usd_mn"),
         ("meidb_export_2026-04-01_value_inr_cr_world.html", "export", "value_inr_cr"),
         ("meidb_export_2026-04-01_quantity_world.html", "export", "quantity"),
         ("meidb_import_2026-04-01_value_usd_mn_world.html", "import", "value_usd_mn"),
         ("meidb_import_2026-04-01_value_inr_cr_world.html", "import", "value_inr_cr"),
         ("meidb_import_2026-04-01_quantity_world.html", "import", "quantity"),
-    )
+    ),
+}
+
+
+def _write_tradestat(raw_dir: Path, *, period_month: str = "2026-04-01") -> Path:
+    directory = raw_dir / "tradestat_meidb"
+    directory.mkdir(parents=True, exist_ok=True)
+    pages = _TRADESTAT_PAGES[period_month]
     files: list[dict[str, Any]] = []
     for name, flow, report in pages:
         source = TRADESTAT_FIXTURES / name
@@ -155,7 +182,7 @@ def _write_tradestat(raw_dir: Path) -> Path:
         files.append(
             {
                 "path": name,
-                "period_month": "2026-04-01",
+                "period_month": period_month,
                 "flow_direction": flow,
                 "report": report,
                 "page_kind": "world",
@@ -175,7 +202,9 @@ def _write_tradestat(raw_dir: Path) -> Path:
         "upstream_updated_date": UPSTREAM_UPDATED,
         "files": files,
     }
-    manifest_path = directory / "meidb_2026-04-01_2026-04-30.json"
+    month = date.fromisoformat(period_month)
+    end = date(month.year, month.month, calendar.monthrange(month.year, month.month)[1])
+    manifest_path = directory / f"meidb_{period_month}_{end.isoformat()}.json"
     _write_json(manifest_path, manifest)
     return manifest_path
 
@@ -394,6 +423,187 @@ def test_stage_bronze_is_deterministic(tmp_path: Path) -> None:
         assert (first_dir / name).read_bytes() == (second_dir / name).read_bytes()
 
 
+def test_all_raw_snapshots_are_aggregated(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw_cache"
+    _write_nsdl(raw_dir, name="FIIInvestSector_Sep302026.html", period_end="2026-09-30")
+    _write_nsdl(raw_dir, name="FIIInvestSector_Oct312026.html", period_end="2026-10-31")
+    _write_nsdl(raw_dir)
+    _write_amfi(raw_dir, name="amfi_monthly_2026-08.xlsx", period_month="2026-08-01")
+    _write_amfi(raw_dir, name="amfi_monthly_2026-09.xlsx", period_month="2026-09-01")
+    _write_amfi(raw_dir, name="amfi_monthly_2026-10.xlsx", period_month="2026-10-01")
+    _write_tradestat(raw_dir, period_month="2026-03-01")
+    _write_tradestat(raw_dir, period_month="2026-04-01")
+    registry_dir = _write_registry(tmp_path)
+    out_dir = tmp_path / "bronze"
+
+    summary = stage_bronze(raw_dir, out_dir, registry_dir, SNAPSHOT)
+
+    assert summary["sources"]["nsdl_fpi_sectoral"]["artifact_count"] == 3
+    assert summary["sources"]["amfi_monthly"]["artifact_count"] == 3
+    assert summary["sources"]["tradestat_meidb"]["artifact_count"] == 2
+    assert summary["sources"]["nsdl_fpi_sectoral"]["period_end_dates"] == [
+        "2026-09-30",
+        "2026-10-31",
+        "2026-11-30",
+    ]
+    assert summary["sources"]["amfi_monthly"]["period_end_dates"] == [
+        "2026-08-31",
+        "2026-09-30",
+        "2026-10-31",
+    ]
+    assert summary["sources"]["tradestat_meidb"]["period_end_dates"] == [
+        "2026-03-31",
+        "2026-04-30",
+    ]
+    assert summary["counts"]["meta_provenance"] == 8
+    assert len(summary["provenance_ids"]) == 8
+    _assert_provenance_joins(out_dir)
+
+    connection = duckdb.connect()
+    try:
+        nsdl_periods = connection.execute(
+            "SELECT DISTINCT period_end_date FROM read_parquet(?) "
+            "WHERE source_id = 'nsdl_fpi_sectoral' ORDER BY 1",
+            [str(out_dir / "fact_institutional_flows.parquet")],
+        ).fetchall()
+        amfi_periods = connection.execute(
+            "SELECT DISTINCT period_end_date FROM read_parquet(?) "
+            "WHERE source_id = 'amfi_monthly' ORDER BY 1",
+            [str(out_dir / "fact_institutional_flows.parquet")],
+        ).fetchall()
+        trade_months = connection.execute(
+            "SELECT DISTINCT period_month FROM read_parquet(?) ORDER BY 1",
+            [str(out_dir / "fact_trade_hsn.parquet")],
+        ).fetchall()
+        duplicate_flows = connection.execute(
+            "SELECT count(*) FROM (SELECT period_end_date, source_id, canonical_sector_id, "
+            "instrument_class, count(*) AS n FROM read_parquet(?) GROUP BY ALL HAVING n > 1)",
+            [str(out_dir / "fact_institutional_flows.parquet")],
+        ).fetchone()
+        duplicate_trades = connection.execute(
+            "SELECT count(*) FROM (SELECT hs_taxonomy, hsn_code, partner_iso2, period_month, "
+            "flow_direction, count(*) AS n FROM read_parquet(?) GROUP BY ALL HAVING n > 1)",
+            [str(out_dir / "fact_trade_hsn.parquet")],
+        ).fetchone()
+    finally:
+        connection.close()
+
+    assert [row[0].isoformat() for row in nsdl_periods] == [
+        "2026-09-30",
+        "2026-10-31",
+        "2026-11-30",
+    ]
+    assert [row[0].isoformat() for row in amfi_periods] == [
+        "2026-08-31",
+        "2026-09-30",
+        "2026-10-31",
+    ]
+    assert [row[0].isoformat() for row in trade_months] == ["2026-03-01", "2026-04-01"]
+    assert duplicate_flows == (0,)
+    assert duplicate_trades == (0,)
+
+
+def test_staged_history_builds_multi_period_hive_partitions(tmp_path: Path) -> None:
+    from arthagraph_pipeline.export import write_gold_parquet
+    from arthagraph_pipeline.inputs import discover_inputs, prepare_connection
+
+    raw_dir = tmp_path / "raw_cache"
+    _write_nsdl(raw_dir, name="FIIInvestSector_Oct312026.html", period_end="2026-10-31")
+    _write_nsdl(raw_dir)
+    _write_amfi(raw_dir, name="amfi_monthly_2026-09.xlsx", period_month="2026-09-01")
+    _write_amfi(raw_dir, name="amfi_monthly_2026-10.xlsx", period_month="2026-10-01")
+    _write_tradestat(raw_dir, period_month="2026-03-01")
+    _write_tradestat(raw_dir, period_month="2026-04-01")
+    registry_dir = _write_registry(tmp_path)
+    bronze_dir = tmp_path / "bronze"
+    summary = stage_bronze(raw_dir, bronze_dir, registry_dir, SNAPSHOT)
+
+    bundle = discover_inputs(bronze_dir, SNAPSHOT)
+    connection = prepare_connection(bundle, SNAPSHOT)
+    try:
+        artifacts = write_gold_parquet(connection, tmp_path / "dist")
+    finally:
+        connection.close()
+
+    by_path = {
+        artifact.path.relative_to(tmp_path / "dist").as_posix(): artifact for artifact in artifacts
+    }
+    assert (
+        by_path["v1/fact_trade_hsn/year=2026/data.parquet"].records
+        == (summary["counts"]["fact_trade_hsn"])
+    )
+    assert (
+        by_path["v1/fact_institutional_flows/year=2026/data.parquet"].records
+        == (summary["counts"]["fact_institutional_flows"])
+    )
+
+    connection = duckdb.connect()
+    try:
+        trade_months = connection.execute(
+            "SELECT count(DISTINCT period_month) FROM read_parquet(?)",
+            [str(tmp_path / "dist" / "v1" / "fact_trade_hsn" / "year=2026" / "data.parquet")],
+        ).fetchone()
+        flow_periods = connection.execute(
+            "SELECT source_id, count(DISTINCT period_end_date) FROM read_parquet(?) "
+            "GROUP BY 1 ORDER BY 1",
+            [
+                str(
+                    tmp_path
+                    / "dist"
+                    / "v1"
+                    / "fact_institutional_flows"
+                    / "year=2026"
+                    / "data.parquet"
+                )
+            ],
+        ).fetchall()
+    finally:
+        connection.close()
+    assert trade_months == (2,)
+    assert flow_periods == [("amfi_monthly", 2), ("nsdl_fpi_sectoral", 2)]
+
+
+def test_overlapping_snapshots_resolve_duplicate_keys_deterministically(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw_cache"
+    _write_nsdl(raw_dir)
+    duplicate = _write_nsdl(raw_dir, name="FIIInvestSector_Nov302026-copy.html")
+    sidecar = duplicate.with_name(duplicate.name + ".meta.json")
+    metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+    metadata["period_end"] = "2026-10-31"
+    _write_json(sidecar, metadata)
+    _write_amfi(raw_dir)
+    _write_tradestat(raw_dir)
+    registry_dir = _write_registry(tmp_path)
+    out_dir = tmp_path / "bronze"
+
+    summary = stage_bronze(raw_dir, out_dir, registry_dir, SNAPSHOT)
+
+    assert summary["sources"]["nsdl_fpi_sectoral"]["artifact_count"] == 2
+    assert any("duplicate primary key" in warning for warning in summary["warnings"])
+
+    connection = duckdb.connect()
+    try:
+        used_provenance = connection.execute(
+            "SELECT DISTINCT _provenance_id FROM read_parquet(?) "
+            "WHERE source_id = 'nsdl_fpi_sectoral' ORDER BY 1",
+            [str(out_dir / "fact_institutional_flows.parquet")],
+        ).fetchall()
+    finally:
+        connection.close()
+    assert used_provenance == [("prov:nsdl_live:2026-11-30",)]
+
+    again = tmp_path / "again"
+    second = stage_bronze(raw_dir, again, registry_dir, SNAPSHOT)
+    assert second == summary
+    for name in (
+        "fact_institutional_flows.parquet",
+        "fact_trade_hsn.parquet",
+        "meta_provenance.parquet",
+        "published_grand_totals.json",
+    ):
+        assert (out_dir / name).read_bytes() == (again / name).read_bytes()
+
+
 def test_snapshot_excludes_later_artifacts(tmp_path: Path) -> None:
     raw = _prepare_raw_cache(tmp_path)
     out_dir = tmp_path / "bronze"
@@ -507,7 +717,7 @@ def test_revised_amfi_workbook_wins_for_same_month(tmp_path: Path) -> None:
         allow_missing_source=True,
     )
 
-    assert summary["sources"]["amfi_monthly"]["raw_path"] == str(revised)
+    assert summary["sources"]["amfi_monthly"]["artifacts"][0]["raw_path"] == str(revised)
     connection = duckdb.connect()
     try:
         statuses = connection.execute(
@@ -583,7 +793,10 @@ def test_trade_stat_parser_is_patched_through_its_module(
 
     assert summary["counts"]["fact_trade_hsn"] == 1
     assert summary["counts"]["fact_institutional_flows"] == 0
-    assert summary["sources"]["tradestat_meidb"]["provenance_id"] == "prov:tradestat_live:2026-04"
+    assert (
+        summary["sources"]["tradestat_meidb"]["artifacts"][0]["provenance_id"]
+        == "prov:tradestat_live:2026-04"
+    )
     assert json.loads((out_dir / "published_grand_totals.json").read_text()) == [
         {
             "source_id": "tradestat_meidb",

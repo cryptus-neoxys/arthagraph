@@ -98,15 +98,97 @@ jobs:
           echo "sources=$sources" >> "$GITHUB_OUTPUT"
           echo "snapshot=$snapshot" >> "$GITHUB_OUTPUT"
 
+      - name: Restore historical raw archives from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SOURCES: ${{ steps.plan.outputs.sources }}
+        run: |
+          set -euo pipefail
+          for name in R2_BUCKET_NAME CLOUDFLARE_ACCOUNT_ID AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::${name} is not configured; historical raw archives cannot be restored"
+              exit 1
+            fi
+          done
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          mkdir -p raw_cache
+          empty_archive=0
+          set +e
+          listing="$(aws s3 ls "s3://${R2_BUCKET_NAME}/raw/" --endpoint-url "$endpoint" 2>&1)"
+          status=$?
+          set -e
+          if [[ $status -eq 0 ]]; then
+            if [[ -n "$listing" ]]; then
+              aws s3 sync "s3://${R2_BUCKET_NAME}/raw" raw_cache \
+                --endpoint-url "$endpoint" --only-show-errors
+            else
+              empty_archive=1
+            fi
+          elif [[ "$listing" == *"NoSuchKey"* || "$listing" == *"Not Found"* || "$listing" == *"404"* ]]; then
+            empty_archive=1
+          else
+            echo "::error::cannot list s3://${R2_BUCKET_NAME}/raw/ at ${endpoint}"
+            printf '%s\n' "$listing"
+            exit 1
+          fi
+          if [[ $empty_archive -eq 1 ]]; then
+            if [[ "$SOURCES" != "all" ]]; then
+              echo "::error::The raw archive is empty. The first ingest must run with sources=all so every source has a Bronze baseline."
+              exit 1
+            fi
+            echo "Raw archive prefix is empty; starting a new history."
+          fi
+          touch raw_cache/.fetch-marker
+
       - name: Polite upstream fetch
         env:
           SNAPSHOT: ${{ steps.plan.outputs.snapshot }}
+          SOURCES: ${{ steps.plan.outputs.sources }}
         run: |
           set -euo pipefail
-          uv run python -m adapters.nsdl_fpi.fetch --out-dir raw_cache/nsdl_fpi
-          uv run python -m adapters.amfi_monthly.fetch --out-dir raw_cache/amfi_monthly
-          uv run python -m adapters.tradestat_meidb.fetch \
-            --latest --registry-dir registry --out-dir raw_cache/tradestat_meidb
+          selected() {
+            [[ "$SOURCES" == "all" || ",$SOURCES," == *",$1,"* ]]
+          }
+          if selected nsdl_fpi; then
+            uv run python -m adapters.nsdl_fpi.fetch --out-dir raw_cache/nsdl_fpi
+          fi
+          if selected amfi_monthly; then
+            uv run python -m adapters.amfi_monthly.fetch --out-dir raw_cache/amfi_monthly
+          fi
+          if selected tradestat_meidb; then
+            uv run python -m adapters.tradestat_meidb.fetch \
+              --latest --registry-dir registry --out-dir raw_cache/tradestat_meidb
+          fi
+
+      - name: Record newly fetched raw artifacts
+        run: |
+          set -euo pipefail
+          : > raw_cache/new-files.txt
+          for source in nsdl_fpi amfi_monthly tradestat_meidb; do
+            if [[ -d "raw_cache/$source" ]]; then
+              find "raw_cache/$source" -type f -newer raw_cache/.fetch-marker \
+                -print >> raw_cache/new-files.txt
+            fi
+          done
+          sort -u -o raw_cache/new-files.txt raw_cache/new-files.txt
+          rm -rf raw_cache/new
+          while IFS= read -r file; do
+            [[ -n "$file" && -f "$file" ]] || continue
+            if [[ "$file" != raw_cache/* ]]; then
+              echo "::error::unexpected raw artifact path: ${file}"
+              exit 1
+            fi
+            relative="${file#raw_cache/}"
+            mkdir -p "raw_cache/new/$(dirname "$relative")"
+            cp -p "$file" "raw_cache/new/$relative"
+          done < raw_cache/new-files.txt
+          echo "New raw artifacts: $(find raw_cache/new -type f 2>/dev/null | wc -l | tr -d ' ')"
 
       - name: Stage Bronze from live raw artifacts
         env:
@@ -161,12 +243,13 @@ jobs:
 
       - name: Write release notes
         env:
-          GITHUB_REPOSITORY: ${{ github.repository }}
+          SITE_URL: https://arthagraph.dev
         run: |
-          uv run python .github/scripts/release_notes.py \
-            --manifest dist-data/v1/releases/manifest.json \
-            --out RELEASE_NOTES.md \
-            --repo "$GITHUB_REPOSITORY"
+          set -euo pipefail
+          pnpm --filter @arthagraph/og-gen generate:notes \
+            --input "$GITHUB_WORKSPACE/dist-data/api/v1" \
+            --notes "$GITHUB_WORKSPACE/RELEASE_NOTES.md" \
+            --site "$SITE_URL"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -175,6 +258,8 @@ jobs:
             dist-data
             web/dist
             RELEASE_NOTES.md
+            raw_cache/new
+            raw_cache/new-files.txt
           retention-days: 7
 
   publish:
@@ -220,6 +305,8 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -243,7 +330,40 @@ jobs:
           }
           sync_dir dist-data/v1 v1
           sync_dir dist-data/api/v1 api/v1
-          sync_dir dist-data/wasm wasm
+          if [[ -d dist-data/wasm ]]; then
+            aws s3 sync dist-data/wasm "s3://${R2_BUCKET_NAME}/wasm" \
+              --endpoint-url "$endpoint" --only-show-errors \
+              --content-type "application/wasm" \
+              --metadata-directive REPLACE
+          fi
+
+      - name: Publish immutable raw archives to R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${R2_BUCKET_NAME:-}" ]]; then
+            echo "::error::vars.R2_BUCKET_NAME is not configured"
+            exit 1
+          fi
+          if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+            echo "::error::secrets.CLOUDFLARE_ACCOUNT_ID is not configured"
+            exit 1
+          fi
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          if [[ ! -d raw_cache/new ]] || [[ -z "$(find raw_cache/new -type f -print -quit)" ]]; then
+            echo "No newly fetched raw artifacts to publish."
+            exit 0
+          fi
+          # Raw archives are append-only history: never pass --delete here.
+          aws s3 sync raw_cache/new "s3://${R2_BUCKET_NAME}/raw" \
+            --endpoint-url "$endpoint" --only-show-errors
 
       - name: Verify published manifests
         env:
@@ -252,6 +372,17 @@ jobs:
           set -euo pipefail
           curl -fsS "${R2_PUBLIC_URL}/api/v1/releases/latest.json" >/dev/null
           curl -fsS "${R2_PUBLIC_URL}/v1/releases/manifest.json" >/dev/null
+          wasm_headers="$(curl -fsSI "${R2_PUBLIC_URL}/wasm/duckdb-mvp.wasm")"
+          if ! grep -qi '^content-type: application/wasm' <<<"$wasm_headers"; then
+            echo "::error::duckdb-mvp.wasm is not published as application/wasm"
+            printf '%s\n' "$wasm_headers"
+            exit 1
+          fi
+          if ! grep -qi '^accept-ranges: bytes' <<<"$wasm_headers"; then
+            echo "::error::duckdb-mvp.wasm does not advertise byte-range support"
+            printf '%s\n' "$wasm_headers"
+            exit 1
+          fi
 
       - name: Deploy Astro static site
         env:
