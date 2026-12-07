@@ -119,31 +119,30 @@ jobs:
           done
           endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
           mkdir -p raw_cache
-          empty_archive=0
           set +e
-          listing="$(aws s3 ls "s3://${R2_BUCKET_NAME}/raw/" --endpoint-url "$endpoint" 2>&1)"
-          status=$?
+          first_key="$(aws s3api list-objects-v2 \
+            --bucket "$R2_BUCKET_NAME" \
+            --prefix "raw/" \
+            --max-keys 1 \
+            --endpoint-url "$endpoint" \
+            --query 'Contents[0].Key' \
+            --output text 2>&1)"
+          rc=$?
           set -e
-          if [[ $status -eq 0 ]]; then
-            if [[ -n "$listing" ]]; then
-              aws s3 sync "s3://${R2_BUCKET_NAME}/raw" raw_cache \
-                --endpoint-url "$endpoint" --only-show-errors
-            else
-              empty_archive=1
-            fi
-          elif [[ "$listing" == *"NoSuchKey"* || "$listing" == *"Not Found"* || "$listing" == *"404"* ]]; then
-            empty_archive=1
-          else
-            echo "::error::cannot list s3://${R2_BUCKET_NAME}/raw/ at ${endpoint}"
-            printf '%s\n' "$listing"
+          if [[ $rc -ne 0 ]]; then
+            echo "::error::cannot list s3://${R2_BUCKET_NAME}/raw/ at ${endpoint} (exit ${rc})"
+            printf '%s\n' "$first_key"
             exit 1
           fi
-          if [[ $empty_archive -eq 1 ]]; then
+          if [[ -z "$first_key" || "$first_key" == "None" ]]; then
             if [[ "$SOURCES" != "all" ]]; then
               echo "::error::The raw archive is empty. The first ingest must run with sources=all so every source has a Bronze baseline."
               exit 1
             fi
             echo "Raw archive prefix is empty; starting a new history."
+          else
+            aws s3 sync "s3://${R2_BUCKET_NAME}/raw" raw_cache \
+              --endpoint-url "$endpoint" --only-show-errors
           fi
           touch raw_cache/.fetch-marker
 
