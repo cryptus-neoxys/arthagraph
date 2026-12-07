@@ -27,7 +27,10 @@ Bootstrap files are Step 0-owned and shared by every worktree. `wt/registry-rose
 ## Registry Tooling
 
 - `stage_bronze.py` bridges downloaded adapter raw artifacts into the pipeline's
-  Bronze Parquet contract. It is offline, deterministic, and never calls a portal.
+  Bronze Parquet contract. It aggregates every snapshot at or before the
+  requested cutoff, keeps one artifact per period, and resolves duplicate fact
+  keys deterministically in favour of the freshest provenance. It is offline and
+  never calls a portal.
 - `verify_og_coverage.py` checks every emitted `og:image` against `web/dist/og/`.
 - `validate_registry.py --strict` is the gate. It rejects `ai_draft_needs_human_review` and malformed ISIN, HSN, sector, or evidence fields.
 - Do not add a bypass flag, environment escape, or silent downgrade to the validator.
