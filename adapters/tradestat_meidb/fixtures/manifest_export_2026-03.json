@@ -1,0 +1,45 @@
+{
+  "schema": "arthagraph.tradestat_meidb.manifest.v1",
+  "source_id": "tradestat_meidb",
+  "portal": "https://tradestat.commerce.gov.in/meidb/",
+  "upstream_updated_date": "2026-11-18",
+  "files": [
+    {
+      "path": "meidb_export_2026-03-01_value_usd_mn_world.html",
+      "period_month": "2026-03-01",
+      "flow_direction": "export",
+      "report": "value_usd_mn",
+      "page_kind": "world"
+    },
+    {
+      "path": "meidb_export_2026-03-01_value_inr_cr_world.html",
+      "period_month": "2026-03-01",
+      "flow_direction": "export",
+      "report": "value_inr_cr",
+      "page_kind": "world"
+    },
+    {
+      "path": "meidb_export_2026-03-01_quantity_world.html",
+      "period_month": "2026-03-01",
+      "flow_direction": "export",
+      "report": "quantity",
+      "page_kind": "world"
+    },
+    {
+      "path": "meidb_export_2026-03-01_value_usd_mn_partner_29420090.html",
+      "period_month": "2026-03-01",
+      "flow_direction": "export",
+      "report": "value_usd_mn",
+      "page_kind": "partner",
+      "hsn_code": "29420090"
+    },
+    {
+      "path": "meidb_export_2026-03-01_value_inr_cr_partner_29420090.html",
+      "period_month": "2026-03-01",
+      "flow_direction": "export",
+      "report": "value_inr_cr",
+      "page_kind": "partner",
+      "hsn_code": "29420090"
+    }
+  ]
+}
