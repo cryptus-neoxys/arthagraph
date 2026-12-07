@@ -1,0 +1,677 @@
+"""Fetch MoCI TradeStat MEIDB monthly 8-digit ITC-HS pages.
+
+The portal protects its POST forms with a Laravel CSRF token. This module opens
+one :class:`httpx.Client` per fetch run, keeps the session cookies, performs a
+fresh ``GET`` token extraction before every ``POST``, and spaces requests at
+least four seconds apart with a small jitter. Downloads are resumable through a
+checkpoint file and are recorded in a deterministic JSON manifest that
+:mod:`adapters.tradestat_meidb.parse` consumes.
+
+Live network calls belong only in ``just probe`` or an explicit operator run.
+Unit tests use ``httpx.MockTransport`` and never touch the portal.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import secrets
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any, ClassVar
+
+import httpx
+from arthagraph_contracts.models import (
+    AdapterProtocol,
+    Cadence,
+    FetchPeriod,
+    FlowDirection,
+    LicenseId,
+    ParseResult,
+    RawArtifact,
+)
+from selectolax.lexbor import LexborHTMLParser
+
+from .parse import PortalStamp, ReportKind, parse_artifact, parse_portal_stamp
+
+type MappingLike = dict[str, Any]
+
+PORTAL_BASE = "https://tradestat.commerce.gov.in/"
+MEIDB_ROOT = f"{PORTAL_BASE}meidb/"
+EXPORT_ENDPOINT = f"{MEIDB_ROOT}commoditywise_export"
+IMPORT_ENDPOINT = f"{MEIDB_ROOT}commoditywise_import"
+PARTNER_EXPORT_ENDPOINT = f"{MEIDB_ROOT}commodity_wise_all_countries_export"
+PARTNER_IMPORT_ENDPOINT = f"{MEIDB_ROOT}commodity_wise_all_countries_import"
+
+DEFAULT_USER_AGENT = (
+    "ArthaGraph/0.1 (+https://github.com/cryptus-neoxys/arthagraph; data@arthagraph.in)"
+)
+MANIFEST_SCHEMA = "arthagraph.tradestat_meidb.manifest.v1"
+CHECKPOINT_SCHEMA = "arthagraph.tradestat_meidb.checkpoint.v1"
+GEO_BLOCK_STATUSES = frozenset({401, 403, 451})
+_GEO_MARKERS = (
+    "access denied",
+    "blocked",
+    "geographic restriction",
+    "geo-block",
+    "not available in your country",
+    "outside india",
+    "restricted country",
+)
+_REPORT_FORM_VALUES = {
+    ReportKind.VALUE_USD_MN: "1",
+    ReportKind.QUANTITY: "2",
+    ReportKind.VALUE_INR_CR: "3",
+}
+_WORLD_REPORT_FIELDS = {
+    FlowDirection.EXPORT: ("ddMonth", "ddYear", "ddCommodityLevel", "ddReportVal", "ddReportYear"),
+    FlowDirection.IMPORT: (
+        "imddMonth",
+        "imddYear",
+        "imddCommodityLevel",
+        "imddReportVal",
+        "imddReportYear",
+    ),
+}
+_PARTNER_REPORT_FIELDS = {
+    FlowDirection.EXPORT: (
+        "cwacexHSCODE",
+        "cwacexMonth",
+        "cwacexYear",
+        "cwacexReportVal",
+        "cwacexReportYear",
+    ),
+    FlowDirection.IMPORT: (
+        "cwacimHSCODE",
+        "cwacimMonth",
+        "cwacimYear",
+        "cwacimReportVal",
+        "cwacimReportYear",
+    ),
+}
+_WORLD_ENDPOINTS = {
+    FlowDirection.EXPORT: EXPORT_ENDPOINT,
+    FlowDirection.IMPORT: IMPORT_ENDPOINT,
+}
+_PARTNER_ENDPOINTS = {
+    FlowDirection.EXPORT: PARTNER_EXPORT_ENDPOINT,
+    FlowDirection.IMPORT: PARTNER_IMPORT_ENDPOINT,
+}
+
+
+class TradeStatFetchError(RuntimeError):
+    """Base error for a failed TradeStat fetch."""
+
+
+class PortalAccessBlockedError(TradeStatFetchError):
+    """The portal rejected the request as blocked or geo-restricted."""
+
+
+class PortalEndpointError(TradeStatFetchError):
+    """The portal responded with an unexpected HTTP status."""
+
+
+@dataclass(frozen=True, slots=True)
+class FetchConfig:
+    """Operator-tunable fetch behaviour. Defaults are the production values."""
+
+    polite_delay_seconds: float = 4.0
+    jitter_seconds: float = 1.0
+    timeout_seconds: float = 60.0
+    max_retries: int = 2
+    user_agent: str = DEFAULT_USER_AGENT
+    flows: tuple[FlowDirection, ...] = (FlowDirection.EXPORT, FlowDirection.IMPORT)
+    reports: tuple[ReportKind, ...] = (
+        ReportKind.VALUE_USD_MN,
+        ReportKind.VALUE_INR_CR,
+        ReportKind.QUANTITY,
+    )
+    include_world_pages: bool = True
+    partner_hsn_codes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class _FetchTask:
+    endpoint: str
+    payload: tuple[tuple[str, str], ...]
+    flow_direction: FlowDirection
+    period_month: date
+    report: ReportKind
+    page_kind: str
+    hsn_code: str | None = None
+
+    @property
+    def key(self) -> str:
+        parts = [
+            self.flow_direction.value,
+            self.period_month.isoformat(),
+            self.report.value,
+            self.page_kind,
+        ]
+        if self.hsn_code is not None:
+            parts.append(self.hsn_code)
+        return ":".join(parts)
+
+    @property
+    def filename(self) -> str:
+        stem = "_".join(
+            (
+                "meidb",
+                self.flow_direction.value,
+                self.period_month.isoformat(),
+                self.report.value,
+                self.page_kind,
+            )
+        )
+        if self.hsn_code is not None:
+            stem = f"{stem}_{self.hsn_code}"
+        return f"{stem}.html"
+
+
+def _month_sequence(start: date, end: date) -> tuple[date, ...]:
+    if end < start:
+        raise ValueError("fetch period end must be on or after start")
+    first = date(start.year, start.month, 1)
+    last = date(end.year, end.month, 1)
+    months: list[date] = []
+    cursor = first
+    while cursor <= last:
+        months.append(cursor)
+        if cursor.month == 12:
+            cursor = date(cursor.year + 1, 1, 1)
+        else:
+            cursor = date(cursor.year, cursor.month + 1, 1)
+    return tuple(months)
+
+
+def _world_payload(
+    flow: FlowDirection, month: date, report: ReportKind
+) -> tuple[tuple[str, str], ...]:
+    month_field, year_field, level_field, report_field, report_year_field = _WORLD_REPORT_FIELDS[
+        flow
+    ]
+    return (
+        (month_field, str(month.month)),
+        (year_field, str(month.year)),
+        (level_field, "8"),
+        (report_field, _REPORT_FORM_VALUES[report]),
+        (report_year_field, "2"),
+        ("comlev", "all"),
+    )
+
+
+def _partner_payload(
+    flow: FlowDirection,
+    month: date,
+    report: ReportKind,
+    hsn_code: str,
+) -> tuple[tuple[str, str], ...]:
+    hsn_field, month_field, year_field, report_field, report_year_field = _PARTNER_REPORT_FIELDS[
+        flow
+    ]
+    return (
+        (hsn_field, hsn_code),
+        (month_field, str(month.month)),
+        (year_field, str(month.year)),
+        (report_field, _REPORT_FORM_VALUES[report]),
+        (report_year_field, "2"),
+    )
+
+
+def _tasks_for_period(period: FetchPeriod, config: FetchConfig) -> tuple[_FetchTask, ...]:
+    if period.cadence is not Cadence.MONTHLY:
+        raise ValueError("tradestat_meidb only supports monthly periods")
+    if not config.include_world_pages and not config.partner_hsn_codes:
+        raise ValueError("nothing to fetch: enable world pages or configure partner HS codes")
+    months = _month_sequence(period.start, period.end)
+    if len(months) != 1:
+        raise ValueError(
+            "tradestat_meidb fetches one calendar month per invocation so published "
+            "grand totals stay unambiguous"
+        )
+    tasks: list[_FetchTask] = []
+    for month in months:
+        for flow in config.flows:
+            for report in config.reports:
+                if config.include_world_pages:
+                    tasks.append(
+                        _FetchTask(
+                            endpoint=_WORLD_ENDPOINTS[flow],
+                            payload=_world_payload(flow, month, report),
+                            flow_direction=flow,
+                            period_month=month,
+                            report=report,
+                            page_kind="world",
+                        )
+                    )
+                for hsn_code in config.partner_hsn_codes:
+                    tasks.append(
+                        _FetchTask(
+                            endpoint=_PARTNER_ENDPOINTS[flow],
+                            payload=_partner_payload(flow, month, report, hsn_code),
+                            flow_direction=flow,
+                            period_month=month,
+                            report=report,
+                            page_kind="partner",
+                            hsn_code=hsn_code,
+                        )
+                    )
+    tasks.sort(
+        key=lambda task: (
+            task.period_month,
+            task.flow_direction.value,
+            task.page_kind,
+            task.report.value,
+            task.hsn_code or "",
+        )
+    )
+    return tuple(tasks)
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _write_atomic(path: Path, data: bytes) -> None:
+    temp = path.with_name(f".{path.name}.tmp")
+    temp.write_bytes(data)
+    temp.replace(path)
+
+
+def _write_json(path: Path, payload: MappingLike) -> bytes:
+    encoded = (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    _write_atomic(path, encoded)
+    return encoded
+
+
+def _extract_csrf_token(html: str) -> str | None:
+    parser = LexborHTMLParser(html)
+    node = parser.css_first('input[name="_token"]')
+    if node is not None:
+        token = node.attributes.get("value")
+        if token:
+            return token
+    meta = parser.css_first('meta[name="csrf-token"]')
+    if meta is not None:
+        token = meta.attributes.get("content")
+        if token:
+            return token
+    return None
+
+
+def _load_checkpoint(path: Path) -> dict[str, dict[str, Any]]:
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict) or data.get("schema") != CHECKPOINT_SCHEMA:
+        return {}
+    tasks = data.get("tasks")
+    if not isinstance(tasks, dict):
+        return {}
+    return {
+        key: value
+        for key, value in tasks.items()
+        if isinstance(key, str) and isinstance(value, dict)
+    }
+
+
+def _checkpoint_payload(tasks: dict[str, dict[str, Any]]) -> MappingLike:
+    return {"schema": CHECKPOINT_SCHEMA, "tasks": tasks}
+
+
+class TradeStatMeidbAdapter(AdapterProtocol):
+    """Adapter for monthly 8-digit ITC-HS exports and imports from MEIDB."""
+
+    source_id: ClassVar[str] = "tradestat_meidb"
+    cadence: ClassVar[Cadence] = Cadence.MONTHLY
+    license_id: ClassVar[LicenseId] = LicenseId.GODL_INDIA
+
+    def __init__(
+        self,
+        config: FetchConfig | None = None,
+        *,
+        client: httpx.Client | None = None,
+        sleep: Callable[[float], None] | None = None,
+        now: Callable[[], datetime] | None = None,
+    ) -> None:
+        self.config = config or FetchConfig()
+        self._client = client
+        self._sleep = sleep or time.sleep
+        self._now = now or (lambda: datetime.now(UTC))
+
+    # -- AdapterProtocol -------------------------------------------------
+
+    def fetch(self, period: FetchPeriod, out_dir: Path) -> RawArtifact:
+        tasks = _tasks_for_period(period, self.config)
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        checkpoint_path = out_dir / "fetch_checkpoint.json"
+        checkpoint = _load_checkpoint(checkpoint_path)
+        client = self._client or httpx.Client(
+            timeout=self.config.timeout_seconds,
+            follow_redirects=True,
+            headers={"User-Agent": self.config.user_agent, "Accept": "text/html"},
+        )
+        owns_client = self._client is None
+        files: list[MappingLike] = []
+        try:
+            for task in tasks:
+                cached = self._cached_page(task, out_dir, checkpoint)
+                if cached is None:
+                    html = self._download_task(client, task)
+                    stamp = parse_portal_stamp(html)
+                    self._check_availability(task, stamp)
+                    page_path = out_dir / task.filename
+                    data = html.encode("utf-8")
+                    _write_atomic(page_path, data)
+                    cached = {
+                        "path": page_path.name,
+                        "sha256": _sha256(data),
+                        "size_bytes": len(data),
+                        "source_url": task.endpoint,
+                        "last_updated": (
+                            stamp.last_updated.isoformat()
+                            if stamp.last_updated is not None
+                            else None
+                        ),
+                    }
+                    checkpoint[task.key] = cached
+                    _write_json(checkpoint_path, _checkpoint_payload(checkpoint))
+                files.append(
+                    {
+                        "path": cached["path"],
+                        "sha256": cached["sha256"],
+                        "size_bytes": cached["size_bytes"],
+                        "source_url": cached["source_url"],
+                        "period_month": task.period_month.isoformat(),
+                        "flow_direction": task.flow_direction.value,
+                        "report": task.report.value,
+                        "page_kind": task.page_kind,
+                        "hsn_code": task.hsn_code,
+                        "last_updated": cached.get("last_updated"),
+                    }
+                )
+        finally:
+            if owns_client:
+                client.close()
+
+        files.sort(
+            key=lambda item: (
+                item["period_month"],
+                item["flow_direction"],
+                item["page_kind"],
+                item["report"],
+                item["hsn_code"] or "",
+            )
+        )
+        upstream_dates = [
+            item["last_updated"] for item in files if isinstance(item.get("last_updated"), str)
+        ]
+        upstream_updated = max(upstream_dates) if upstream_dates else None
+        retrieved_at = self._now().astimezone(UTC)
+        manifest: MappingLike = {
+            "schema": MANIFEST_SCHEMA,
+            "source_id": self.source_id,
+            "portal": MEIDB_ROOT,
+            "license_spdx_or_id": self.license_id.value,
+            "retrieved_at_utc": retrieved_at.isoformat(),
+            "upstream_updated_date": upstream_updated,
+            "files": files,
+        }
+        manifest_path = out_dir / f"meidb_{period.start.isoformat()}_{period.end.isoformat()}.json"
+        encoded = _write_json(manifest_path, manifest)
+        return RawArtifact(
+            path=manifest_path,
+            sha256=_sha256(encoded),
+            source_url=MEIDB_ROOT,
+            retrieved_at_utc=retrieved_at,
+            content_type="application/json",
+            size_bytes=len(encoded),
+            upstream_updated_date=(
+                date.fromisoformat(upstream_updated) if upstream_updated is not None else None
+            ),
+        )
+
+    def parse(self, raw_path: Path, provenance_id: str) -> ParseResult:
+        return parse_artifact(raw_path, provenance_id)
+
+    # -- HTTP ------------------------------------------------------------
+
+    def _polite_wait(self) -> None:
+        if self.config.polite_delay_seconds <= 0 and self.config.jitter_seconds <= 0:
+            return
+        jitter = 0.0
+        if self.config.jitter_seconds > 0:
+            jitter = secrets.randbelow(int(self.config.jitter_seconds * 1000) + 1) / 1000.0
+        self._sleep(self.config.polite_delay_seconds + jitter)
+
+    def _request(
+        self,
+        client: httpx.Client,
+        method: str,
+        url: str,
+        *,
+        data: Sequence[tuple[str, str]] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> httpx.Response:
+        last_error: Exception | None = None
+        attempts = self.config.max_retries + 1
+        for attempt in range(attempts):
+            self._polite_wait()
+            try:
+                response = client.request(method, url, data=dict(data or ()), headers=headers)
+            except httpx.TransportError as exc:
+                last_error = exc
+                if attempt + 1 < attempts:
+                    self._sleep(self.config.polite_delay_seconds * (attempt + 1))
+                    continue
+                raise TradeStatFetchError(f"transport failure for {url}: {exc}") from exc
+            if response.status_code in GEO_BLOCK_STATUSES:
+                raise PortalAccessBlockedError(
+                    f"portal returned {response.status_code} for {url}; suspected geo/access block"
+                )
+            if response.status_code >= 500:
+                last_error = PortalEndpointError(
+                    f"portal returned {response.status_code} for {url}"
+                )
+                if attempt + 1 < attempts:
+                    self._sleep(self.config.polite_delay_seconds * (attempt + 1))
+                    continue
+                raise last_error
+            if response.status_code >= 400:
+                raise PortalEndpointError(f"portal returned {response.status_code} for {url}")
+            return response
+        raise TradeStatFetchError(f"request failed for {url}: {last_error}")
+
+    def _download_task(self, client: httpx.Client, task: _FetchTask) -> str:
+        form = self._request(client, "GET", task.endpoint)
+        token = _extract_csrf_token(form.text)
+        if token is None:
+            raise TradeStatFetchError(f"no CSRF token in {task.endpoint}")
+        payload = (("_token", token), *task.payload)
+        response = self._request(
+            client,
+            "POST",
+            task.endpoint,
+            data=payload,
+            headers={
+                "Referer": task.endpoint,
+                "Origin": PORTAL_BASE.rstrip("/"),
+                "Content-Type": "application/x-www-form-urlencoded",
+            },
+        )
+        if "text/html" not in response.headers.get("content-type", ""):
+            raise TradeStatFetchError(
+                f"unexpected content type from {task.endpoint}: "
+                f"{response.headers.get('content-type')!r}"
+            )
+        return response.text
+
+    def _cached_page(
+        self,
+        task: _FetchTask,
+        out_dir: Path,
+        checkpoint: dict[str, dict[str, Any]],
+    ) -> dict[str, Any] | None:
+        entry = checkpoint.get(task.key)
+        if not isinstance(entry, dict):
+            return None
+        raw_path = entry.get("path")
+        expected_sha = entry.get("sha256")
+        if not isinstance(raw_path, str) or not isinstance(expected_sha, str):
+            return None
+        page_path = out_dir / raw_path
+        if not page_path.exists():
+            return None
+        if _sha256(page_path.read_bytes()) != expected_sha:
+            return None
+        return entry
+
+    @staticmethod
+    def _check_availability(task: _FetchTask, stamp: PortalStamp) -> None:
+        if stamp.available_from is not None and task.period_month < stamp.available_from:
+            raise TradeStatFetchError(
+                f"portal does not publish {task.period_month.isoformat()} "
+                f"before {stamp.available_from.isoformat()}"
+            )
+        if stamp.available_to is not None and task.period_month > stamp.available_to:
+            raise TradeStatFetchError(
+                f"portal only publishes through {stamp.available_to.isoformat()}; "
+                f"requested {task.period_month.isoformat()}"
+            )
+
+
+# ---------------------------------------------------------------------------
+# Probe and CLI
+# ---------------------------------------------------------------------------
+
+
+def probe(
+    client: httpx.Client | None = None,
+    *,
+    timeout_seconds: float = 30.0,
+) -> dict[str, object]:
+    """Make one polite request and report portal reachability metadata."""
+
+    owns_client = client is None
+    if client is None:
+        client = httpx.Client(
+            timeout=timeout_seconds,
+            follow_redirects=True,
+            headers={"User-Agent": DEFAULT_USER_AGENT, "Accept": "text/html"},
+        )
+    try:
+        response = client.get(EXPORT_ENDPOINT)
+    except httpx.HTTPError:
+        return {
+            "reachable": False,
+            "status_code": None,
+            "last_updated": None,
+            "geo_blocked_suspected": False,
+        }
+    finally:
+        if owns_client:
+            client.close()
+
+    text = response.text
+    lowered = text.casefold()
+    stamp: PortalStamp = parse_portal_stamp(text)
+    geo_blocked = response.status_code in GEO_BLOCK_STATUSES or any(
+        marker in lowered for marker in _GEO_MARKERS
+    )
+    return {
+        "reachable": True,
+        "status_code": response.status_code,
+        "last_updated": stamp.last_updated.isoformat() if stamp.last_updated is not None else None,
+        "geo_blocked_suspected": geo_blocked,
+    }
+
+
+def _parse_flow(value: str) -> tuple[FlowDirection, ...]:
+    if value == "all":
+        return (FlowDirection.EXPORT, FlowDirection.IMPORT)
+    return (FlowDirection(value),)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--probe", action="store_true", help="single-request portal health check")
+    parser.add_argument("--start", help="first period month, YYYY-MM-DD")
+    parser.add_argument("--end", help="last period month, YYYY-MM-DD")
+    parser.add_argument("--out-dir", default="raw_cache/tradestat_meidb")
+    parser.add_argument("--flow", choices=("export", "import", "all"), default="all")
+    parser.add_argument("--hsn", action="append", default=[], help="partner-breakdown HS code")
+    parser.add_argument("--no-world", action="store_true", help="skip all-commodity pages")
+    parser.add_argument("--delay", type=float, default=4.0)
+    parser.add_argument("--jitter", type=float, default=1.0)
+    args = parser.parse_args(argv)
+
+    if args.probe:
+        result = probe()
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return 0 if result["reachable"] else 1
+
+    if not args.start or not args.end:
+        parser.error("--start and --end are required unless --probe is used")
+    config = FetchConfig(
+        polite_delay_seconds=args.delay,
+        jitter_seconds=args.jitter,
+        flows=_parse_flow(args.flow),
+        include_world_pages=not args.no_world,
+        partner_hsn_codes=tuple(args.hsn),
+    )
+    adapter = TradeStatMeidbAdapter(config)
+    artifact = adapter.fetch(
+        FetchPeriod(
+            start=date.fromisoformat(args.start),
+            end=date.fromisoformat(args.end),
+            cadence=Cadence.MONTHLY,
+        ),
+        Path(args.out_dir),
+    )
+    print(
+        json.dumps(
+            {
+                "path": str(artifact.path),
+                "sha256": artifact.sha256,
+                "size_bytes": artifact.size_bytes,
+                "upstream_updated_date": (
+                    artifact.upstream_updated_date.isoformat()
+                    if artifact.upstream_updated_date is not None
+                    else None
+                ),
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+
+__all__ = [
+    "DEFAULT_USER_AGENT",
+    "EXPORT_ENDPOINT",
+    "IMPORT_ENDPOINT",
+    "MEIDB_ROOT",
+    "PARTNER_EXPORT_ENDPOINT",
+    "PARTNER_IMPORT_ENDPOINT",
+    "PORTAL_BASE",
+    "FetchConfig",
+    "PortalAccessBlockedError",
+    "PortalEndpointError",
+    "TradeStatFetchError",
+    "TradeStatMeidbAdapter",
+    "main",
+    "probe",
+]
