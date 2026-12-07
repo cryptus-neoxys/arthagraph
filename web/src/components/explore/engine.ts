@@ -13,7 +13,7 @@ import type { Cell, QueryExecution, WorkbenchEngine } from "./types";
 const BUNDLES: duckdb.DuckDBBundles = {
   mvp: {
     // The EH binary is 34 MiB and the MVP binary is 39 MiB, both over
-    // Cloudflare's 25 MiB asset cap. Never import either with Vite `?url`:
+    // Cloudflare's 24 MiB asset cap. Never import either with Vite `?url`:
     // production reads the pinned object from R2 and dev uses a Vite
     // middleware, so `dist/` stays free of `.wasm` files.
     mainModule: DUCKDB_MVP_WASM_URL,

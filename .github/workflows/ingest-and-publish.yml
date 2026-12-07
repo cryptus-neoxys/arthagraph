@@ -40,6 +40,7 @@ env:
   HF_DATASET_REPO: ${{ vars.HF_DATASET_REPO || 'cryptus-neoxys/arthagraph-india' }}
   R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || 'https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev' }}
   PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://arthagraph.dev' }}
+  CF_WORKER_NAME: ${{ vars.CF_WORKER_NAME || 'arthagraph-web' }}
 
 jobs:
   build:
@@ -51,13 +52,14 @@ jobs:
       issues: write
     outputs:
       snapshot: ${{ steps.plan.outputs.snapshot }}
+      sources: ${{ steps.plan.outputs.sources }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           enable-cache: true
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -204,12 +206,14 @@ jobs:
         env:
           SNAPSHOT: ${{ steps.plan.outputs.snapshot }}
         run: |
+          set -euo pipefail
           uv run arthagraph build \
             --bronze-dir raw_cache/bronze \
             --registry-dir registry \
             --out-dir dist-data \
             --snapshot "$SNAPSHOT" \
-            --verify-checksums
+            --verify-checksums \
+            --json | tee dist-data/build_summary.json
 
       - name: Fail before prod on upstream drift
         env:
@@ -248,9 +252,10 @@ jobs:
 
       - name: Enforce static asset limits
         run: |
-          oversized="$(find web/dist -type f -size +24M -print)"
+          max_asset_bytes="$(jq -r '.guardrails.max_worker_asset_bytes' config/platform.json)"
+          oversized="$(find web/dist -type f -size "+${max_asset_bytes}c" -print)"
           if [[ -n "$oversized" ]]; then
-            echo "::error::web/dist contains a file above the 24 MiB ceiling"
+            echo "::error::web/dist contains a file above the configured ${max_asset_bytes}-byte ceiling"
             printf '%s\n' "$oversized"
             exit 1
           fi
@@ -271,7 +276,7 @@ jobs:
             --notes "$GITHUB_WORKSPACE/RELEASE_NOTES.md" \
             --site "$SITE_URL"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: arthagraph-publish
           path: |
@@ -293,21 +298,38 @@ jobs:
     timeout-minutes: 45
     environment:
       name: production
-      url: https://arthagraph.dev
+      url: ${{ vars.PUBLIC_SITE_URL || 'https://arthagraph.dev' }}
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: arthagraph-publish
       - run: pnpm install --frozen-lockfile
+
+      - name: Resolve release metadata
+        id: release
+        run: |
+          set -euo pipefail
+          manifest="dist-data/v1/releases/manifest.json"
+          test -f "$manifest"
+          release_id="$(jq -r '.release_id' "$manifest")"
+          snapshot="$(jq -r '.snapshot_date' "$manifest")"
+          if [[ ! "$release_id" =~ ^rel-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}$ ]]; then
+            echo "::error::unexpected release id: ${release_id}"
+            exit 1
+          fi
+          {
+            echo "release_id=${release_id}"
+            echo "snapshot=${snapshot}"
+          } >> "$GITHUB_OUTPUT"
 
       # upload-artifact@v4 drops dotfiles by default, so the artifact upload
       # enables include-hidden-files and this step still restores the ignore
@@ -322,9 +344,10 @@ jobs:
 
       - name: Enforce static asset limits
         run: |
-          oversized="$(find web/dist -type f -size +24M -print)"
+          max_asset_bytes="$(jq -r '.guardrails.max_worker_asset_bytes' config/platform.json)"
+          oversized="$(find web/dist -type f -size "+${max_asset_bytes}c" -print)"
           if [[ -n "$oversized" ]]; then
-            echo "::error::web/dist contains a file above the 24 MiB ceiling"
+            echo "::error::web/dist contains a file above the configured ${max_asset_bytes}-byte ceiling"
             printf '%s\n' "$oversized"
             exit 1
           fi
@@ -349,7 +372,10 @@ jobs:
       - name: Verify AWS CLI
         run: aws --version
 
-      - name: Sync Parquet, SQLite, diffs, and slices to Cloudflare R2
+      # Upload order matters. Data bodies and the immutable snapshot land
+      # first; the two mutable release pointers flip strictly last so a reader
+      # never resolves a manifest before its objects exist.
+      - name: Sync data bodies to Cloudflare R2
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -358,6 +384,7 @@ jobs:
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RELEASE_ID: ${{ steps.release.outputs.release_id }}
         run: |
           set -euo pipefail
           if [[ -z "${R2_BUCKET_NAME:-}" ]]; then
@@ -369,22 +396,66 @@ jobs:
             exit 1
           fi
           endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          sync_dir() {
-            local source="$1"
-            local destination="$2"
-            if [[ -d "$source" ]]; then
-              aws s3 sync "$source" "s3://${R2_BUCKET_NAME}/${destination}" \
-                --endpoint-url "$endpoint" --only-show-errors
-            fi
-          }
-          sync_dir dist-data/v1 v1
-          sync_dir dist-data/api/v1 api/v1
-          if [[ -d dist-data/wasm ]]; then
-            aws s3 sync dist-data/wasm "s3://${R2_BUCKET_NAME}/wasm" \
-              --endpoint-url "$endpoint" --only-show-errors \
-              --content-type "application/wasm" \
-              --metadata-directive REPLACE
-          fi
+          immutable="public, max-age=31536000, immutable"
+          stable="public, max-age=300"
+          slices="public, max-age=300, stale-while-revalidate=86400"
+
+          # 1. Stable, three-line DuckDB CLI mirror. These objects are mutable
+          #    across releases, so they keep a short 300-second window.
+          aws s3 sync dist-data/v1 "s3://${R2_BUCKET_NAME}/v1" \
+            --endpoint-url "$endpoint" --only-show-errors \
+            --exclude "releases/*" \
+            --cache-control "$stable"
+
+          # 2. Immutable Gold Parquet snapshot. The explore island prefers this
+          #    prefix, so an active HTTP range read survives the next publish.
+          #    Only Parquet is duplicated; the manifest's SQLite/diff entries
+          #    keep their stable /v1 paths in the mirror above.
+          aws s3 sync dist-data/v1 "s3://${R2_BUCKET_NAME}/v1/snapshots/${RELEASE_ID}" \
+            --endpoint-url "$endpoint" --only-show-errors \
+            --exclude "*" --include "*.parquet" \
+            --cache-control "$immutable"
+
+          # 3. The snapshot manifest makes the immutable prefix self-describing
+          #    and gives rollback a single object to repoint.
+          aws s3 cp dist-data/v1/releases/manifest.json \
+            "s3://${R2_BUCKET_NAME}/v1/snapshots/${RELEASE_ID}/manifest.json" \
+            --endpoint-url "$endpoint" --only-show-errors \
+            --content-type "application/json" \
+            --cache-control "$immutable"
+
+          # 4. DuckDB-WASM is content-pinned by version and never changes.
+          aws s3 sync dist-data/wasm "s3://${R2_BUCKET_NAME}/wasm" \
+            --endpoint-url "$endpoint" --only-show-errors \
+            --content-type "application/wasm" \
+            --cache-control "$immutable" \
+            --metadata-directive REPLACE
+
+          # 5. JSON slices, search index, and latest divergence set.
+          aws s3 sync dist-data/api/v1 "s3://${R2_BUCKET_NAME}/api/v1" \
+            --endpoint-url "$endpoint" --only-show-errors \
+            --exclude "releases/*" \
+            --cache-control "$slices"
+
+          # 6. Internal drift report (not a reader pointer).
+          aws s3 cp dist-data/v1/releases/drift_report.json \
+            "s3://${R2_BUCKET_NAME}/v1/releases/drift_report.json" \
+            --endpoint-url "$endpoint" --only-show-errors \
+            --cache-control "$slices"
+
+          # 7. Pointers LAST. Short TTLs keep rollback visibility under a
+          #    minute while still absorbing traffic spikes.
+          pointers="public, max-age=60, stale-while-revalidate=300"
+          aws s3 cp dist-data/v1/releases/manifest.json \
+            "s3://${R2_BUCKET_NAME}/v1/releases/manifest.json" \
+            --endpoint-url "$endpoint" --only-show-errors \
+            --content-type "application/json" \
+            --cache-control "$pointers"
+          aws s3 cp dist-data/api/v1/releases/latest.json \
+            "s3://${R2_BUCKET_NAME}/api/v1/releases/latest.json" \
+            --endpoint-url "$endpoint" --only-show-errors \
+            --content-type "application/json" \
+            --cache-control "$pointers"
 
       - name: Publish immutable raw archives to R2
         env:
@@ -412,24 +483,46 @@ jobs:
           fi
           # Raw archives are append-only history: never pass --delete here.
           aws s3 sync raw_cache/new "s3://${R2_BUCKET_NAME}/raw" \
-            --endpoint-url "$endpoint" --only-show-errors
+            --endpoint-url "$endpoint" --only-show-errors \
+            --cache-control "public, max-age=31536000, immutable"
 
-      - name: Verify published manifests
+      - name: Verify published pointers, WASM, and immutable snapshot
         env:
           R2_PUBLIC_URL: ${{ env.R2_PUBLIC_URL }}
+          RELEASE_ID: ${{ steps.release.outputs.release_id }}
         run: |
           set -euo pipefail
           curl -fsS "${R2_PUBLIC_URL}/api/v1/releases/latest.json" >/dev/null
           curl -fsS "${R2_PUBLIC_URL}/v1/releases/manifest.json" >/dev/null
+          curl -fsS "${R2_PUBLIC_URL}/v1/snapshots/${RELEASE_ID}/manifest.json" >/dev/null
+
           wasm_headers="$(curl -fsSI "${R2_PUBLIC_URL}/wasm/duckdb-mvp.wasm")"
-          if ! grep -qi '^content-type: application/wasm' <<<"$wasm_headers"; then
-            echo "::error::duckdb-mvp.wasm is not published as application/wasm"
-            printf '%s\n' "$wasm_headers"
+          for required in '^content-type: application/wasm' '^accept-ranges: bytes' '^cache-control: .*immutable'; do
+            if ! grep -qi "$required" <<<"$wasm_headers"; then
+              echo "::error::duckdb-mvp.wasm is missing required header ${required}"
+              printf '%s\n' "$wasm_headers"
+              exit 1
+            fi
+          done
+
+          parquet_path="$(jq -r '[.files[].path | select(startswith("v1/") and endswith(".parquet"))][0] // empty' dist-data/v1/releases/manifest.json)"
+          if [[ -z "$parquet_path" ]]; then
+            echo "::error::manifest lists no Parquet object"
             exit 1
           fi
-          if ! grep -qi '^accept-ranges: bytes' <<<"$wasm_headers"; then
-            echo "::error::duckdb-mvp.wasm does not advertise byte-range support"
-            printf '%s\n' "$wasm_headers"
+          snapshot_path="v1/snapshots/${RELEASE_ID}/${parquet_path#v1/}"
+          range_headers="${RUNNER_TEMP}/parquet-range.headers"
+          status="$(curl -sS -D "$range_headers" -o "${RUNNER_TEMP}/parquet-range.bin" \
+            -H "Range: bytes=0-3" -w '%{http_code}' \
+            "${R2_PUBLIC_URL}/${snapshot_path}")"
+          if [[ "$status" != "206" ]]; then
+            echo "::error::immutable Parquet object did not answer a range request (HTTP ${status})"
+            cat "$range_headers"
+            exit 1
+          fi
+          magic="$(head -c 4 "${RUNNER_TEMP}/parquet-range.bin")"
+          if [[ "$magic" != "PAR1" ]]; then
+            echo "::error::immutable Parquet object does not start with PAR1"
             exit 1
           fi
 
@@ -437,8 +530,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_WORKER_NAME: ${{ vars.CF_WORKER_NAME || 'arthagraph-web' }}
-        run: pnpm exec wrangler deploy --name "$CF_WORKER_NAME"
+          CF_WORKER_NAME: ${{ env.CF_WORKER_NAME }}
+        run: pnpm exec wrangler deploy --name "$CF_WORKER_NAME" --env=""
 
       - name: Install Hugging Face CLI
         run: |
@@ -477,3 +570,52 @@ jobs:
               --notes-file RELEASE_NOTES.md \
               dist-data/v1/releases/manifest.json
           fi
+
+      - name: Write run summary
+        if: always()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PUBLIC_SITE_URL: ${{ env.PUBLIC_SITE_URL }}
+          CF_WORKER_NAME: ${{ env.CF_WORKER_NAME }}
+          RELEASE_ID: ${{ steps.release.outputs.release_id }}
+          SOURCES: ${{ needs.build.outputs.sources }}
+        run: |
+          set -euo pipefail
+          manifest="dist-data/v1/releases/manifest.json"
+          snapshot="$(jq -r '.snapshot_date // "unknown"' "$manifest" 2>/dev/null || echo unknown)"
+          row_counts="$(jq -r '.row_counts | to_entries[] | "\(.key)=\(.value)"' dist-data/build_summary.json 2>/dev/null | paste -sd ' ' - || true)"
+          reconciliation="$(jq -r '.reconciliation[] | "\(.dataset) \(.delta_pct)% (\(.status))"' "$manifest" 2>/dev/null | paste -sd '; ' - || true)"
+          og_cards="$(find web/dist/og -type f -name '*.png' 2>/dev/null | wc -l | tr -d ' ')"
+          total_gzip="$(jq -r '.total_gzip_bytes // 0' "$manifest" 2>/dev/null || echo 0)"
+
+          r2_size="unavailable"
+          if [[ -n "${R2_BUCKET_NAME:-}" && -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+            endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+            bytes="$(aws s3 ls "s3://${R2_BUCKET_NAME}" --recursive --summarize \
+              --endpoint-url "$endpoint" 2>/dev/null | awk '/Total Size:/ {print $3}' || true)"
+            if [[ -n "${bytes:-}" ]]; then
+              r2_size="$(numfmt --to=iec --suffix=B "$bytes")"
+            fi
+          fi
+
+          {
+            echo "## ArthaGraph publish"
+            echo
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Snapshot | \`${snapshot}\` |"
+            echo "| Release | \`${RELEASE_ID}\` |"
+            echo "| Sources fetched | \`${SOURCES}\` |"
+            echo "| Row counts | ${row_counts:-n/a} |"
+            echo "| Reconciliation | ${reconciliation:-n/a} |"
+            echo "| JSON gzip total | $(numfmt --to=iec --suffix=B "${total_gzip}") |"
+            echo "| OG cards | ${og_cards} |"
+            echo "| R2 bucket size | ${r2_size} |"
+            echo "| Worker | \`${CF_WORKER_NAME}\` |"
+            echo "| Deployed URL | ${PUBLIC_SITE_URL} |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "default_environment": "production",
+  "paths": {
+    "api": "/api/v1",
+    "data": "/v1",
+    "wasm": "/wasm",
+    "raw": "/raw",
+    "snapshots": "/v1/snapshots"
+  },
+  "guardrails": {
+    "max_worker_asset_bytes": 25165824,
+    "max_slice_gzip_bytes": 25600,
+    "reconciliation_tolerance": 0.0005,
+    "freshness_sla_days": 21,
+    "r2_free_tier_warn_gb": 7
+  },
+  "environments": {
+    "local": {
+      "site_origin": "http://localhost:4321",
+      "worker_name": "arthagraph-web-local",
+      "r2_base_url": "http://127.0.0.1:8787"
+    },
+    "staging": {
+      "site_origin": "https://staging.arthagraph.dev",
+      "worker_name": "arthagraph-web-staging",
+      "r2_base_url": "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev"
+    },
+    "production": {
+      "site_origin": "https://arthagraph.dev",
+      "worker_name": "arthagraph-web",
+      "r2_base_url": "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev"
+    }
+  },
+  "overrides": {
+    "site_origin": "PUBLIC_SITE_URL",
+    "worker_name": "CF_WORKER_NAME",
+    "r2_base_url": "R2_PUBLIC_URL"
+  }
+}

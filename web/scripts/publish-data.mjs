@@ -8,6 +8,8 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 
+import { PATHS } from "../../config/platform.mjs";
+
 const webRoot = process.cwd();
 const configured = process.env.PUBLIC_DATA_DIR?.trim();
 const candidates = configured
@@ -33,7 +35,7 @@ for (const relative of required) {
   }
 }
 
-const destination = path.join(webRoot, "public/api/v1");
+const destination = path.join(webRoot, "public", ...PATHS.api.split("/").filter(Boolean));
 rmSync(destination, { recursive: true, force: true });
 mkdirSync(destination, { recursive: true });
 
@@ -54,4 +56,6 @@ function copyJsonTree(from, to) {
 }
 
 const count = copyJsonTree(source, destination);
-console.log(`[web] Published ${count} JSON slices from ${source} to public/api/v1.`);
+console.log(
+  `[web] Published ${count} JSON slices under ${PATHS.api} from ${source} to ${destination}.`,
+);

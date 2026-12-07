@@ -64,6 +64,8 @@ One worktree owns one top-level area. Do not reformat, rename, or delete files o
 | Path | Worktree | Scope |
 | --- | --- | --- |
 | `contracts/` | none | Frozen schemas, Python models, fixtures, scripts |
+| `config/` | none | Canonical non-secret platform manifest and thin readers |
+| `docs/`, `SECURITY.md` | none | Runbook, security policy, operational prose |
 | `adapters/nsdl_fpi/` | `wt/adapter-nsdl` | NSDL FPI adapter |
 | `adapters/amfi_monthly/` | `wt/adapter-amfi` | AMFI monthly adapter |
 | `adapters/tradestat_meidb/` | `wt/adapter-tradestat` | TradeStat adapter |
