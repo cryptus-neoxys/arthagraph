@@ -5,10 +5,15 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "generate": "node dist/cli.js"
+    "generate": "pnpm run build && node dist/cli.js",
+    "generate:og": "pnpm run build && node dist/generate-og.js",
+    "generate:notes": "pnpm run build && node dist/generate-release-notes.js",
+    "test": "pnpm run build && node --test dist/tests/*.test.js"
   },
   "dependencies": {
-    "@arthagraph/contracts": "workspace:*"
+    "@arthagraph/contracts": "workspace:*",
+    "@resvg/resvg-js": "2.6.2",
+    "satori": "0.64.3"
   },
   "devDependencies": {
     "@types/node": "25.9.12",
