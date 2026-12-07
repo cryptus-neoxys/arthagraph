@@ -24,8 +24,13 @@ Do not edit `web/` core files, `contracts/`, or pipeline code from this worktree
 - Load the WASM bundle lazily after a user action or when the island becomes visible.
 - Pin the `@duckdb/duckdb-wasm` version in `web/package.json`. Do not load a floating CDN build.
 - The MVP WASM binary is larger than the 25 MiB Workers Static Assets cap. It is
-  served from the pinned R2 `/wasm/duckdb-mvp.wasm`; the worker JS stays in the
-  Worker bundle. Do not re-enable the EH bundle or upload WASM into `web/dist`.
+  served from the pinned R2 `/wasm/duckdb-mvp.wasm`. The worker JS is copied to
+  `web/dist/explore/duckdb-browser-mvp.worker.js` so `/explore/*` governs its
+  response CSP. Do not re-enable the EH bundle or upload WASM into `web/dist`.
+- A dedicated worker enforces the CSP of its own script response, not the parent
+  document's policy. `engine.ts` must load the worker from
+  `/explore/duckdb-browser-mvp.worker.js`; never use a Vite `?url` import that
+  emits it under `/_astro/`, where the strict global CSP applies.
 - Serve WASM assets as static files. No server-side proxy.
 
 ## UX and Failure
@@ -69,15 +74,17 @@ Report the Parquet files queried, columns projected, range request behavior, bun
   `meta_provenance` views, and terminates on `pagehide`. The WASM binary is
   resolved at runtime from `DUCKDB_MVP_WASM_URL`: R2 in production, or the
   dev-only `/wasm/duckdb-mvp.wasm` route when no `PUBLIC_DUCKDB_WASM_BASE_URL`
-  override is set. Never import the binary with `?url`; Vite would emit a 39 MiB
-  copy into `web/dist/_astro/`.
+  override is set. The worker URL is the stable same-origin
+  `/explore/duckdb-browser-mvp.worker.js`. Never import the binary or worker with
+  `?url`; Vite would emit a 39 MiB wasm copy or a worker under `web/dist/_astro/`.
 - `vite-duckdb-wasm-dev.mjs` is the dev-only Vite middleware that streams the
-  pinned MVP binary from `node_modules`, including range requests.
-  `web/astro.config.mjs` registers it. `web/public/.assetsignore` blocks
-  `**/*.wasm` from static-asset upload as defense-in-depth; the publish workflow
-  restores that dotfile into the downloaded artifact before `wrangler deploy`.
-  `just web-build`, CI, and the publish workflow fail if any `.wasm` file or any
-  file above 24 MiB reaches `web/dist/`.
+  pinned MVP binary and worker from `node_modules`, including range requests for
+  the binary. `web/astro.config.mjs` registers it and copies the worker plus
+  `.assetsignore` into `web/dist/` after the build. `web/public/.assetsignore`
+  blocks `**/*.wasm` from static-asset upload as defense-in-depth; the publish
+  workflow restores that dotfile into the downloaded artifact before
+  `wrangler deploy`. `just web-build`, CI, and the publish workflow fail if any
+  `.wasm` file or any file above 24 MiB reaches `web/dist/`.
 - `url-state.ts` stores gzip-compressed, base64url-encoded SQL in `?sql=`.
 - `workbench.ts` owns the DOM, presets, exports, URL sync, and DuckDB CLI
   command. Result rows render up to 200 rows; exports capture up to 10,000.

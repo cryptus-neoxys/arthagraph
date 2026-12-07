@@ -4,22 +4,26 @@ import path from "node:path";
 
 const WASM_ROUTE = "/wasm/duckdb-mvp.wasm";
 const WASM_MODULE_PATH = "node_modules/@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm";
+const WORKER_ROUTE = "/explore/duckdb-browser-mvp.worker.js";
+const WORKER_MODULE_PATH = "node_modules/@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js";
 const RANGE_PATTERN = /^bytes=(\d*)-(\d*)$/i;
 
 /**
  * Resolve the pinned MVP binary without asking Vite to import it. Vite's `?url`
  * import would emit a 39 MiB copy into `dist/_astro/`, above Cloudflare's cap.
  */
-function resolveWasmFile(root) {
+function resolvePinnedFile(root, modulePath) {
   const candidates = [
-    path.join(root, WASM_MODULE_PATH),
-    path.resolve(process.cwd(), WASM_MODULE_PATH),
-    path.resolve(process.cwd(), "web", WASM_MODULE_PATH),
+    path.join(root, modulePath),
+    path.resolve(process.cwd(), modulePath),
+    path.resolve(process.cwd(), "web", modulePath),
   ];
   for (const candidate of candidates) {
     if (existsSync(candidate)) return candidate;
   }
-  return createRequire(import.meta.url).resolve("@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm");
+  return createRequire(import.meta.url).resolve(
+    `@duckdb/duckdb-wasm/dist/${path.basename(modulePath)}`,
+  );
 }
 
 /** Parse a single-range `Range` header. Returns null when it is malformed. */
@@ -52,13 +56,43 @@ export function parseRange(header, size) {
  */
 export default function duckdbWasmDevServer() {
   let wasmFile;
+  let workerFile;
   return {
     name: "arthagraph:duckdb-wasm-dev",
     apply: "serve",
     configureServer(server) {
-      wasmFile = resolveWasmFile(server.config.root);
+      wasmFile = resolvePinnedFile(server.config.root, WASM_MODULE_PATH);
+      workerFile = resolvePinnedFile(server.config.root, WORKER_MODULE_PATH);
       server.middlewares.use((request, response, next) => {
         const pathname = (request.url ?? "").split("?")[0];
+        if (pathname === WORKER_ROUTE) {
+          if (request.method !== "GET" && request.method !== "HEAD") {
+            response.statusCode = 405;
+            response.setHeader("Allow", "GET, HEAD");
+            response.end();
+            return;
+          }
+          response.statusCode = 200;
+          response.setHeader("Content-Type", "text/javascript; charset=utf-8");
+          response.setHeader("Cache-Control", "no-store");
+          if (request.method === "HEAD") {
+            response.end();
+            return;
+          }
+          const stream = createReadStream(workerFile);
+          stream.on("error", (error) => {
+            if (!response.headersSent) {
+              response.statusCode = 500;
+              response.setHeader("Content-Type", "text/plain; charset=utf-8");
+              response.end("failed to read duckdb-browser-mvp.worker.js");
+              return;
+            }
+            response.destroy(error);
+          });
+          response.on("close", () => stream.destroy());
+          stream.pipe(response);
+          return;
+        }
         if (pathname !== WASM_ROUTE) {
           next();
           return;

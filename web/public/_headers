@@ -13,18 +13,37 @@
   Cache-Control: public, max-age=300, stale-while-revalidate=86400
   Content-Type: application/json; charset=utf-8
 
+# Rules apply in file order and matching CSP headers are joined, so every
+# explore rule detaches the global policy before setting its own.
 /explore
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev https://extensions.duckdb.org; worker-src 'self' blob:; base-uri 'self'; form-action 'self'
+  Cache-Control: public, max-age=0, stale-while-revalidate=86400
+
+/explore/
+  ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev https://extensions.duckdb.org; worker-src 'self' blob:; base-uri 'self'; form-action 'self'
   Cache-Control: public, max-age=0, stale-while-revalidate=86400
 
 /explore/*
+  ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev https://extensions.duckdb.org; worker-src 'self' blob:; base-uri 'self'; form-action 'self'
   Cache-Control: public, max-age=0, stale-while-revalidate=86400
+
+# Dedicated Workers enforce the CSP on the worker script response, not the
+# parent document. Serve the DuckDB worker from /explore and give it a narrow
+# worker-only policy. Plain <script> tags ignore this response header.
+/explore/duckdb-browser-mvp.worker.js
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev https://extensions.duckdb.org; worker-src 'none'; base-uri 'none'; form-action 'none'
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
 
 /og/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /embed/*
+  ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; frame-ancestors *
   X-Robots-Tag: noindex, nofollow
   Cache-Control: public, max-age=0, stale-while-revalidate=86400

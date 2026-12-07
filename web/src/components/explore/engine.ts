@@ -1,7 +1,12 @@
 import * as duckdb from "@duckdb/duckdb-wasm";
-import mvpWorkerUrl from "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url";
 
-import { DUCKDB_MVP_WASM_URL, MAX_CAPTURE_ROWS, PARQUET_FILES, type ParquetFile } from "./config";
+import {
+  DUCKDB_MVP_WASM_URL,
+  DUCKDB_MVP_WORKER_URL,
+  MAX_CAPTURE_ROWS,
+  PARQUET_FILES,
+  type ParquetFile,
+} from "./config";
 import { isNumericType, normalizeCell } from "./format";
 import type { Cell, QueryExecution, WorkbenchEngine } from "./types";
 
@@ -12,7 +17,7 @@ const BUNDLES: duckdb.DuckDBBundles = {
     // production reads the pinned object from R2 and dev uses a Vite
     // middleware, so `dist/` stays free of `.wasm` files.
     mainModule: DUCKDB_MVP_WASM_URL,
-    mainWorker: mvpWorkerUrl,
+    mainWorker: DUCKDB_MVP_WORKER_URL,
   },
 };
 
