@@ -101,7 +101,7 @@ const ogImage = new URL("/og/default.png", site).toString();
             <span>duckdb-wasm</span>
             <span>:memory:</span>
           </div>
-          <pre><code><span class="t-dim">$</span> curl -s https://arthagraph.dev/explore
+          <pre><code><span class="t-dim">$</span> curl -s {site.origin}/explore
 <span class="t-dim"># engine cold · 0 bytes of wasm loaded</span>
 
 <span class="t-green">duckdb&gt;</span> select hsn_code, partner_iso2,
