@@ -446,3 +446,15 @@ def test_fortnightly_nsdl_period_end_is_allowed(tmp_path: Path) -> None:
     )
     result = _build(tmp_path, bronze)
     assert not result.gate_report.failures
+
+
+def test_mcp_default_data_url_matches_pipeline_api_base_path() -> None:
+    import re
+    from urllib.parse import urlparse
+
+    from arthagraph_contracts.models import API_BASE_PATH
+
+    source = (REPO_ROOT / "mcp" / "src" / "config.ts").read_text(encoding="utf-8")
+    match = re.search(r'DEFAULT_DATA_URL = "([^"]+)"', source)
+    assert match is not None, "DEFAULT_DATA_URL must stay a static absolute URL"
+    assert urlparse(match.group(1)).path == API_BASE_PATH

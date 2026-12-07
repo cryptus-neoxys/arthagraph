@@ -1,6 +1,6 @@
 # ArthaGraph canonical sector taxonomy.
 #
-# The 23 canonical `sec:<slug>` keys below are the only sector identifiers allowed
+# The 26 canonical `sec:<slug>` keys below are the only sector identifiers allowed
 # in the registry and in fact rows. NSDL publishes sector labels for FPI flows,
 # AMFI publishes monthly portfolio sector categories, and SEBI uses broad macro
 # labels in its industry classification. Aliases are historical or upstream
@@ -29,8 +29,6 @@ sectors:
       - Capital Markets
     nsdl_labels:
       - Financial Services
-      # 2026 NSDL residual bucket; aliased pending Step 0 taxonomy review.
-      - Sovereign
     amfi_labels:
       - Banks
       - Finance
@@ -186,8 +184,6 @@ sectors:
     nsdl_labels:
       - Metals & Mining
       - Metals
-      # 2026 NSDL residual materials bucket; aliased pending Step 0 taxonomy review.
-      - Forest Materials
     amfi_labels:
       - Metals & Mining
       - Metals
@@ -394,9 +390,7 @@ sectors:
       - Hospitality
     nsdl_labels:
       - Services
-      # 2026 NSDL residual/conglomerate buckets; aliased pending Step 0 taxonomy review.
       - Consumer Services
-      - Diversified
       - Others
     amfi_labels:
       - Services
@@ -509,4 +503,61 @@ sectors:
     evidence_urls:
       - https://www.fpi.nsdl.co.in/
       - https://www.amfiindia.com/
+      - https://www.sebi.gov.in/
+
+  # The three sectors below are published as distinct NSDL buckets in the
+  # 2026-11-30 report. They stay separate instead of being folded into a
+  # neighbouring sector so FPI flows and AUC never lose their published label.
+  - sector_id: sec:sovereign
+    canonical_name: Sovereign
+    slug: sovereign
+    description: Sovereign and public-sector counterparty positions reported by NSDL as a distinct FPI sector bucket.
+    parent_sector_id: null
+    aliases:
+      - Sovereign
+    nsdl_labels:
+      - Sovereign
+    # AMFI has no matching portfolio category; the label keeps the registry
+    # schema complete without inventing a second upstream bucket.
+    amfi_labels:
+      - Sovereign
+    sebi_macro_label: Financials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:forest-materials
+    canonical_name: Forest Materials
+    slug: forest-materials
+    description: Forestry, wood products, paper, and other forest-derived materials reported by NSDL as a distinct FPI sector bucket.
+    parent_sector_id: null
+    aliases:
+      - Forest Materials
+    nsdl_labels:
+      - Forest Materials
+    # AMFI has no matching portfolio category; the label keeps the registry
+    # schema complete without inventing a second upstream bucket.
+    amfi_labels:
+      - Forest Materials
+    sebi_macro_label: Materials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
+      - https://www.sebi.gov.in/
+
+  - sector_id: sec:diversified
+    canonical_name: Diversified
+    slug: diversified
+    description: Conglomerates and holding companies whose exposures span more than one canonical sector, reported by NSDL as a distinct FPI sector bucket.
+    parent_sector_id: null
+    aliases:
+      - Diversified
+    nsdl_labels:
+      - Diversified
+    # AMFI has no matching portfolio category; the label keeps the registry
+    # schema complete without inventing a second upstream bucket.
+    amfi_labels:
+      - Diversified
+    sebi_macro_label: Industrials
+    evidence_urls:
+      - https://www.fpi.nsdl.co.in/
       - https://www.sebi.gov.in/

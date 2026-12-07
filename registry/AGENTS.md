@@ -45,7 +45,7 @@ Key files:
 
 ## Sector Rules
 
-- Canonical sector keys use `sec:<slug>`. There are 23 canonical keys; do not add a 24th without Step 0 owner approval.
+- Canonical sector keys use `sec:<slug>`. There are 26 canonical keys; do not add a 27th without Step 0 owner approval. `sec:sovereign`, `sec:forest-materials`, and `sec:diversified` are distinct NSDL 2026 buckets and are never folded into a neighbouring sector.
 - Historical NSDL sector renames map deterministically to a canonical key. Put aliases in `registry/sectors.yaml`.
 - Never guess a sector from a company name. Use the official classification or a cited filing.
 

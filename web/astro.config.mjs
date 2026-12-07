@@ -1,9 +1,11 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 
+const site = process.env.PUBLIC_SITE_URL?.trim() || "https://arthagraph.dev";
+
 export default defineConfig({
   output: "static",
-  site: "https://arthagraph.dev",
+  site,
   trailingSlash: "always",
   devToolbar: { enabled: false },
   build: {

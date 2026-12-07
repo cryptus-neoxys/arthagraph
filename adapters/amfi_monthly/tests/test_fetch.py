@@ -18,6 +18,7 @@ from adapters.amfi_monthly.fetch import (
     AmfiFetchError,
     WorkbookLink,
     discover_workbooks,
+    download_month_range,
     download_workbook,
     main,
     select_workbook,
@@ -283,3 +284,90 @@ def test_adapter_fetch_selects_latest_workbook(
     assert artifact.path.read_bytes() == b"september workbook"
     assert requested_urls[0] == AMFI_INDEX_URL
     assert requested_urls[-1].endswith("amsep2025repo.xls")
+
+
+def test_download_month_range_prefers_revised_and_resumes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    links = [
+        WorkbookLink(
+            month=date(2026, 8, 1),
+            url="https://portal.amfiindia.com/spages/amaug2026repo.xls",
+        ),
+        WorkbookLink(
+            month=date(2026, 8, 1),
+            url="https://portal.amfiindia.com/spages/amaug2026reporevised.xls",
+        ),
+        WorkbookLink(
+            month=date(2026, 9, 1),
+            url="https://portal.amfiindia.com/spages/amsep2026repo.xls",
+        ),
+    ]
+    requested: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requested.append(str(request.url))
+        return httpx.Response(
+            200,
+            content=b"workbook",
+            headers={"content-type": "application/vnd.ms-excel"},
+        )
+
+    monkeypatch.setattr(fetch, "_polite_delay", lambda: None)
+    client = _client(httpx.MockTransport(handler))
+    try:
+        results = download_month_range(
+            links, date(2026, 8, 1), date(2026, 9, 30), tmp_path, client=client
+        )
+        assert [link.month.isoformat() for link, _ in results] == [
+            "2026-08-01",
+            "2026-09-01",
+        ]
+        assert results[0][0].is_revised is True
+        assert results[0][1].path.name == "amfi_monthly_2026-08-revised.xls"
+        assert len(requested) == 2
+
+        requested.clear()
+        again = download_month_range(
+            links, date(2026, 8, 1), date(2026, 9, 30), tmp_path, client=client
+        )
+        assert requested == []
+        assert [artifact.sha256 for _, artifact in again] == [
+            artifact.sha256 for _, artifact in results
+        ]
+    finally:
+        client.close()
+
+
+def test_cli_downloads_a_month_range(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if str(request.url) == AMFI_INDEX_URL:
+            return httpx.Response(200, text=SAMPLE_INDEX_HTML)
+        return httpx.Response(200, content=b"workbook")
+
+    client = _client(httpx.MockTransport(handler))
+    monkeypatch.setattr(fetch, "new_http_client", lambda: client)
+    monkeypatch.setattr(fetch, "_polite_delay", lambda: None)
+
+    exit_code = main(
+        [
+            "--start",
+            "2025-04-01",
+            "--end",
+            "2025-07-31",
+            "--out-dir",
+            str(tmp_path),
+        ]
+    )
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["count"] == 2
+    assert {artifact["period_month"] for artifact in payload["artifacts"]} == {
+        "2025-04-01",
+        "2025-07-01",
+    }

@@ -16,7 +16,6 @@
       "!.agents",
       "!.opencode",
       "!.impeccable",
-      "!.github/skills",
       "!scripts/r2-cors.json",
       "!t3.json",
       "!lefthook.yml",

@@ -14,6 +14,7 @@ Unit tests use ``httpx.MockTransport`` and never touch the portal.
 from __future__ import annotations
 
 import argparse
+import calendar
 import hashlib
 import json
 import secrets
@@ -57,6 +58,7 @@ CHECKPOINT_SCHEMA = "arthagraph.tradestat_meidb.checkpoint.v1"
 DEFAULT_REGISTRY_DIR = Path(__file__).resolve().parents[2] / "registry"
 HSN_MAPPINGS_DIRNAME = "hsn_to_entity"
 GEO_BLOCK_STATUSES = frozenset({401, 403, 451})
+TRANSIENT_STATUSES = frozenset({408, 425, 429})
 _GEO_MARKERS = (
     "access denied",
     "blocked",
@@ -280,11 +282,6 @@ def _tasks_for_period(period: FetchPeriod, config: FetchConfig) -> tuple[_FetchT
     if not config.include_world_pages and not config.partner_hsn_codes:
         raise ValueError("nothing to fetch: enable world pages or configure partner HS codes")
     months = _month_sequence(period.start, period.end)
-    if len(months) != 1:
-        raise ValueError(
-            "tradestat_meidb fetches one calendar month per invocation so published "
-            "grand totals stay unambiguous"
-        )
     tasks: list[_FetchTask] = []
     for month in months:
         for flow in config.flows:
@@ -401,6 +398,18 @@ class TradeStatMeidbAdapter(AdapterProtocol):
     # -- AdapterProtocol -------------------------------------------------
 
     def fetch(self, period: FetchPeriod, out_dir: Path) -> RawArtifact:
+        """Fetch a period and return its last monthly manifest."""
+        artifacts = self.fetch_many(period, out_dir)
+        return artifacts[-1]
+
+    def fetch_many(self, period: FetchPeriod, out_dir: Path) -> tuple[RawArtifact, ...]:
+        """Fetch every month in the range, writing one manifest per month.
+
+        Each completed month is published as its own ``meidb_<start>_<end>.json``
+        before the next month starts. The shared checkpoint is written after every
+        page, so a mid-run 5xx or CSRF expiry resumes from the first missing page
+        and never re-downloads completed work.
+        """
         tasks = _tasks_for_period(period, self.config)
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -412,84 +421,96 @@ class TradeStatMeidbAdapter(AdapterProtocol):
             headers={"User-Agent": self.config.user_agent, "Accept": "text/html"},
         )
         owns_client = self._client is None
-        files: list[MappingLike] = []
+        retrieved_at = self._now().astimezone(UTC)
+        artifacts: list[RawArtifact] = []
         try:
-            for task in tasks:
-                cached = self._cached_page(task, out_dir, checkpoint)
-                if cached is None:
-                    html = self._download_task(client, task)
-                    stamp = parse_portal_stamp(html)
-                    self._check_availability(task, stamp)
-                    page_path = out_dir / task.filename
-                    data = html.encode("utf-8")
-                    _write_atomic(page_path, data)
-                    cached = {
-                        "path": page_path.name,
-                        "sha256": _sha256(data),
-                        "size_bytes": len(data),
-                        "source_url": task.endpoint,
-                        "last_updated": (
-                            stamp.last_updated.isoformat()
-                            if stamp.last_updated is not None
+            for month in sorted({task.period_month for task in tasks}):
+                files: list[MappingLike] = []
+                for task in (item for item in tasks if item.period_month == month):
+                    cached = self._cached_page(task, out_dir, checkpoint)
+                    if cached is None:
+                        html = self._download_task(client, task)
+                        stamp = parse_portal_stamp(html)
+                        self._check_availability(task, stamp)
+                        page_path = out_dir / task.filename
+                        data = html.encode("utf-8")
+                        _write_atomic(page_path, data)
+                        cached = {
+                            "path": page_path.name,
+                            "sha256": _sha256(data),
+                            "size_bytes": len(data),
+                            "source_url": task.endpoint,
+                            "last_updated": (
+                                stamp.last_updated.isoformat()
+                                if stamp.last_updated is not None
+                                else None
+                            ),
+                        }
+                        checkpoint[task.key] = cached
+                        _write_json(checkpoint_path, _checkpoint_payload(checkpoint))
+                    files.append(
+                        {
+                            "path": cached["path"],
+                            "sha256": cached["sha256"],
+                            "size_bytes": cached["size_bytes"],
+                            "source_url": cached["source_url"],
+                            "period_month": task.period_month.isoformat(),
+                            "flow_direction": task.flow_direction.value,
+                            "report": task.report.value,
+                            "page_kind": task.page_kind,
+                            "hsn_code": task.hsn_code,
+                            "last_updated": cached.get("last_updated"),
+                        }
+                    )
+
+                files.sort(
+                    key=lambda item: (
+                        item["period_month"],
+                        item["flow_direction"],
+                        item["page_kind"],
+                        item["report"],
+                        item["hsn_code"] or "",
+                    )
+                )
+                upstream_dates = [
+                    item["last_updated"]
+                    for item in files
+                    if isinstance(item.get("last_updated"), str)
+                ]
+                upstream_updated = max(upstream_dates) if upstream_dates else None
+                manifest: MappingLike = {
+                    "schema": MANIFEST_SCHEMA,
+                    "source_id": self.source_id,
+                    "portal": MEIDB_ROOT,
+                    "license_spdx_or_id": self.license_id.value,
+                    "retrieved_at_utc": retrieved_at.isoformat(),
+                    "upstream_updated_date": upstream_updated,
+                    "files": files,
+                }
+                month_end = date(
+                    month.year, month.month, calendar.monthrange(month.year, month.month)[1]
+                )
+                manifest_path = out_dir / f"meidb_{month.isoformat()}_{month_end.isoformat()}.json"
+                encoded = _write_json(manifest_path, manifest)
+                artifacts.append(
+                    RawArtifact(
+                        path=manifest_path,
+                        sha256=_sha256(encoded),
+                        source_url=MEIDB_ROOT,
+                        retrieved_at_utc=retrieved_at,
+                        content_type="application/json",
+                        size_bytes=len(encoded),
+                        upstream_updated_date=(
+                            date.fromisoformat(upstream_updated)
+                            if upstream_updated is not None
                             else None
                         ),
-                    }
-                    checkpoint[task.key] = cached
-                    _write_json(checkpoint_path, _checkpoint_payload(checkpoint))
-                files.append(
-                    {
-                        "path": cached["path"],
-                        "sha256": cached["sha256"],
-                        "size_bytes": cached["size_bytes"],
-                        "source_url": cached["source_url"],
-                        "period_month": task.period_month.isoformat(),
-                        "flow_direction": task.flow_direction.value,
-                        "report": task.report.value,
-                        "page_kind": task.page_kind,
-                        "hsn_code": task.hsn_code,
-                        "last_updated": cached.get("last_updated"),
-                    }
+                    )
                 )
         finally:
             if owns_client:
                 client.close()
-
-        files.sort(
-            key=lambda item: (
-                item["period_month"],
-                item["flow_direction"],
-                item["page_kind"],
-                item["report"],
-                item["hsn_code"] or "",
-            )
-        )
-        upstream_dates = [
-            item["last_updated"] for item in files if isinstance(item.get("last_updated"), str)
-        ]
-        upstream_updated = max(upstream_dates) if upstream_dates else None
-        retrieved_at = self._now().astimezone(UTC)
-        manifest: MappingLike = {
-            "schema": MANIFEST_SCHEMA,
-            "source_id": self.source_id,
-            "portal": MEIDB_ROOT,
-            "license_spdx_or_id": self.license_id.value,
-            "retrieved_at_utc": retrieved_at.isoformat(),
-            "upstream_updated_date": upstream_updated,
-            "files": files,
-        }
-        manifest_path = out_dir / f"meidb_{period.start.isoformat()}_{period.end.isoformat()}.json"
-        encoded = _write_json(manifest_path, manifest)
-        return RawArtifact(
-            path=manifest_path,
-            sha256=_sha256(encoded),
-            source_url=MEIDB_ROOT,
-            retrieved_at_utc=retrieved_at,
-            content_type="application/json",
-            size_bytes=len(encoded),
-            upstream_updated_date=(
-                date.fromisoformat(upstream_updated) if upstream_updated is not None else None
-            ),
-        )
+        return tuple(artifacts)
 
     def parse(self, raw_path: Path, provenance_id: str) -> ParseResult:
         return parse_artifact(raw_path, provenance_id)
@@ -512,6 +533,7 @@ class TradeStatMeidbAdapter(AdapterProtocol):
         *,
         data: Sequence[tuple[str, str]] | None = None,
         headers: dict[str, str] | None = None,
+        allow_csrf_expiry: bool = False,
     ) -> httpx.Response:
         last_error: Exception | None = None
         attempts = self.config.max_retries + 1
@@ -529,6 +551,20 @@ class TradeStatMeidbAdapter(AdapterProtocol):
                 raise PortalAccessBlockedError(
                     f"portal returned {response.status_code} for {url}; suspected geo/access block"
                 )
+            if response.status_code in TRANSIENT_STATUSES:
+                last_error = PortalEndpointError(
+                    f"portal returned {response.status_code} for {url}"
+                )
+                if attempt + 1 < attempts:
+                    retry_after = response.headers.get("retry-after", "")
+                    delay = self.config.polite_delay_seconds * (attempt + 1)
+                    if retry_after.isdigit():
+                        delay = max(delay, float(retry_after))
+                    self._sleep(delay)
+                    continue
+                raise last_error
+            if response.status_code == 419 and allow_csrf_expiry:
+                return response
             if response.status_code >= 500:
                 last_error = PortalEndpointError(
                     f"portal returned {response.status_code} for {url}"
@@ -543,28 +579,39 @@ class TradeStatMeidbAdapter(AdapterProtocol):
         raise TradeStatFetchError(f"request failed for {url}: {last_error}")
 
     def _download_task(self, client: httpx.Client, task: _FetchTask) -> str:
-        form = self._request(client, "GET", task.endpoint)
-        token = _extract_csrf_token(form.text)
-        if token is None:
-            raise TradeStatFetchError(f"no CSRF token in {task.endpoint}")
-        payload = (("_token", token), *task.payload)
-        response = self._request(
-            client,
-            "POST",
-            task.endpoint,
-            data=payload,
-            headers={
-                "Referer": task.endpoint,
-                "Origin": PORTAL_BASE.rstrip("/"),
-                "Content-Type": "application/x-www-form-urlencoded",
-            },
-        )
-        if "text/html" not in response.headers.get("content-type", ""):
-            raise TradeStatFetchError(
-                f"unexpected content type from {task.endpoint}: "
-                f"{response.headers.get('content-type')!r}"
+        attempts = self.config.max_retries + 1
+        for attempt in range(attempts):
+            form = self._request(client, "GET", task.endpoint)
+            token = _extract_csrf_token(form.text)
+            if token is None:
+                raise TradeStatFetchError(f"no CSRF token in {task.endpoint}")
+            payload = (("_token", token), *task.payload)
+            response = self._request(
+                client,
+                "POST",
+                task.endpoint,
+                data=payload,
+                headers={
+                    "Referer": task.endpoint,
+                    "Origin": PORTAL_BASE.rstrip("/"),
+                    "Content-Type": "application/x-www-form-urlencoded",
+                },
+                allow_csrf_expiry=True,
             )
-        return response.text
+            if response.status_code == 419:
+                # The token is minted per page, so a 419 means it expired between
+                # the GET and POST. Re-fetch the form instead of reusing the token.
+                if attempt + 1 < attempts:
+                    self._sleep(self.config.polite_delay_seconds * (attempt + 1))
+                    continue
+                raise TradeStatFetchError(f"CSRF token expired repeatedly for {task.endpoint}")
+            if "text/html" not in response.headers.get("content-type", ""):
+                raise TradeStatFetchError(
+                    f"unexpected content type from {task.endpoint}: "
+                    f"{response.headers.get('content-type')!r}"
+                )
+            return response.text
+        raise TradeStatFetchError(f"could not fetch {task.endpoint} after CSRF retries")
 
     def _cached_page(
         self,
@@ -691,7 +738,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--probe", action="store_true", help="single-request portal health check")
     parser.add_argument("--latest", action="store_true", help="fetch the portal's latest month")
     parser.add_argument("--start", help="first period month, YYYY-MM-DD")
-    parser.add_argument("--end", help="last period month, YYYY-MM-DD")
+    parser.add_argument(
+        "--end",
+        help="last period month, YYYY-MM-DD (a multi-month range is split into monthly manifests)",
+    )
     parser.add_argument("--out-dir", default="raw_cache/tradestat_meidb")
     parser.add_argument("--flow", choices=("export", "import", "all"), default="all")
     parser.add_argument(
@@ -746,23 +796,42 @@ def main(argv: Sequence[str] | None = None) -> int:
         partner_hsn_codes=partner_hsn_codes,
     )
     adapter = TradeStatMeidbAdapter(config)
-    artifact = adapter.fetch(
-        FetchPeriod(
-            start=start,
-            end=end,
-            cadence=Cadence.MONTHLY,
-        ),
-        Path(args.out_dir),
-    )
+    try:
+        artifacts = adapter.fetch_many(
+            FetchPeriod(
+                start=start,
+                end=end,
+                cadence=Cadence.MONTHLY,
+            ),
+            Path(args.out_dir),
+        )
+    except TradeStatFetchError as exc:
+        print(json.dumps({"error": str(exc), "ok": False}, sort_keys=True))
+        return 1
+    last = artifacts[-1]
     print(
         json.dumps(
             {
-                "path": str(artifact.path),
-                "sha256": artifact.sha256,
-                "size_bytes": artifact.size_bytes,
+                "artifacts": [
+                    {
+                        "path": str(artifact.path),
+                        "sha256": artifact.sha256,
+                        "size_bytes": artifact.size_bytes,
+                        "upstream_updated_date": (
+                            artifact.upstream_updated_date.isoformat()
+                            if artifact.upstream_updated_date is not None
+                            else None
+                        ),
+                    }
+                    for artifact in artifacts
+                ],
+                "count": len(artifacts),
+                "path": str(last.path),
+                "sha256": last.sha256,
+                "size_bytes": last.size_bytes,
                 "upstream_updated_date": (
-                    artifact.upstream_updated_date.isoformat()
-                    if artifact.upstream_updated_date is not None
+                    last.upstream_updated_date.isoformat()
+                    if last.upstream_updated_date is not None
                     else None
                 ),
             },

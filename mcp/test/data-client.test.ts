@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { ArthagraphError } from "../src/errors.js";
 import { DataClient, DEFAULT_DATA_URL, normalizeDataUrl, readServerConfig } from "../src/index.js";
-import { createFixtureFetch, TEST_DATA_URL } from "./helpers.js";
+import { createFixtureFetch, fixtureApiRoot, TEST_DATA_URL } from "./helpers.js";
 
 const manifestPath = "releases/latest.json";
 
@@ -95,6 +96,59 @@ test("maps HTTP and network failures to structured errors", async () => {
 test("rejects traversal paths before building a URL", async () => {
   const client = new DataClient({ baseUrl: TEST_DATA_URL, cacheDir: null });
   await assert.rejects(client.getJson("../../etc/passwd"), isCode("INVALID_INPUT"));
+});
+
+test("default URL and fetched paths match the pipeline /api/v1 release layout", async () => {
+  interface ManifestFile {
+    path: string;
+  }
+  interface Manifest {
+    api_base_path: string;
+    files: ManifestFile[];
+  }
+
+  const manifest = JSON.parse(
+    readFileSync(join(fixtureApiRoot(), "releases", "latest.json"), "utf8"),
+  ) as Manifest;
+  assert.equal(manifest.api_base_path, "/api/v1");
+  assert.equal(new URL(DEFAULT_DATA_URL).pathname, manifest.api_base_path);
+  assert.ok(DEFAULT_DATA_URL.endsWith("/api/v1"));
+  assert.ok(manifest.files.length > 0);
+  assert.ok(
+    manifest.files.every((file) =>
+      /^(divergence|entities|hsn|sectors)\/[^/]+\.json$|^search-index\.json$/.test(file.path),
+    ),
+  );
+
+  const requested: string[] = [];
+  const client = new DataClient({
+    baseUrl: DEFAULT_DATA_URL,
+    cacheDir: null,
+    fetchImpl: async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      requested.push(url);
+      return new Response("{}", {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+
+  for (const file of manifest.files) {
+    await client.getJson(file.path);
+    const url = requested.at(-1);
+    assert.ok(url !== undefined);
+    assert.equal(new URL(url).pathname, `${manifest.api_base_path}/${file.path}`);
+    assert.ok(!url.includes("/api/v1/api/v1"));
+  }
+  assert.equal(
+    new URL(client.sourceUrl("releases/latest.json")).pathname,
+    "/api/v1/releases/latest.json",
+  );
+  assert.equal(
+    new URL(client.sourceUrl("search-index.json")).pathname,
+    "/api/v1/search-index.json",
+  );
 });
 
 test("validates ARTHAGRAPH_DATA_URL and parses cache settings", () => {

@@ -39,6 +39,7 @@ concurrency:
 env:
   HF_DATASET_REPO: ${{ vars.HF_DATASET_REPO || 'cryptus-neoxys/arthagraph-india' }}
   R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || 'https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev' }}
+  PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://arthagraph.dev' }}
 
 jobs:
   build:
@@ -224,11 +225,13 @@ jobs:
           uv run python .github/scripts/check_drift.py --report "$report"
 
       - name: Generate OG cards
+        env:
+          PUBLIC_SITE_URL: ${{ env.PUBLIC_SITE_URL }}
         run: |
           rm -rf web/public/og/sector web/public/og/entity web/public/og/hsn web/public/og/divergence
           pnpm --filter @arthagraph/contracts build
           pnpm --filter og-gen build
-          pnpm --filter og-gen generate --input dist-data/api/v1 --out web/public/og
+          pnpm --filter og-gen generate --input dist-data/api/v1 --out web/public/og --site "$PUBLIC_SITE_URL"
 
       - name: Build the static Astro site
         env:
@@ -236,14 +239,17 @@ jobs:
           PUBLIC_R2_BASE_URL: ${{ env.R2_PUBLIC_URL }}
           PUBLIC_PARQUET_BASE_URL: ${{ env.R2_PUBLIC_URL }}/v1
           PUBLIC_DUCKDB_WASM_BASE_URL: ${{ env.R2_PUBLIC_URL }}/wasm
+          PUBLIC_SITE_URL: ${{ env.PUBLIC_SITE_URL }}
         run: pnpm --filter web build
 
       - name: Verify every social image resolves
+        env:
+          PUBLIC_SITE_URL: ${{ env.PUBLIC_SITE_URL }}
         run: uv run python scripts/verify_og_coverage.py --dist-dir web/dist
 
       - name: Write release notes
         env:
-          SITE_URL: https://arthagraph.dev
+          SITE_URL: ${{ env.PUBLIC_SITE_URL }}
         run: |
           set -euo pipefail
           pnpm --filter @arthagraph/og-gen generate:notes \

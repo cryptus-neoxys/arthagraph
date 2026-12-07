@@ -807,3 +807,75 @@ def test_trade_stat_parser_is_patched_through_its_module(
         }
     ]
     _assert_schema(out_dir / "fact_institutional_flows.parquet", FACT_INSTITUTIONAL_FLOWS_TABLE)
+
+
+def test_revised_trade_rows_beat_final_rows_for_the_same_key() -> None:
+    from datetime import UTC, datetime
+
+    from scripts.stage_bronze import _dedupe_rows, _trade_primary_key
+
+    def row(value: float, status: DataStatus, provenance: str) -> FactTradeHsn:
+        return FactTradeHsn(
+            period_month=date(2026, 9, 1),
+            flow_direction=FlowDirection.EXPORT,
+            hs_taxonomy=HsTaxonomy.ITC_HS_2026,
+            hsn_code="30049099",
+            partner_iso2="US",
+            value_usd_mn=value,
+            value_inr_cr=value * 83.0,
+            quantity=None,
+            unit_code=UnitCode.KGM,
+            implied_unit_price_usd=None,
+            data_status=status,
+            provenance_id=provenance,
+        )
+
+    final = row(1.0, DataStatus.FINAL, "prov:final")
+    revised = row(2.0, DataStatus.REVISED, "prov:revised")
+    # The final row is deliberately "fresher" by provenance date and retrieval
+    # time. Revision status must still win, so the result cannot depend on which
+    # file happened to be discovered last.
+    freshness = {
+        "prov:final": (
+            date(2026, 12, 7),
+            datetime(2026, 12, 7, 12, tzinfo=UTC),
+            "prov:final",
+        ),
+        "prov:revised": (
+            date(2026, 11, 1),
+            datetime(2026, 11, 1, 12, tzinfo=UTC),
+            "prov:revised",
+        ),
+    }
+
+    for rows in ([final, revised], [revised, final]):
+        winners, duplicates = _dedupe_rows(
+            rows,
+            key=_trade_primary_key,
+            provenance_id=lambda item: item.provenance_id,
+            status=lambda item: item.data_status,
+            freshness=freshness,
+        )
+        assert duplicates == [_trade_primary_key(revised)]
+        assert len(winners) == 1
+        assert winners[0].value_usd_mn == 2.0
+        assert winners[0].data_status is DataStatus.REVISED
+
+    # Same-status duplicates still resolve by the freshest provenance.
+    newer_final = row(3.0, DataStatus.FINAL, "prov:newer-final")
+    freshness_with_newer = {
+        **freshness,
+        "prov:newer-final": (
+            date(2026, 12, 8),
+            datetime(2026, 12, 8, 12, tzinfo=UTC),
+            "prov:newer-final",
+        ),
+    }
+    winners, _ = _dedupe_rows(
+        [final, newer_final],
+        key=_trade_primary_key,
+        provenance_id=lambda item: item.provenance_id,
+        status=lambda item: item.data_status,
+        freshness=freshness_with_newer,
+    )
+    assert winners[0].value_usd_mn == 3.0
