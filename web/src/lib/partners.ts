@@ -73,6 +73,30 @@ const COUNTRY_NAMES: Record<string, string> = {
 
 const WORLD_CODES = new Set(["WL", "ALL", "WLD", "WORLD", "W"]);
 
+const regionDisplayNames = (() => {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" });
+  } catch {
+    return null;
+  }
+})();
+
+/**
+ * ISO 3166-1 alpha-2 codes from MoCI TradeStat are not all in the explicit
+ * override table. Intl.DisplayNames fills the gaps without shipping a second
+ * hand-maintained country list.
+ */
+function regionName(code: string): string | null {
+  if (!/^[A-Z]{2}$/.test(code)) return null;
+  try {
+    const name = regionDisplayNames?.of(code);
+    if (!name || name === code || name === "Unknown Region") return null;
+    return name;
+  } catch {
+    return null;
+  }
+}
+
 export function isWorldPartner(code: string | null | undefined): boolean {
   return WORLD_CODES.has((code ?? "").trim().toUpperCase());
 }
@@ -86,7 +110,7 @@ export function partnerCode(code: string | null | undefined): string {
 export function partnerName(code: string | null | undefined): string {
   const upper = partnerCode(code);
   if (isWorldPartner(upper)) return "World Total";
-  return COUNTRY_NAMES[upper] ?? upper;
+  return COUNTRY_NAMES[upper] ?? regionName(upper) ?? upper;
 }
 
 export function partnerLabel(code: string | null | undefined): string {

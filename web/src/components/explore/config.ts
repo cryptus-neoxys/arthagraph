@@ -46,6 +46,13 @@ export const DUCKDB_MVP_WASM_URL =
     ? DEV_WASM_URL
     : `${PROD_WASM_BASE_URL}/duckdb-mvp.wasm`;
 
+/**
+ * Same-origin worker path. The worker is copied to `dist/explore/` at build
+ * time so `/explore/*` governs its response CSP. A dedicated worker enforces
+ * the CSP of its own script response, not the parent document's policy.
+ */
+export const DUCKDB_MVP_WORKER_URL = `${import.meta.env.BASE_URL}explore/duckdb-browser-mvp.worker.js`;
+
 /** How many rows the workbench keeps in memory for rendering and export. */
 export const MAX_CAPTURE_ROWS = 10_000;
 

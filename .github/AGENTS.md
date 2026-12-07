@@ -17,7 +17,10 @@ CI, release automation, issue forms, and bots. `wt/ci-oss-gravity` owns this dir
   before production, generates OG cards and the Astro build, syncs slices and
   Parquet/SQLite/diffs to R2, publishes newly fetched raw artifacts back to R2
   without deleting history, deploys Workers Static Assets, mirrors Parquet to
-  Hugging Face, and publishes a GitHub Release with `RELEASE_NOTES.md`.
+  Hugging Face, and publishes a GitHub Release with `RELEASE_NOTES.md`. The
+  publish artifact upload enables `include-hidden-files` so
+  `web/dist/.assetsignore` survives, and the publish job restores that file and
+  checks `web/dist/_headers` before Wrangler reads the assets directory.
 - `issue-to-pr.yml`: turns a `registry-mapping` Issue Form submission into a
   draft YAML pull request under `registry/hsn_to_entity/drafts/`.
 - `probe.yml`: manual-only single-request upstream health check. Never scheduled.
