@@ -203,6 +203,7 @@ jobs:
             --snapshot "$SNAPSHOT"
 
       - name: Build deterministic Gold and slices
+        id: build
         env:
           SNAPSHOT: ${{ steps.plan.outputs.snapshot }}
         run: |
@@ -217,6 +218,10 @@ jobs:
             --json | tee dist-data/build_summary.json
 
       - name: Fail before prod on upstream drift
+        # A real gate failure exits `arthagraph build` non-zero, but it still
+        # writes drift_report.json. Run the alert step after a failed build so
+        # the upstream-drift issue is opened or updated, then fail the job.
+        if: ${{ always() && !cancelled() && steps.build.outcome != 'skipped' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ARTHAGRAPH_SNAPSHOT: ${{ steps.plan.outputs.snapshot }}
@@ -431,10 +436,14 @@ jobs:
             --cache-control "$immutable"
 
           # 4. DuckDB-WASM is content-pinned by version and never changes.
-          aws s3 sync dist-data/wasm "s3://${R2_BUCKET_NAME}/wasm" \
+          #    `s3 sync` can skip a same-size object and preserve stale headers;
+          #    `s3 cp` unconditionally uploads, and the metadata flags rewrite
+          #    Content-Type and Cache-Control on the object.
+          aws s3 cp dist-data/wasm/duckdb-mvp.wasm \
+            "s3://${R2_BUCKET_NAME}/wasm/duckdb-mvp.wasm" \
             --endpoint-url "$endpoint" --only-show-errors \
             --content-type "application/wasm" \
-            --cache-control "$immutable" \
+            --cache-control "public, max-age=31536000, immutable" \
             --metadata-directive REPLACE
 
           # 5. JSON slices, search index, and latest divergence set.
@@ -502,14 +511,21 @@ jobs:
           curl -fsS "${R2_PUBLIC_URL}/v1/releases/manifest.json" >/dev/null
           curl -fsS "${R2_PUBLIC_URL}/v1/snapshots/${RELEASE_ID}/manifest.json" >/dev/null
 
-          wasm_headers="$(curl -fsSI "${R2_PUBLIC_URL}/wasm/duckdb-mvp.wasm")"
-          for required in '^content-type: application/wasm' '^accept-ranges: bytes' '^cache-control: .*immutable'; do
+          wasm_headers="$(curl -fsSI -H 'Cache-Control: no-cache' "${R2_PUBLIC_URL}/wasm/duckdb-mvp.wasm")"
+          for required in '^content-type: application/wasm' '^accept-ranges: bytes' \
+            '^cache-control: .*immutable'; do
             if ! grep -qi "$required" <<<"$wasm_headers"; then
               echo "::error::duckdb-mvp.wasm is missing required header ${required}"
               printf '%s\n' "$wasm_headers"
               exit 1
             fi
           done
+          cache_control="$(awk 'tolower($1) == "cache-control:" { print; exit }' <<<"$wasm_headers")"
+          if ! grep -qi 'immutable' <<<"$cache_control"; then
+            echo "::error::duckdb-mvp.wasm must be served with an immutable cache-control header; got: ${cache_control:-<missing>}"
+            printf '%s\n' "$wasm_headers"
+            exit 1
+          fi
 
           parquet_path="$(jq -r '[.files[].path | select(startswith("v1/") and endswith(".parquet"))][0] // empty' dist-data/v1/releases/manifest.json)"
           if [[ -z "$parquet_path" ]]; then

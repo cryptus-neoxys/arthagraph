@@ -33,14 +33,18 @@ Bootstrap files are Step 0-owned and shared by every worktree. `wt/registry-rose
   never calls a portal.
 - `backfill_raw.py` is the operator-facing historical fetch CLI. It walks the
   last `--months` complete calendar months (plus the current month for NSDL),
-  reuses each adapter's rate limiter and checkpoint, skips files already present
-  in `raw_cache/<source>/`, prints `[month i/M]` for TradeStat, and never runs
-  source fetches in parallel. `--dry-run` makes no network calls and writes
-  nothing. `--sync-r2` uploads each selected source to
-  `s3://$R2_BUCKET_NAME/raw/<source>` with the R2 checksum environment and never
-  passes `--delete`; raw history stays append-only. TradeStat syncs after every
-  completed month, not just at the end of the multi-month loop, so a later
-  failure never strands finished months locally. Unit tests in
+  or only the explicit `--months-list YYYY-MM,YYYY-MM,...` completed months
+  when a strategic comparator extract is needed, reuses each adapter's rate
+  limiter and checkpoint, skips files already present in `raw_cache/<source>/`,
+  prints `[month i/M]` for TradeStat, and never runs source fetches in parallel.
+  `--months-list` takes precedence over `--months`, sorts and de-duplicates
+  months, and applies to NSDL, AMFI, and TradeStat selection.
+  `--dry-run` makes no network calls and writes nothing. `--sync-r2` uploads
+  each selected source to `s3://$R2_BUCKET_NAME/raw/<source>` with the R2
+  checksum environment and never passes `--delete`; raw history stays
+  append-only. TradeStat and explicit-list AMFI runs sync after every completed
+  month, and NSDL syncs when its source finishes, so a later failure never
+  strands finished months locally. The final sweep is idempotent. Unit tests in
   `tests/test_backfill_raw.py` are offline.
 - `verify_og_coverage.py` checks every emitted `og:image` against `web/dist/og/`.
 - `validate_registry.py --strict` is the gate. It rejects `ai_draft_needs_human_review` and malformed ISIN, HSN, sector, or evidence fields.
