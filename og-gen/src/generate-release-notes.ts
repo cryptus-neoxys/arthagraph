@@ -200,27 +200,38 @@ function capitalOutliers(
     const domesticSeries = monthly.map((point) => point.domestic_net_inr_cr);
     const fpiZ = latestZScore(fpiSeries);
     const domesticZ = latestZScore(domesticSeries);
-    const useFpi = Math.abs(fpiZ ?? 0) >= Math.abs(domesticZ ?? 0);
+    const marketWide = card.sector_id === "sec:total-market-equity";
+    // Sector cards share one market-wide domestic series, so ranking them on
+    // that series would duplicate the same outlier. Rank sector cards on FPI.
+    const useFpi = marketWide ? Math.abs(fpiZ ?? 0) >= Math.abs(domesticZ ?? 0) : true;
     const z = useFpi ? fpiZ : domesticZ;
     const value = useFpi
       ? (latest?.fpi_net_inr_cr ?? card.fpi_net_inr_cr)
       : (latest?.domestic_net_inr_cr ?? card.domestic_net_inr_cr);
-    const label = useFpi ? "FPI flow" : "Domestic flow";
+    const label = useFpi ? "FPI flow" : "AMFI market-wide equity flow";
     const direction = card.fpi_direction === "inflow" ? "inflow" : "outflow";
-    const absorption = formatRatio(card.absorption_ratio);
-    const why =
-      `${label} ${formatInrCr(value, true)} in the latest month against a ` +
-      `${card.window_months}-month FPI total of ${formatInrCr(card.fpi_net_inr_cr, true)} and ` +
-      `domestic ${formatInrCr(card.domestic_net_inr_cr, true)}. Absorption ${absorption}.`;
-    const shortWhy =
-      `FPI ${formatInrCr(card.fpi_net_inr_cr, true)} vs domestic ` +
-      `${formatInrCr(card.domestic_net_inr_cr, true)}; absorption ${absorption}.`;
+    const why = marketWide
+      ? `${label} ${formatInrCr(value, true)} in the latest month against a ` +
+        `${card.window_months}-month total NSDL FPI equity net of ` +
+        `${formatInrCr(card.fpi_net_inr_cr, true)} and AMFI market-wide equity ` +
+        `${formatInrCr(card.domestic_net_inr_cr, true)}. Exact absorption ` +
+        `${formatRatio(card.absorption_ratio)}.`
+      : `${label} ${formatInrCr(value, true)} in the latest month against a ` +
+        `${card.window_months}-month sector FPI net of ${formatInrCr(card.fpi_net_inr_cr, true)} ` +
+        `and AMFI market-wide equity ${formatInrCr(card.domestic_net_inr_cr, true)}. ` +
+        "No sector absorption ratio is claimed.";
+    const shortWhy = marketWide
+      ? `Total NSDL FPI equity ${formatInrCr(card.fpi_net_inr_cr, true)} vs market-wide ` +
+        `AMFI equity ${formatInrCr(card.domestic_net_inr_cr, true)}; exact absorption ` +
+        `${formatRatio(card.absorption_ratio)}.`
+      : `Sector FPI ${formatInrCr(card.fpi_net_inr_cr, true)} vs market-wide AMFI equity ` +
+        `${formatInrCr(card.domestic_net_inr_cr, true)}; no sector absorption ratio.`;
 
     return {
       family: "Capital flow",
       title: `${card.sector_name} · FPI ${direction}`,
       canonicalId: card.sector_id,
-      link: `${siteUrl}/sectors/${card.slug}/#divergence`,
+      link: marketWide ? `${siteUrl}/#divergences` : `${siteUrl}/sectors/${card.slug}/#divergence`,
       value: formatInrCr(value, true),
       deviation: formatDeviation(z),
       why,

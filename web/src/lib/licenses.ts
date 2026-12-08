@@ -49,7 +49,7 @@ export const SOURCES: Record<SourceDefinition["key"], SourceDefinition> = {
     short: "AMFI",
     url: "https://www.amfiindia.com/",
     license: "Upstream-Attributed-NonCommercial-Research",
-    note: "Monthly mutual-fund sector aggregates published by the Association of Mutual Funds in India.",
+    note: "Monthly market-wide equity mutual-fund flows published by the Association of Mutual Funds in India; not sector-level domestic flows.",
   },
   tradestat: {
     key: "tradestat",

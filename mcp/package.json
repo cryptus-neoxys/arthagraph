@@ -32,7 +32,7 @@
     }
   },
   "bin": {
-    "arthagraph-mcp": "./dist/cli.js"
+    "arthagraph-mcp": "dist/cli.js"
   },
   "files": [
     "dist",

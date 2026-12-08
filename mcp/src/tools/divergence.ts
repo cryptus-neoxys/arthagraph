@@ -19,14 +19,43 @@ export const divergenceInput = z
   })
   .strict();
 
+const MARKET_EQUITY_SECTOR_ID = "sec:total-market-equity";
+
+/**
+ * Older releases and golden fixtures may still carry sector-level AMFI values
+ * and an absorption ratio. The public surface must never claim that market-wide
+ * AMFI demand belongs to one sector, so normalize those fields on read.
+ */
+export function normalizeDivergenceCard(card: DivergenceCardData): DivergenceCardData {
+  if (card.sector_id === MARKET_EQUITY_SECTOR_ID) return card;
+  const fpiOutflow = card.fpi_net_inr_cr < 0;
+  const domesticPositive = card.domestic_net_inr_cr >= 0;
+  return {
+    ...card,
+    absorption_ratio: null,
+    headline: fpiOutflow
+      ? domesticPositive
+        ? "Sector FPI sold against market-wide equity demand"
+        : "Sector FPI sold as market-wide equity demand fell"
+      : domesticPositive
+        ? "Sector FPI buying alongside market-wide equity demand"
+        : "Sector FPI bought while market-wide equity demand fell",
+    subhead:
+      `${card.window_months}-month ${card.sector_name.toLowerCase()} FPI net vs market-wide AMFI equity MF inflow in INR crore. Domestic is market-wide, not sector-specific.`.slice(
+        0,
+        200,
+      ),
+  };
+}
+
 export function registerDivergenceTool(server: McpServer, client: DataClient): void {
   server.registerTool(
     "get_latest_divergences",
     {
-      title: "Get latest FPI-versus-domestic divergences",
-      description: `Return the latest ArthaGraph divergence cards: sectors where foreign portfolio flows and domestic mutual-fund flows point in opposite directions.
+      title: "Get latest FPI-versus-market-wide-equity divergences",
+      description: `Return the latest ArthaGraph divergence cards: the total-market equity comparison and sectors where foreign portfolio equity flows and market-wide domestic equity demand diverge.
 
-Each card includes the as-of month, six-month window, FPI net, domestic net, absorption ratio, direction, headline, subhead, and monthly series. Cards are sorted by newest month first, then by the largest FPI outflow.
+Each card includes the as-of month, its \`window_months\` length, FPI equity net, AMFI market-wide equity net, an absorption ratio that is exact only on the total-market card, direction, headline, subhead, and monthly series. Sector cards use the same market-wide AMFI denominator as context and never claim sector-level domestic flows. The total-market card leads, then cards are sorted by newest month and largest FPI outflow.
 
 Snapshot: reads divergence/<slug>.json files listed in the latest release manifest from ARTHAGRAPH_DATA_URL.
 License: NSDL and AMFI-derived fields are Upstream-Attributed-NonCommercial-Research.`,
@@ -54,12 +83,17 @@ License: NSDL and AMFI-derived fields are Upstream-Attributed-NonCommercial-Rese
 
         const loaded = await Promise.all(
           files.map(async (file) => ({
-            card: await client.getJson(file.path, (value) => asDivergenceCard(value, file.path)),
+            card: normalizeDivergenceCard(
+              await client.getJson(file.path, (value) => asDivergenceCard(value, file.path)),
+            ),
             path: file.path,
           })),
         );
 
         loaded.sort((left, right) => {
+          const leftMarket = left.card.sector_id === "sec:total-market-equity";
+          const rightMarket = right.card.sector_id === "sec:total-market-equity";
+          if (leftMarket !== rightMarket) return leftMarket ? -1 : 1;
           const month = right.card.as_of_month.localeCompare(left.card.as_of_month);
           if (month !== 0) {
             return month;

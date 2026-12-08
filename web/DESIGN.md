@@ -51,8 +51,9 @@ by Tailwind's `@theme` block in `src/styles/global.css`.
 - `SearchPalette`: native `<dialog>` with a combobox listbox. MiniSearch is
   fetched on idle and the library is imported only on first use.
 - `Stat`: a `dt`/`dd` pair inside a `dl`, top hairline, mono value.
-- `DivergenceCard`: data-first bento cell. The six-month bar strip is SVG; the
-  monthly table is a native `<details>`.
+- `DivergenceCard`: data-first bento cell. The window-length bar strip is SVG; the
+  monthly table is a native `<details>`. Sector cards label the domestic series
+  `AMFI Mkt-Wide Equity`; only the total-market card shows an absorption ratio.
 - `Chart`: uPlot canvas plus metric/window controls and a server-rendered data
   table. Window and metric state live in `?window=` and `?metric=`.
 - `DataTable`: `<caption>`, `<th scope>`, mono figures, right-aligned numerics.

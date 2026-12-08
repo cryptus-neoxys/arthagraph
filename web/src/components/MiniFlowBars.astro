@@ -30,7 +30,7 @@ const barWidth = Math.min(10, Math.max(4, groupWidth / 4));
 const summary = points
   .map(
     (point) =>
-      `${formatMonth(point.month)}: FPI ${formatInrCr(point.fpi_net_inr_cr, true)}, domestic ${formatInrCr(
+      `${formatMonth(point.month)}: FPI ${formatInrCr(point.fpi_net_inr_cr, true)}, market-wide ${formatInrCr(
         point.amfi_net_inr_cr,
         true,
       )}`,
@@ -63,7 +63,7 @@ const summary = points
           <title>{`${formatMonth(point.month)} — FPI ${formatInrCr(
             point.fpi_net_inr_cr,
             true,
-          )}; domestic ${formatInrCr(point.amfi_net_inr_cr, true)}`}</title>
+          )}; market-wide ${formatInrCr(point.amfi_net_inr_cr, true)}`}</title>
           <rect
             x={center - barWidth - 1}
             y={fpiY}

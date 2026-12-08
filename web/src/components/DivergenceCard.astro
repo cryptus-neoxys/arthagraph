@@ -1,5 +1,19 @@
 ---
 import type { DivergenceCardData } from "@arthagraph/contracts";
+import {
+  divergenceAbsorption,
+  divergenceBasisNote,
+  divergenceChartLabel,
+  divergenceCta,
+  divergenceDomesticLabel,
+  divergenceFpiLabel,
+  divergenceHeadline,
+  divergenceHref,
+  divergenceSubhead,
+  divergenceWindowChip,
+  divergenceWindowLabel,
+  isMarketEquityCard,
+} from "../lib/divergence";
 import { formatInrCr, formatMonth, formatRatio } from "../lib/format";
 import CopyActions from "./CopyActions.astro";
 import Icon from "./Icon.astro";
@@ -12,11 +26,16 @@ interface Props {
 
 const { card, index } = Astro.props;
 const site = Astro.site ?? new URL("https://arthagraph.dev");
-const canonical = new URL(`/sector/${card.slug}/`, site).toString();
+const market = isMarketEquityCard(card);
+const canonical = new URL(divergenceHref(card), site).toString();
 const embedUrl = new URL(`/embed/divergence/${card.slug}/`, site).toString();
 const fpiTone = card.fpi_net_inr_cr < 0 ? "text-outflow" : "text-inflow";
 const domesticTone = card.domestic_net_inr_cr < 0 ? "text-outflow" : "text-inflow";
 const fpiSign = card.fpi_direction === "outflow" ? "outflow" : "inflow";
+const absorption = divergenceAbsorption(card);
+const headline = divergenceHeadline(card);
+const subhead = divergenceSubhead(card);
+const windowLabel = divergenceWindowLabel(card.window_months);
 const points = card.monthly.map((point) => ({
   month: point.month,
   fpi_net_inr_cr: point.fpi_net_inr_cr,
@@ -27,46 +46,58 @@ const points = card.monthly.map((point) => ({
 <article
   class="panel flex flex-col overflow-hidden"
   data-divergence-card
+  data-divergence-scope={market ? "market" : "sector"}
   data-divergence-slug={card.slug}
 >
   <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3.5 py-2">
     <div class="flex items-center gap-2">
       <span class="label text-[9px]">{String(index + 1).padStart(2, "0")}</span>
-      <a href={`/sector/${card.slug}/`} class="font-mono text-[12px] font-medium text-ink no-underline hover:underline">
+      <a href={divergenceHref(card)} class="font-mono text-[12px] font-medium text-ink no-underline hover:underline">
         {card.sector_name}
       </a>
-      <span class="chip">{card.window_months}m window</span>
+      <span class="chip">{divergenceWindowChip(card.window_months)} window</span>
+      <span class:list={["chip", market ? "chip-inflow" : "chip-accent"]}>
+        {market ? "Total market" : "Market-wide domestic"}
+      </span>
     </div>
     <span class="label text-[9px]">As of {formatMonth(card.as_of_month)}</span>
   </div>
 
   <div class="grid flex-1 gap-4 p-3.5 md:grid-cols-[minmax(0,1.4fr)_minmax(9rem,0.8fr)]">
     <div class="min-w-0">
-      <h3 class="text-[17px] leading-tight">{card.headline}</h3>
-      <p class="mt-1.5 text-[11px] leading-relaxed text-muted">{card.subhead}</p>
+      <h3 class="text-[17px] leading-tight">{headline}</h3>
+      <p class="mt-1.5 text-[11px] leading-relaxed text-muted">{subhead}</p>
 
       <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2">
         <div>
-          <p class="label">FPI net · {card.window_months}m</p>
+          <p class="label">{divergenceFpiLabel(card)} · {windowLabel}</p>
           <p class={`num mt-0.5 text-[17px] ${fpiTone}`}>{formatInrCr(card.fpi_net_inr_cr, true)}</p>
         </div>
         <div>
-          <p class="label">Domestic net · {card.window_months}m</p>
+          <p class="label">{divergenceDomesticLabel(card)} · {windowLabel}</p>
           <p class={`num mt-0.5 text-[17px] ${domesticTone}`}>{formatInrCr(card.domestic_net_inr_cr, true)}</p>
         </div>
       </div>
 
       <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line pt-2">
-        <span class="label">
-          Absorption
-          <span class="num ml-1 text-[12px] text-ink">
-            {card.absorption_ratio === null ? "aligned" : formatRatio(card.absorption_ratio)}
-          </span>
-        </span>
+        {
+          absorption === null ? (
+            <span class="label">
+              Domestic scope
+              <span class="ml-1 text-[12px] text-ink">market-wide</span>
+            </span>
+          ) : (
+            <span class="label">
+              Absorption
+              <span class="num ml-1 text-[12px] text-ink">{formatRatio(absorption)}</span>
+            </span>
+          )
+        }
         <span class:list={["chip", fpiSign === "outflow" ? "chip-outflow" : "chip-inflow"]}>
           FPI {fpiSign}
         </span>
       </div>
+      <p class="mt-2 text-[10px] leading-relaxed text-muted">{divergenceBasisNote(card)}</p>
     </div>
 
     <div class="flex flex-col justify-end gap-2">
@@ -77,11 +108,11 @@ const points = card.monthly.map((point) => ({
             <span class="h-1.5 w-1.5 bg-accent"></span>FPI
           </span>
           <span class="flex items-center gap-1 text-[9px] text-muted">
-            <span class="h-1.5 w-1.5 bg-muted"></span>Domestic
+            <span class="h-1.5 w-1.5 bg-muted"></span>Mkt-wide
           </span>
         </span>
       </div>
-      <MiniFlowBars points={points} label={`${card.sector_name} six-month FPI and domestic net flows`} />
+      <MiniFlowBars points={points} label={divergenceChartLabel(card)} />
     </div>
   </div>
 
@@ -94,12 +125,15 @@ const points = card.monthly.map((point) => ({
       </summary>
       <div class="table-scroll mt-2 max-w-full">
         <table class="data-table">
-          <caption>Monthly FPI and domestic net flows for {card.sector_name}, in INR crore.</caption>
+          <caption>
+            Monthly FPI and market-wide AMFI equity net flows for {card.sector_name}, in INR crore,
+            over {windowLabel}.
+          </caption>
           <thead>
             <tr>
               <th scope="col">Month</th>
               <th scope="col" class="numeric">FPI net</th>
-              <th scope="col" class="numeric">Domestic net</th>
+              <th scope="col" class="numeric">AMFI mkt-wide equity</th>
             </tr>
           </thead>
           <tbody>
@@ -122,8 +156,8 @@ const points = card.monthly.map((point) => ({
 
     <div class="flex flex-wrap items-center gap-1.5">
       <CopyActions url={canonical} embedUrl={embedUrl} title={`${card.sector_name} divergence card`} compact />
-      <a class="btn btn-sm" href={`/sector/${card.slug}/`}>
-        Open sector
+      <a class="btn btn-sm" href={divergenceHref(card)}>
+        {divergenceCta(card)}
         <Icon name="arrow-right" size={12} />
       </a>
     </div>

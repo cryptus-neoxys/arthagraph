@@ -121,6 +121,7 @@ def test_two_runs_are_byte_identical_and_manifest_checksums_verify(tmp_path: Pat
     assert "v1/releases/manifest.json" not in paths
     assert "sectors/chemicals.json" in paths
     assert "divergence/chemicals.json" in paths
+    assert "divergence/total-market-equity.json" in paths
     assert "divergences/latest.json" in paths
     assert "search-index.json" in paths
     assert not any(path.startswith("api/v1/") for path in paths)
@@ -160,6 +161,58 @@ def test_slices_validate_and_stay_under_gzip_budgets(tmp_path: Path) -> None:
     assert points["2026-04-01"]["comparable_yoy"] is False
     assert points["2026-04-01"]["yoy_export_pct"] is None
     assert points["2026-04-01"]["yoy_import_pct"] is None
+
+
+def test_divergence_cards_use_market_wide_equity_and_dynamic_windows(tmp_path: Path) -> None:
+    result = _build(tmp_path)
+    api = result.out_dir / "api" / "v1"
+    market = json.loads(
+        (api / "divergence" / "total-market-equity.json").read_text(encoding="utf-8")
+    )
+    assert market["sector_id"] == "sec:total-market-equity"
+    assert market["window_months"] == len(market["monthly"]) == 6
+    assert market["subhead"].startswith("6-month")
+    assert "market-wide" in market["subhead"]
+    assert "Six-month" not in market["subhead"]
+    assert market["absorption_ratio"] == round(
+        market["domestic_net_inr_cr"] / abs(market["fpi_net_inr_cr"]), 4
+    )
+
+    market_domestic = {point["month"]: point["domestic_net_inr_cr"] for point in market["monthly"]}
+    latest = json.loads((api / "divergences" / "latest.json").read_text(encoding="utf-8"))
+    assert latest["domestic_basis"] == "amfi_market_wide_equity"
+    assert latest["cards"][0]["sector_id"] == "sec:total-market-equity"
+
+    for card in latest["cards"]:
+        if card["sector_id"] == "sec:total-market-equity":
+            continue
+        assert card["absorption_ratio"] is None
+        assert card["window_months"] == len(card["monthly"])
+        assert f"{card['window_months']}-month" in card["subhead"]
+        assert "market-wide" in card["subhead"]
+        assert "not sector-specific" in card["subhead"]
+        assert "Six-month" not in card["subhead"]
+        for point in card["monthly"]:
+            assert point["domestic_net_inr_cr"] == market_domestic[point["month"]], (
+                f"{card['sector_id']} must not attribute market-wide AMFI equity to one sector"
+            )
+
+    sector = json.loads((api / "sectors" / "chemicals.json").read_text(encoding="utf-8"))
+    sector_amfi = {
+        point["month"]: point["amfi_net_inr_cr"]
+        for point in sector["timeseries"]
+        if point["month"] in market_domestic
+    }
+    assert sector_amfi == market_domestic
+    assert sector["metrics"]["amfi_net_12m_inr_cr"] == round(
+        sum(
+            point["amfi_net_inr_cr"]
+            for point in sector["timeseries"][-12:]
+            if point["amfi_net_inr_cr"] is not None
+        ),
+        2,
+    )
+    assert "market-wide" in " ".join(sector["notes"])
 
 
 def test_verify_manifest_detects_tampering(tmp_path: Path) -> None:
@@ -338,8 +391,11 @@ def test_amfi_sec_amfi_buckets_and_domestic_fof_reconcile(tmp_path: Path) -> Non
         (result.out_dir / "api" / "v1" / "divergences" / "latest.json").read_text(encoding="utf-8")
     )
     assert latest["sip_available"] is False
-    assert latest["domestic_basis"] == "amfi_equity_sectoral_hybrid"
+    assert latest["domestic_basis"] == "amfi_market_wide_equity"
     assert latest["cards"]
+    assert latest["cards"][0]["sector_id"] == "sec:total-market-equity"
+    assert latest["cards"][0]["domestic_net_inr_cr"] == 800.0
+    assert latest["cards"][0]["window_months"] == 1
     assert any(card["sector_id"] == "sec:chemicals" for card in latest["cards"])
 
 
@@ -373,6 +429,21 @@ def test_amfi_overseas_fund_of_funds_skip_is_accounted_for(tmp_path: Path) -> No
     reconciliation = {check.dataset: check for check in result.manifest.reconciliation}
     assert reconciliation["amfi_net_inflow"].status == "pass"
     assert reconciliation["amfi_net_inflow"].computed_total_usd_mn == 2165.0
+
+
+def test_market_card_skips_absorption_when_domestic_equity_falls(tmp_path: Path) -> None:
+    bronze = _copy_bronze(tmp_path)
+    _write_amfi_flows(bronze, equity_net=-800.0)
+    result = _build(tmp_path, bronze)
+    market = json.loads(
+        (result.out_dir / "api" / "v1" / "divergence" / "total-market-equity.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert market["domestic_net_inr_cr"] == -800.0
+    assert market["absorption_ratio"] is None
+    assert "demand fell" in market["headline"]
+    assert "offset" not in market["headline"]
 
 
 def test_slice_budget_is_enforced(tmp_path: Path) -> None:

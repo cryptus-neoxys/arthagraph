@@ -9,11 +9,15 @@ import { formatInrCr, formatMonth, formatPct, formatUsdMn } from "../../lib/form
 
 const sectors = getSectors();
 const release = getRelease();
+
+function hasMarketAmfi(points: readonly { amfi_net_inr_cr: number | null }[]): boolean {
+  return points.some((point) => point.amfi_net_inr_cr !== null);
+}
 ---
 
 <BaseLayout
-  title="Sectors — FPI, domestic flows and trade | ArthaGraph"
-  description="Browse the sectors covered by the ArthaGraph release, with 12-month FPI and domestic flows, trade realisation, and mapped entity counts."
+  title="Sectors — FPI, market-wide equity and trade | ArthaGraph"
+  description="Browse the sectors covered by the ArthaGraph release, with 12-month FPI, the shared market-wide AMFI equity context, trade realisation, and mapped entity counts."
   canonicalPath="/sectors/"
   ogKind="default"
   ogId="default"
@@ -24,8 +28,10 @@ const release = getRelease();
     <header class="mt-4">
       <h1>Sectors</h1>
       <p class="prose mt-3">
-        The published sector pack joins NSDL FPI flows, AMFI domestic flows, and mapped TradeStat
-        HSN8 realisation. Every row links to the underlying slice and its provenance ledger.
+        The published sector pack joins NSDL FPI flows, the shared AMFI market-wide equity context,
+        and mapped TradeStat HSN8 realisation. Every row links to the underlying slice and its
+        provenance ledger. AMFI does not publish sector-level domestic flows, so its equity series
+        is shown once per sector only as a market-wide comparison.
       </p>
     </header>
 
@@ -39,15 +45,17 @@ const release = getRelease();
           <p class="mt-2 text-[12px] leading-relaxed text-muted">{sector.description}</p>
           <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-2">
             <div>
-              <dt class="label">FPI net 12m</dt>
+              <dt class="label">FPI net (all) 12m</dt>
               <dd class:list={["num m-0 text-[12px]", sector.metrics.fpi_net_12m_inr_cr < 0 ? "text-outflow" : "text-inflow"]}>
                 {formatInrCr(sector.metrics.fpi_net_12m_inr_cr, true)}
               </dd>
             </div>
             <div>
-              <dt class="label">Domestic net 12m</dt>
+              <dt class="label">AMFI mkt-wide eq 12m</dt>
               <dd class:list={["num m-0 text-[12px]", sector.metrics.amfi_net_12m_inr_cr < 0 ? "text-outflow" : "text-inflow"]}>
-                {formatInrCr(sector.metrics.amfi_net_12m_inr_cr, true)}
+                {hasMarketAmfi(sector.timeseries)
+                  ? formatInrCr(sector.metrics.amfi_net_12m_inr_cr, true)
+                  : "—"}
               </dd>
             </div>
             <div>

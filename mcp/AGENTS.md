@@ -53,6 +53,19 @@ Responses use one envelope: `snapshot`, `license`, `source_url`, and `data`.
 `get_trade_hsn` defaults `partner_iso2` to `WL`, a world aggregate computed from
 the published partner rows, because India total rows never enter partner facts.
 
+AMFI domestic equity is market-wide, not sector-specific. `get_sector_flows`
+repeats the shared series as context. `get_latest_divergences` returns the
+`sec:total-market-equity` card first when present; sector cards carry a null
+`absorption_ratio` and never claim sector-level AMFI demand. Legacy sector cards
+from older releases are normalized on read for both tools.
+
+## Packaging
+
+`bin` values in `mcp/package.json` are relative paths without a leading `./`.
+npm >= 11.6 strips a bin entry that begins with `./`, which silently removes the
+`arthagraph-mcp` binary from the published tarball. The package test enforces
+this.
+
 ## Errors
 
 - Return structured errors: `code`, `message`, and an optional `details` object.

@@ -51,6 +51,8 @@ test("release notes include outliers, canonical links, checksums, flags, and war
   ok(markdown.includes("https://arthagraph.dev/trade/hsn/"));
   ok(!markdown.includes("NaN"));
   ok(!markdown.includes("undefined"));
+  ok(!markdown.includes("Domestic flow"));
+  ok(markdown.includes("market-wide"));
 
   for (const file of bundle.manifest.data.files) {
     ok(markdown.includes(file.sha256), `missing checksum for ${file.path}`);

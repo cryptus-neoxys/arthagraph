@@ -12,6 +12,7 @@ import {
   getHsnSlices,
   getSectors,
 } from "../lib/data";
+import { divergenceWindowLabel, isMarketEquityCard, sortDivergences } from "../lib/divergence";
 import {
   DATA_STATUS_LABELS,
   formatBytes,
@@ -27,11 +28,10 @@ const release = freshness.release;
 const sectors = getSectors();
 const entities = getEntities();
 const hsnSlices = getHsnSlices();
-const divergences = getDivergences().sort(
-  (a, b) =>
-    Math.abs(b.fpi_net_inr_cr - b.domestic_net_inr_cr) -
-    Math.abs(a.fpi_net_inr_cr - a.domestic_net_inr_cr),
-);
+const divergences = sortDivergences(getDivergences());
+const marketDivergence = divergences.find(isMarketEquityCard) ?? null;
+const divergenceWindowMonths = divergences[0]?.window_months ?? 6;
+const divergenceWindow = divergenceWindowLabel(divergenceWindowMonths);
 const site = Astro.site ?? new URL("https://arthagraph.dev");
 
 const sectorIndex = sectors.map((sector) => {
@@ -59,7 +59,7 @@ const jsonLd = [
     "@type": "Dataset",
     name: `ArthaGraph snapshot ${release.snapshot_date}`,
     description:
-      "NSDL FPI sector flows, AMFI monthly domestic flows, and DGFT TradeStat partner-level HSN8 trade, compiled into a static release.",
+      "NSDL FPI sector flows, AMFI market-wide domestic fund flows, and DGFT TradeStat partner-level HSN8 trade, compiled into a static release.",
     url: new URL(`/releases/${release.snapshot_date}/`, site).toString(),
     identifier: release.release_id,
     temporalCoverage: `${release.coverage.start_month}/${release.coverage.end_month}`,
@@ -73,7 +73,7 @@ const jsonLd = [
 
 <BaseLayout
   title="ArthaGraph — India capital flows and trade telemetry"
-  description="Follow NSDL FPI sector flows, AMFI domestic flows, and DGFT TradeStat HSN8 trade through one static, citable snapshot. Instant lookup, direct data, no request-time database."
+  description="Follow NSDL FPI sector flows, AMFI market-wide domestic fund flows, and DGFT TradeStat HSN8 trade through one static, citable snapshot. Instant lookup, direct data, no request-time database."
   ogKind="default"
   ogId="default"
   licenses={release.licenses}
@@ -141,7 +141,7 @@ const jsonLd = [
             label="Reconciliation"
             value={`${freshness.reconciliationPassed}/${freshness.reconciliationTotal}`}
             tone={freshness.reconciliationPassed === freshness.reconciliationTotal ? "inflow" : "warn"}
-            note="trade checks pass"
+            note="reconciliation checks pass"
           />
         </dl>
         <div class="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
@@ -161,15 +161,28 @@ const jsonLd = [
 
     <section id="divergences" class="mt-12" aria-labelledby="divergences-heading">
       <SectionHeading
-        title="Fortnight's top divergences"
+        title="Latest flow divergences"
         id="divergences-heading"
-        meta={`Ranked by six-month FPI/domestic gap · ${formatMonth(release.coverage.end_month)}`}
+        meta={`Total-market lead, then largest FPI outflows · ${formatMonth(release.coverage.end_month)}`}
         href="/sectors/"
         action="All sectors"
       />
       <p class="prose mt-3 text-[12px]">
-        The lead card is the widest gap in the snapshot. Open the monthly path to inspect every
-        month; copy the canonical link or a responsive embed without leaving the page.
+        {
+          marketDivergence === null ? (
+            <>
+              This release has no total-market equity card. Sector cards show the shared
+              market-wide AMFI equity denominator as context; AMFI does not publish sector-level
+              domestic flows.
+            </>
+          ) : (
+            <>
+              The lead card compares total NSDL FPI equity with AMFI market-wide equity MF demand,
+              so its absorption ratio is exact. Sector cards keep the same {divergenceWindow} market-wide
+              denominator as context; AMFI does not publish sector-level domestic flows.
+            </>
+          )
+        }
       </p>
       <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-12">
         {
@@ -217,9 +230,9 @@ const jsonLd = [
                     </span>
                   </span>
                   <span class="label">
-                    Domestic
-                    <span class:list={["num mt-0.5 block text-[12px]", (latest?.amfi_net_inr_cr ?? 0) >= 0 ? "text-inflow" : "text-outflow"]}>
-                      {latest ? formatInrCr(latest.amfi_net_inr_cr ?? 0, true) : "—"}
+                    FPI AUC
+                    <span class="num mt-0.5 block text-[12px] text-ink">
+                      {latest ? formatInrCr(latest.fpi_auc_inr_cr) : "—"}
                     </span>
                   </span>
                 </dd>

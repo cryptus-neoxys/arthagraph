@@ -32,11 +32,16 @@ Static Astro consumer site. `wt/web-core` owns this tree except the explore isla
 - Keep `license`, `source_url`, and `snapshot` visible on pages that render facts.
 - Optional AMFI SIP/category fields and nullable entity CIN/LEI are read defensively; absent data
   is labelled “Not in this release” or “Not published”, never estimated.
+- AMFI publishes one market-wide equity-MF series, not sector-level domestic flows. Sector
+  slices repeat it as shared context; the UI labels it `AMFI Mkt-Wide Equity` and never claims
+  it as a sector inflow. Only the `sec:total-market-equity` divergence card shows an absorption
+  ratio. Divergence windows render `${window_months}-month` / `${window_months}M`, never a
+  hardcoded six-month label.
 - `WL` and `ALL` partner rows are rendered as World Total and are never treated as a country.
 
 ## Implemented surface
 
-- `/` — Cmd/Ctrl+K MiniSearch palette, divergence bento, freshness bar, source ledger.
+- `/` — Cmd/Ctrl+K MiniSearch palette, total-market equity lead card plus sector divergence bento, freshness bar, source ledger.
 - `/sector/[slug]/` — NSDL FPI vs AMFI flows, SIP-absent fund detail, mapped HSN8 realization.
 - `/entity/isin/[isin]/` — mapped sector flows, linked HSN8 curves, evidence links, GitHub CTA.
 - `/c/[slug]/`, `/entities/[isin]/`, `/sectors/[slug]/` — static canonical redirects.

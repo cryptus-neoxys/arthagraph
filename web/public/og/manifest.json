@@ -26,8 +26,8 @@
       "type": "sector",
       "canonical_id": "sec:chemicals",
       "path": "sector/chemicals.png",
-      "sha256": "4295cd080c3f58f667d9fea347333b8c6e0562612f65d7384dfabd0cc8e1ce8b",
-      "bytes": 63787,
+      "sha256": "5791799206d86ad2450f96505621a68bc1629e22b153780aa1aac65fc6a4ed68",
+      "bytes": 64515,
       "width": 1200,
       "height": 630,
       "source_file": "sectors/chemicals.json",
@@ -39,8 +39,8 @@
       "type": "sector",
       "canonical_id": "sec:pharmaceuticals",
       "path": "sector/pharmaceuticals.png",
-      "sha256": "702dc6c732c6e31c43b6d226708b8db6bc3bb2af7852df2dff066b813228c2e2",
-      "bytes": 68336,
+      "sha256": "ece5e5ed2e81a57378fe717ed8a51d8dc8a502914387d0b569be38cd4d18e178",
+      "bytes": 69089,
       "width": 1200,
       "height": 630,
       "source_file": "sectors/pharmaceuticals.json",
@@ -52,8 +52,8 @@
       "type": "divergence",
       "canonical_id": "sec:chemicals",
       "path": "divergence/chemicals.png",
-      "sha256": "613ee8a07e97aba70f31d0febbc4723f0ae359c61287688355a0c462e00f9d13",
-      "bytes": 54380,
+      "sha256": "aed98c2f2cb043eb08f3d202019f2fd57357450aea9def1e2eb76ad20ad677d0",
+      "bytes": 60504,
       "width": 1200,
       "height": 630,
       "source_file": "divergence/chemicals.json",
@@ -65,8 +65,8 @@
       "type": "divergence",
       "canonical_id": "sec:pharmaceuticals",
       "path": "divergence/pharmaceuticals.png",
-      "sha256": "ffda8219b5cb3af89b1d099c7b381c659beda0d69fbdd1dddf2a2d94eb1dd417",
-      "bytes": 55620,
+      "sha256": "278bdffa031c117f8d06f597b05807aa3fd17323ef86200b43e29336894d71b5",
+      "bytes": 62623,
       "width": 1200,
       "height": 630,
       "source_file": "divergence/pharmaceuticals.json",
@@ -217,5 +217,5 @@
       "license": "GODL-India"
     }
   ],
-  "total_bytes": 893438
+  "total_bytes": 908046
 }
