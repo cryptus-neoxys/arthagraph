@@ -26,6 +26,7 @@ build without touching R2, the Worker, Hugging Face, or GitHub Releases. Inspect
 - The publish job writes a summary table with row counts, reconciliation deltas, OG card count,
   R2 size, and the deployed URL.
 - Never lower a gate to force a backfill through. Fix the registry or the adapter and rerun.
+- A frontend, OG, or header-only change does not need an ingest. Use section 5.
 
 ## 2. Responding to `upstream-drift` and `prod-incident`
 
@@ -98,3 +99,65 @@ Do this once, during a quiet window. The r2.dev origin stays available until eve
    `PAR1` from the new origin, and that `/explore/` still loads DuckDB-WASM.
 8. Keep the old origin configured in the previous release notes for one cache cycle, then remove
    it from documentation.
+
+## 5. Web-only deploys
+
+`deploy-web.yml` redeploys the static site without fetching any upstream portal. It runs on
+pushes to `main` that touch `web/**`, `og-gen/**`, `contracts/**`, `config/platform.json`,
+`wrangler.jsonc`, or the workflow itself. Run it by hand when you need to rebuild from the
+current live release:
+
+```bash
+gh workflow run deploy-web.yml -r main
+```
+
+The deploy job uses repository variables `R2_BUCKET_NAME`, `R2_PUBLIC_URL`, `PUBLIC_SITE_URL`,
+and `CF_WORKER_NAME`; only `R2_BUCKET_NAME` has no built-in default. It needs secrets
+`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `CLOUDFLARE_ACCOUNT_ID`, and
+`CLOUDFLARE_API_TOKEN`. A missing value fails hydration with `<NAME> is not configured; live
+slices cannot be hydrated`. `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in that error map
+to the `R2_*` secrets.
+
+The job syncs the current `s3://$R2_BUCKET_NAME/api/v1` slices into `dist-data/api/v1`, fails
+if `releases/latest.json` is absent, regenerates OG cards from that release, builds `web`, runs
+`verify_og_coverage.py`, runs the web test suite (headers, assets, worker CSP), enforces the
+per-file ceiling from `config/platform.json` (24 MiB today; requires `web/dist/_headers` and
+`web/dist/.assetsignore`), rejects any `.wasm`, then deploys and smoke-tests `/` and
+`/explore/`. It never runs an adapter, `just stage-bronze`, or a fixture build.
+
+If a gate before `wrangler deploy` fails, nothing is deployed; fix the cause and rerun. The
+smoke test runs after the deploy, so a smoke failure leaves the new version live: roll back
+with section 3 or fix forward. The workflow only reads R2, so reruns are safe.
+
+Same-repo pull requests publish a Worker Preview named `pr-<number>` under `arthagraph-web`
+(`https://pr-<number>-arthagraph-web.<subdomain>.workers.dev`) and upsert one sticky comment.
+Preview URLs are public; `X-Robots-Tag: noindex` only asks search engines not to index, and the
+check covers `/`. The deploy passes `--ignore-base-config`, so `wrangler.jsonc` controls
+Preview settings, not the dashboard's Preview Base configuration. Fork and Dependabot pull
+requests skip the job because they cannot read R2 secrets. Previews persist after the PR
+closes; delete one with:
+
+```bash
+pnpm exec wrangler preview delete --name pr-<number> --worker-name arthagraph-web
+```
+
+Worker Previews require the pinned Wrangler 4.135.0 or newer and a `workers.dev` Preview URL
+for the Worker; the job fails before commenting when Cloudflare returns no URL.
+
+Before the first PR preview run, create a `preview` environment and add preview-scoped
+secrets there. Environment secrets override repository secrets. Use an R2 key with read-only
+bucket access and a Cloudflare token limited to the `arthagraph-web` Worker. Any same-repo
+branch author can run the workflow, so do not leave production write credentials at repository
+scope for an untrusted contributor group.
+
+The production run of `deploy-web.yml` and the `publish` job in `ingest-and-publish.yml` share
+the `deploy-arthagraph-web` concurrency group: each waits for the other while running. PR
+previews use `deploy-web-pr-<number>` and cancel superseded runs. A newer run can replace a
+pending run; a running deploy is never canceled.
+
+Cloudflare Dashboard Git Builds (Workers Builds) must remain disconnected. GitHub Actions is
+the only deployer. A dashboard build runs without `PUBLIC_DATA_DIR`, so
+`web/scripts/publish-data.mjs` falls back to `contracts/fixtures/api/v1` and replaces the live
+Worker with fixture-backed data. R2 keeps the live release, so the site and the published data
+disagree (split-brain). Verify under Workers & Pages -> arthagraph-web -> Settings -> Builds
+that no repository is connected.

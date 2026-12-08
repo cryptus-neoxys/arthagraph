@@ -1,0 +1,317 @@
+name: Deploy web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "og-gen/**"
+      - "contracts/**"
+      - "config/platform.json"
+      - "wrangler.jsonc"
+      - ".github/workflows/deploy-web.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "og-gen/**"
+      - "contracts/**"
+      - "config/platform.json"
+      - "wrangler.jsonc"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Main deploys and scheduled data publishes share one serialized group so the
+# Worker and the R2 release pointers never move underneath each other.
+# `cancel-in-progress` stays false on main, so an active deploy or publish is
+# never interrupted. GitHub keeps one pending run per group, so a newer run can
+# replace a pending one, but never the active run. Pull requests get an
+# isolated, cancellable group per PR.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('deploy-web-pr-{0}', github.event.pull_request.number) || 'deploy-arthagraph-web' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || 'https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev' }}
+  PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://arthagraph.dev' }}
+  CF_WORKER_NAME: ${{ vars.CF_WORKER_NAME || 'arthagraph-web' }}
+
+jobs:
+  deploy:
+    name: deploy
+    # Only main can reach production. Fork and Dependabot PRs never receive
+    # R2 or Cloudflare secrets.
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]') || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # PR previews use the `preview` environment so an administrator can
+    # override the repository's production write credentials with an R2
+    # read-only key and a preview-scoped Cloudflare token.
+    environment:
+      name: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+      url: ${{ steps.preview.outputs.url || steps.deploy.outputs.url || env.PUBLIC_SITE_URL || 'https://arthagraph.dev' }}
+    outputs:
+      preview_url: ${{ steps.preview.outputs.url }}
+      snapshot: ${{ steps.live.outputs.snapshot }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: true
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: uv sync --frozen
+      - run: pnpm install --frozen-lockfile
+
+      # There is deliberately no fixture fallback here. The site always builds
+      # from the release GitHub Actions last published to R2.
+      - name: Hydrate live slices from R2
+        id: live
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          for name in R2_BUCKET_NAME CLOUDFLARE_ACCOUNT_ID AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::${name} is not configured; live slices cannot be hydrated"
+              exit 1
+            fi
+          done
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          rm -rf dist-data/api/v1
+          mkdir -p dist-data/api/v1
+          aws s3 sync "s3://${R2_BUCKET_NAME}/api/v1" dist-data/api/v1 \
+            --endpoint-url "$endpoint" --only-show-errors
+          if [[ ! -f dist-data/api/v1/releases/latest.json ]]; then
+            echo "::error::dist-data/api/v1/releases/latest.json is missing; refusing to build from an empty or partial release"
+            exit 1
+          fi
+          snapshot="$(jq -r '.snapshot_date // .release_id // "unknown"' dist-data/api/v1/releases/latest.json)"
+          echo "snapshot=${snapshot}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate OG cards from live slices
+        env:
+          PUBLIC_SITE_URL: ${{ env.PUBLIC_SITE_URL }}
+        run: |
+          set -euo pipefail
+          rm -rf web/public/og/sector web/public/og/entity web/public/og/hsn web/public/og/divergence
+          pnpm --filter @arthagraph/contracts build
+          pnpm --filter og-gen generate --input dist-data/api/v1 --out web/public/og --site "$PUBLIC_SITE_URL"
+
+      - name: Build Astro site from live slices
+        env:
+          PUBLIC_DATA_DIR: ${{ github.workspace }}/dist-data/api/v1
+          PUBLIC_R2_BASE_URL: ${{ env.R2_PUBLIC_URL }}
+          PUBLIC_PARQUET_BASE_URL: ${{ env.R2_PUBLIC_URL }}/v1
+          PUBLIC_DUCKDB_WASM_BASE_URL: ${{ env.R2_PUBLIC_URL }}/wasm
+          PUBLIC_SITE_URL: ${{ env.PUBLIC_SITE_URL }}
+        run: pnpm --filter web build
+
+      - name: Verify every social image resolves
+        env:
+          PUBLIC_SITE_URL: ${{ env.PUBLIC_SITE_URL }}
+        run: uv run python scripts/verify_og_coverage.py --dist-dir web/dist
+
+      - name: Verify deployment headers, assets, and worker CSP
+        run: pnpm --filter web test
+
+      - name: Enforce static asset limits
+        run: |
+          set -euo pipefail
+          test -f web/dist/_headers
+          test -f web/dist/.assetsignore
+          max_asset_bytes="$(jq -r '.guardrails.max_worker_asset_bytes' config/platform.json)"
+          oversized="$(find web/dist -type f -size "+${max_asset_bytes}c" -print)"
+          if [[ -n "$oversized" ]]; then
+            echo "::error::web/dist contains a file above the configured ${max_asset_bytes}-byte ceiling"
+            printf '%s\n' "$oversized"
+            exit 1
+          fi
+          wasm="$(find web/dist -type f -name '*.wasm' -print)"
+          if [[ -n "$wasm" ]]; then
+            echo "::error::web/dist must never contain a .wasm file"
+            printf '%s\n' "$wasm"
+            exit 1
+          fi
+
+      - name: Deploy production Worker
+        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_WORKER_NAME: ${{ env.CF_WORKER_NAME }}
+          PUBLIC_SITE_URL: ${{ env.PUBLIC_SITE_URL }}
+        run: |
+          set -euo pipefail
+          # `--env=""` selects the top-level production target explicitly; the
+          # config also defines a staging environment.
+          pnpm exec wrangler deploy --name "$CF_WORKER_NAME" --env=""
+          echo "url=${PUBLIC_SITE_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke-test production pages
+        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+        env:
+          SITE_URL: ${{ env.PUBLIC_SITE_URL }}
+        run: |
+          set -euo pipefail
+          base="${SITE_URL%/}"
+          cache_bust="deploy=${GITHUB_SHA}"
+          check_page() {
+            local path="$1"
+            local headers
+            local status csp
+            headers="${RUNNER_TEMP}/smoke$(printf '%s' "$path" | tr '/?' '--').headers"
+            for _ in 1 2 3 4 5 6; do
+              status="$(curl -sS --connect-timeout 5 --max-time 15 -D "$headers" -o /dev/null -w '%{http_code}' "${base}${path}?${cache_bust}" || true)"
+              csp="$(grep -ci '^content-security-policy:' "$headers" 2>/dev/null || true)"
+              if [[ "$status" == "200" && "$csp" == "1" ]]; then
+                echo "${path}: HTTP ${status}, exactly one CSP header"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "::error::${path} failed the post-deploy check: HTTP ${status:-none}, CSP headers ${csp:-0}"
+            [[ -f "$headers" ]] && cat "$headers"
+            return 1
+          }
+          check_page "/"
+          check_page "/explore/"
+
+      - name: Publish isolated Worker Preview
+        if: github.event_name == 'pull_request'
+        id: preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_WORKER_NAME: ${{ env.CF_WORKER_NAME }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          preview_name="pr-${PR_NUMBER}"
+          output="${RUNNER_TEMP}/wrangler-preview.jsonl"
+          log="${RUNNER_TEMP}/wrangler-preview.log"
+          : > "$output"
+          # Worker Previews (Wrangler 4.135+) are branch-isolated and do not
+          # change the production deployment. Ignore dashboard base settings so
+          # the preview matches this commit's wrangler.jsonc.
+          # `--json` prints the raw {preview, deployment} resources to stdout.
+          # The JSONL output file carries the stable preview_urls fields.
+          if ! WRANGLER_OUTPUT_FILE_PATH="$output" pnpm exec wrangler preview \
+            --name "$preview_name" \
+            --worker-name "$CF_WORKER_NAME" \
+            --env="" \
+            --message "deploy-web PR #${PR_NUMBER} (${HEAD_SHA:0:7})" \
+            --ignore-base-config \
+            --json > "$log" 2>&1; then
+            cat "$log"
+            exit 1
+          fi
+          # Prefer a workers.dev URL: Cloudflare adds the automatic noindex
+          # header there, but not on custom-domain Preview URLs.
+          url="$(jq -r 'select(.type == "preview") | ([.preview_urls[]? | select(test("workers\\.dev$"))][0] // .preview_urls[0] // .deployment_urls[0] // empty)' "$output" | tail -n 1)"
+          if [[ -z "$url" ]]; then
+            echo "::error::wrangler preview returned no Preview URL"
+            cat "$output" "$log"
+            exit 1
+          fi
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Preview is noindex
+        if: github.event_name == 'pull_request'
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        run: |
+          set -euo pipefail
+          headers="${RUNNER_TEMP}/preview.headers"
+          preview_url="${PREVIEW_URL%/}"
+          cache_bust="deploy=${GITHUB_RUN_ID}"
+          check_preview() {
+            local status robots
+            for _ in 1 2 3 4 5 6 7 8 9 10; do
+              status="$(curl -sS --connect-timeout 5 --max-time 15 -D "$headers" -o /dev/null -w '%{http_code}' "${preview_url}/?${cache_bust}" || true)"
+              robots="$(grep -ci '^x-robots-tag:.*noindex' "$headers" 2>/dev/null || true)"
+              if [[ "$status" == "200" && "$robots" -ge 1 ]]; then
+                echo "Preview ${preview_url}/: HTTP ${status}, X-Robots-Tag noindex"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "::error::Preview ${preview_url}/ did not return HTTP 200 with X-Robots-Tag noindex"
+            [[ -f "$headers" ]] && cat "$headers"
+            return 1
+          }
+          check_preview
+
+  comment:
+    name: comment
+    needs: deploy
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Upsert sticky Preview comment
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
+          SNAPSHOT: ${{ needs.deploy.outputs.snapshot }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          script: |
+            const marker = "<!-- arthagraph-deploy-web-preview -->";
+            const previewUrl = process.env.PREVIEW_URL;
+            if (!previewUrl) {
+              throw new Error("deploy job did not return a Preview URL");
+            }
+            const snapshot = process.env.SNAPSHOT || "unknown";
+            const head = (process.env.HEAD_SHA || "").slice(0, 7);
+            const cell = (value) => String(value).replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+            const body = [
+              marker,
+              "### Web preview",
+              "",
+              "| Field | Value |",
+              "| --- | --- |",
+              `| Preview | ${cell(previewUrl)} |`,
+              `| Commit | \`${cell(head)}\` |`,
+              `| Live snapshot | \`${cell(snapshot)}\` |`,
+              `| Run | [workflow run](${process.env.RUN_URL}) |`,
+              "",
+              "Built from the live R2 slices; no upstream portal was fetched. The workers.dev Preview URL carries `X-Robots-Tag: noindex`.",
+            ].join("\n");
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find((comment) => comment.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

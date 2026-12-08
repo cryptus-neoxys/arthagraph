@@ -7,6 +7,12 @@
   "assets": {
     "directory": "./web/dist"
   },
+  // GitHub Actions is the only deployer. Keep Cloudflare Dashboard Git Builds
+  // disconnected; without PUBLIC_DATA_DIR that build falls back to
+  // contracts/fixtures/api/v1 and replaces the live Worker with fixture data.
+  // `wrangler preview` requires this block, but the static site has no
+  // bindings, so it is intentionally empty. Assets stay at the top level.
+  "previews": {},
   // Named targets mirror config/platform.json. Production stays the top-level
   // default so `wrangler deploy --name "$CF_WORKER_NAME"` keeps working.
   "env": {
