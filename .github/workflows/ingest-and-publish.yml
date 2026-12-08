@@ -588,7 +588,10 @@ jobs:
           set -euo pipefail
           manifest="dist-data/v1/releases/manifest.json"
           snapshot="$(jq -r '.snapshot_date // "unknown"' "$manifest" 2>/dev/null || echo unknown)"
-          row_counts="$(jq -r '.row_counts | to_entries[] | "\(.key)=\(.value)"' dist-data/build_summary.json 2>/dev/null | paste -sd ' ' - || true)"
+          row_counts=""
+          if [[ -f dist-data/build_summary.json ]]; then
+            row_counts="$(jq -r '.row_counts | to_entries[] | "\(.key)=\(.value)"' dist-data/build_summary.json | paste -sd ' ' - || true)"
+          fi
           reconciliation="$(jq -r '.reconciliation[] | "\(.dataset) \(.delta_pct)% (\(.status))"' "$manifest" 2>/dev/null | paste -sd '; ' - || true)"
           og_cards="$(find web/dist/og -type f -name '*.png' 2>/dev/null | wc -l | tr -d ' ')"
           total_gzip="$(jq -r '.total_gzip_bytes // 0' "$manifest" 2>/dev/null || echo 0)"

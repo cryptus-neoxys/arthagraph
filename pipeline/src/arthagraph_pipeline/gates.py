@@ -366,6 +366,28 @@ def _flow_totals(connection: duckdb.DuckDBPyConnection) -> dict[tuple[str, date,
     }
 
 
+def _flow_row_counts(
+    connection: duckdb.DuckDBPyConnection,
+) -> dict[tuple[str, date, str, str], int]:
+    """Count the sector rows behind each flow total for rounding envelopes."""
+    rows = _rows(
+        connection,
+        """
+        SELECT source_id, period_end_date, instrument_class, 'net_flow',
+               count(net_flow_inr_cr)
+        FROM fact_institutional_flows GROUP BY 1, 2, 3
+        UNION ALL
+        SELECT source_id, period_end_date, instrument_class, 'auc',
+               count(auc_or_aum_inr_cr)
+        FROM fact_institutional_flows GROUP BY 1, 2, 3
+        """,
+    )
+    return {
+        (str(source), period, str(instrument), str(measure)): int(value or 0)
+        for source, period, instrument, measure, value in rows
+    }
+
+
 def _period_from_key_yyyymmdd(text: str) -> date:
     return date(int(text[:4]), int(text[5:7]), int(text[8:10]))
 
@@ -417,6 +439,24 @@ def _published_index(
     return indexed, unknown
 
 
+def _reconciliation_tolerance(
+    published: float,
+    *,
+    floor: float,
+    row_count: int | None = None,
+) -> float:
+    """Return the allowed absolute delta for one published total.
+
+    Non-integer sources keep the relative tolerance plus their rounding floor.
+    Integer-rounded NSDL totals use the exact worst-case envelope: each of the
+    ``row_count`` sector rows and the published total can be off by at most 0.5.
+    """
+    relative = TOLERANCE * abs(published)
+    if row_count is not None:
+        return max(relative, 0.5 * (row_count + 1))
+    return max(relative, floor)
+
+
 def _reconciliation_check(
     *,
     dataset: str,
@@ -426,9 +466,10 @@ def _reconciliation_check(
     period: date | None = None,
     derived: bool = False,
     note: str | None = None,
+    row_count: int | None = None,
 ) -> tuple[ReconciliationCheck, bool]:
     delta = abs(computed - published)
-    tolerance = max(TOLERANCE * abs(published), floor)
+    tolerance = _reconciliation_tolerance(published, floor=floor, row_count=row_count)
     delta_pct = (delta / abs(published) * 100.0) if published else (0.0 if computed == 0 else 100.0)
     status: Literal["pass", "warn", "fail"] = "pass" if delta <= tolerance else "fail"
     check = ReconciliationCheck(
@@ -536,10 +577,13 @@ def check_reconciliation_sum(
             )
 
     flow_totals = _flow_totals(connection)
+    flow_row_counts = _flow_row_counts(connection)
     nsdl_published_net = 0.0
     nsdl_published_auc = 0.0
     nsdl_computed_net = 0.0
     nsdl_computed_auc = 0.0
+    nsdl_net_rows = 0
+    nsdl_auc_rows = 0
     nsdl_seen = False
     amfi_grand_published_net = 0.0
     amfi_grand_published_aum = 0.0
@@ -560,33 +604,57 @@ def check_reconciliation_sum(
             key_period = _period_from_key_yyyymmdd(nsdl_match.group("period"))
             measure = nsdl_match.group("measure")
             computed = flow_totals.get((total.source_id, key_period, klass, measure), 0.0)
+            row_count = flow_row_counts.get((total.source_id, key_period, klass, measure), 0)
             check, passed = _reconciliation_check(
                 dataset=f"nsdl_fpi_{klass}_{measure}",
                 published=total.value,
                 computed=computed,
                 floor=NSDL_ROUNDING_FLOOR_INR_CR,
                 period=key_period,
+                row_count=row_count,
             )
             checks.append(check)
             nsdl_seen = True
             if measure == "net_flow":
                 nsdl_published_net += total.value
                 nsdl_computed_net += computed
+                nsdl_net_rows += row_count
             else:
                 nsdl_published_auc += total.value
                 nsdl_computed_auc += computed
+                nsdl_auc_rows += row_count
+            abs_delta = abs(computed - total.value)
+            abs_tol = _reconciliation_tolerance(
+                total.value,
+                floor=NSDL_ROUNDING_FLOOR_INR_CR,
+                row_count=row_count,
+            )
+            context = {
+                "published": total.value,
+                "computed": computed,
+                "abs_delta": abs_delta,
+                "row_count": row_count,
+                "abs_tol": abs_tol,
+                "delta_pct": check.delta_pct,
+                "period": key_period.isoformat(),
+            }
             if not passed:
                 issues.append(
                     GateIssue(
                         GATE_RECONCILIATION,
                         "NSDL_TOTAL_MISMATCH",
                         f"{total.key} differs from the computed class total",
-                        context={
-                            "published": total.value,
-                            "computed": computed,
-                            "delta_pct": check.delta_pct,
-                            "period": key_period.isoformat(),
-                        },
+                        context=context,
+                    )
+                )
+            elif abs_delta > 0 and abs_delta <= 0.5 * (row_count + 1):
+                issues.append(
+                    GateIssue(
+                        GATE_RECONCILIATION,
+                        "NSDL_TOTAL_ROUNDING",
+                        f"{total.key} is within the NSDL integer-rounding envelope",
+                        severity="warn",
+                        context=context,
                     )
                 )
             continue
@@ -704,6 +772,7 @@ def check_reconciliation_sum(
             published=nsdl_published_net,
             computed=nsdl_computed_net,
             floor=NSDL_ROUNDING_FLOOR_INR_CR,
+            row_count=nsdl_net_rows,
         )[0]
     )
     checks.append(
@@ -712,6 +781,7 @@ def check_reconciliation_sum(
             published=nsdl_published_auc,
             computed=nsdl_computed_auc,
             floor=NSDL_ROUNDING_FLOOR_INR_CR,
+            row_count=nsdl_auc_rows,
         )[0]
     )
 

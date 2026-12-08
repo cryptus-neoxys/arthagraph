@@ -74,7 +74,7 @@ Four gates fail the build before publication and always write a machine-readable
 - `schema_contract`: strict columns and types, non-null primary keys, non-negative
   quantities/AUM, enum domains, HSN padding, and month-first/month-end dates.
 - `reconciliation_sum`: TradeStat world aggregates (`WL` preferred, then `ALL`, then
-  partner rows), NSDL class totals with the one-crore rounding floor, and AMFI
+  partner rows), NSDL class totals with the exact integer-rounding envelope, and AMFI
   `sec:amfi-*` buckets. Domestic Fund-of-Funds is informational; overseas Fund-of-Funds
   skips are added to the computed side only when published as an `overseas`/`skipped`
   total. SIP totals are optional and ignored for grand-total reconciliation.
@@ -85,7 +85,9 @@ Four gates fail the build before publication and always write a machine-readable
   after export.
 
 Reconciliation tolerance is 0.05% with whole-crore rounding floors where the upstream
-publishes rounded totals.
+publishes rounded totals. NSDL integer-rounded class totals additionally allow the exact
+rounding envelope `0.5 * (N + 1)` INR crore for `N` contributing sector rows; drift inside
+that envelope is reported as a non-failing `NSDL_TOTAL_ROUNDING` warning.
 
 ## Parquet
 
