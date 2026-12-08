@@ -9,7 +9,14 @@ interface DivergenceData {
   total: number;
   count: number;
   has_more: boolean;
-  items: Array<{ slug: string; source_url: string; headline: string }>;
+  items: Array<{
+    slug: string;
+    sector_id: string;
+    source_url: string;
+    headline: string;
+    absorption_ratio: number | null;
+    subhead: string;
+  }>;
 }
 
 test("search returns ranked sectors and paginates within bounds", async () => {
@@ -94,14 +101,18 @@ test("sector flows honor the trailing-month bound and carry both licenses", asyn
       months_returned: number;
       timeseries: Array<{ month: string }>;
       metrics: { entity_count: number };
-      divergence: { headline: string } | null;
+      divergence: { headline: string; absorption_ratio: number | null; subhead: string } | null;
+      notes: string[];
     };
     assert.equal(data.sector_id, "sec:chemicals");
     assert.equal(data.canonical_name, "Chemicals");
     assert.equal(data.months_returned, 6);
     assert.equal(data.timeseries.length, 6);
     assert.equal(data.metrics.entity_count, 3);
-    assert.match(data.divergence?.headline ?? "", /Domestic inflows/);
+    assert.match(data.divergence?.headline ?? "", /market-wide/i);
+    assert.equal(data.divergence?.absorption_ratio, null);
+    assert.match(data.divergence?.subhead ?? "", /not sector-specific/);
+    assert.ok(data.notes.some((note) => /market-wide, not sector-specific/.test(note)));
     assert.deepEqual(envelope.license, [
       "Upstream-Attributed-NonCommercial-Research",
       "GODL-India",
@@ -257,6 +268,13 @@ test("latest divergences are ordered, bounded, and carry source URLs", async () 
     for (const item of allData.items) {
       assert.match(item.source_url, /\/divergence\/[a-z-]+\.json$/);
       assert.ok(item.headline.length > 0);
+      if (item.sector_id === "sec:total-market-equity") {
+        assert.ok(item.absorption_ratio !== null);
+      } else {
+        assert.equal(item.absorption_ratio, null);
+        assert.match(item.headline, /market-wide/i);
+        assert.match(item.subhead, /not sector-specific/);
+      }
     }
 
     const bounded = await callTool(harness.client, "get_latest_divergences", { limit: 1 });

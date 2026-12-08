@@ -17,6 +17,16 @@ import {
   getSectorsForEntity,
 } from "../../../lib/data";
 import {
+  divergenceAbsorption,
+  divergenceCanonicalPath,
+  divergenceChartLabel,
+  divergenceDomesticLabel,
+  divergenceFpiLabel,
+  divergenceHeadline,
+  divergenceWindowLabel,
+  isMarketEquityCard,
+} from "../../../lib/divergence";
+import {
   formatInrCr,
   formatMonth,
   formatPct,
@@ -82,48 +92,52 @@ if (type === "sector") {
   const sector = getSectorBySlug(id);
   const latest = sector.timeseries.at(-1) ?? null;
   const divergence = getDivergences().find((card) => card.slug === sector.slug) ?? null;
+  const windowMonths = divergence?.window_months ?? Math.min(6, sector.timeseries.length);
+  const marketAmfi = latest?.amfi_net_inr_cr ?? null;
   model = {
     kicker: "Sector",
     title: sector.canonical_name,
     subtitle: sector.description,
     asOf: sector.as_of_month,
     canonical: `/sector/${sector.slug}/`,
-    sourceLabel: "NSDL FPI · AMFI monthly",
+    sourceLabel: "NSDL FPI · AMFI market-wide equity",
     sourceUrl: SOURCES.nsdl.url,
     license: "Upstream-Attributed-NonCommercial-Research",
     disclaimerSources: "NSDL, AMFI, or the Government of India",
     stats: [
       { label: "FPI net · latest", value: formatInrCr(latest?.fpi_net_inr_cr ?? null, true), tone: (latest?.fpi_net_inr_cr ?? 0) < 0 ? "outflow" : "inflow" },
-      { label: "Domestic net · latest", value: formatInrCr(latest?.amfi_net_inr_cr ?? null, true), tone: (latest?.amfi_net_inr_cr ?? 0) < 0 ? "outflow" : "inflow" },
+      { label: "AMFI mkt-wide eq · latest", value: formatInrCr(marketAmfi, true), tone: (marketAmfi ?? 0) < 0 ? "outflow" : "inflow" },
       { label: "FPI net · 12m", value: formatInrCr(sector.metrics.fpi_net_12m_inr_cr, true), note: "NSDL" },
-      { label: "Absorption", value: divergence?.absorption_ratio != null ? formatRatio(divergence.absorption_ratio) : "—", note: "six-month divergence" },
+      { label: "Domestic scope", value: "market-wide", note: "not sector flow" },
     ],
     flowBars: {
-      points: sector.timeseries.slice(-6).map((point) => ({
+      points: sector.timeseries.slice(-windowMonths).map((point) => ({
         month: point.month,
         fpi_net_inr_cr: point.fpi_net_inr_cr,
         amfi_net_inr_cr: point.amfi_net_inr_cr,
       })),
-      label: `${sector.canonical_name} six-month FPI and domestic net flows`,
+      label: `${sector.canonical_name} ${divergenceWindowLabel(windowMonths)} FPI and market-wide equity net flows`,
     },
   };
 } else if (type === "divergence") {
   const card = getDivergences().find((candidate) => candidate.slug === id);
   if (!card) throw new Error(`Missing divergence embed: ${id}`);
+  const market = isMarketEquityCard(card);
+  const absorption = divergenceAbsorption(card);
   model = {
-    kicker: "Divergence",
+    kicker: market ? "Total market equity" : "Sector divergence",
     title: card.sector_name,
-    subtitle: card.headline,
+    subtitle: divergenceHeadline(card),
     asOf: card.as_of_month,
-    canonical: `/sector/${card.slug}/`,
-    sourceLabel: "NSDL FPI · AMFI monthly",
+    canonical: divergenceCanonicalPath(card),
+    sourceLabel: "NSDL FPI equity · AMFI market-wide equity",
     sourceUrl: SOURCES.nsdl.url,
     license: "Upstream-Attributed-NonCommercial-Research",
     disclaimerSources: "NSDL, AMFI, or the Government of India",
     stats: [
-      { label: `FPI net · ${card.window_months}m`, value: formatInrCr(card.fpi_net_inr_cr, true), tone: card.fpi_net_inr_cr < 0 ? "outflow" : "inflow" },
-      { label: `Domestic net · ${card.window_months}m`, value: formatInrCr(card.domestic_net_inr_cr, true), tone: card.domestic_net_inr_cr < 0 ? "outflow" : "inflow" },
-      { label: "Absorption", value: card.absorption_ratio === null ? "—" : formatRatio(card.absorption_ratio) },
+      { label: `${divergenceFpiLabel(card)} · ${card.window_months}m`, value: formatInrCr(card.fpi_net_inr_cr, true), tone: card.fpi_net_inr_cr < 0 ? "outflow" : "inflow" },
+      { label: `${divergenceDomesticLabel(card)} · ${card.window_months}m`, value: formatInrCr(card.domestic_net_inr_cr, true), tone: card.domestic_net_inr_cr < 0 ? "outflow" : "inflow" },
+      { label: "Absorption", value: absorption === null ? "market-wide" : formatRatio(absorption) },
       { label: "FPI direction", value: card.fpi_direction, tone: card.fpi_direction === "outflow" ? "outflow" : "inflow" },
     ],
     flowBars: {
@@ -132,7 +146,7 @@ if (type === "sector") {
         fpi_net_inr_cr: point.fpi_net_inr_cr,
         amfi_net_inr_cr: point.domestic_net_inr_cr,
       })),
-      label: `${card.sector_name} six-month FPI and domestic net flows`,
+      label: divergenceChartLabel(card),
     },
   };
 } else if (type === "hsn") {
@@ -140,6 +154,7 @@ if (type === "sector") {
   const latest = hsn.timeseries.at(-1) ?? null;
   const imports = hsn.partners_12m.filter((row) => row.flow_direction === "import");
   const china = imports.find((row) => row.partner_iso2.toUpperCase() === "CN") ?? null;
+  const windowMonths = Math.min(6, hsn.timeseries.length);
   model = {
     kicker: "HSN8 trade",
     title: `HS ${hsn.hsn_code}`,
@@ -157,12 +172,12 @@ if (type === "sector") {
       { label: "China landed price", value: formatUsdPerUnit(china?.unit_price_usd ?? null, hsn.unit_code), note: `per ${unitLabel(hsn.unit_code)}` },
     ],
     tradeBars: {
-      points: hsn.timeseries.slice(-6).map((point) => ({
+      points: hsn.timeseries.slice(-windowMonths).map((point) => ({
         month: point.month,
         exportUsdMn: point.export_value_usd_mn,
         importUsdMn: point.import_value_usd_mn,
       })),
-      label: `HS ${hsn.hsn_code} six-month exports and imports`,
+      label: `HS ${hsn.hsn_code} ${divergenceWindowLabel(windowMonths)} exports and imports`,
     },
   };
 } else if (type === "entity") {
@@ -177,6 +192,7 @@ if (type === "sector") {
     months.set(point.month, entry);
   }
   const latestMonth = [...months.keys()].sort().at(-1) ?? null;
+  const windowMonths = Math.min(6, months.size);
   model = {
     kicker: "Listed entity",
     title: entity.display_name,
@@ -196,13 +212,13 @@ if (type === "sector") {
     tradeBars: {
       points: [...months.entries()]
         .sort(([a], [b]) => a.localeCompare(b, "en"))
-        .slice(-6)
+        .slice(-windowMonths)
         .map(([month, value]) => ({
           month,
           exportUsdMn: value.exportUsdMn,
           importUsdMn: value.importUsdMn,
         })),
-      label: `${entity.display_name} six-month exports and imports`,
+      label: `${entity.display_name} ${divergenceWindowLabel(windowMonths)} exports and imports`,
     },
   };
 } else {
@@ -240,7 +256,7 @@ const license = LICENSE_DEFINITIONS[model.license];
           <span class="label">Monthly net flows</span>
           <span class="flex items-center gap-2 text-[9px] text-muted">
             <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 bg-accent"></span>FPI</span>
-            <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 bg-muted"></span>Domestic</span>
+            <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 bg-muted"></span>Mkt-wide</span>
           </span>
         </div>
         <MiniFlowBars points={model.flowBars.points} label={model.flowBars.label} height={74} />

@@ -6,6 +6,7 @@ import SectionHeading from "../components/SectionHeading.astro";
 import Stat from "../components/Stat.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import {
+  getDivergences,
   getFreshness,
   getHsnSlices,
   getRelease,
@@ -13,6 +14,7 @@ import {
   getSectors,
   releaseArtifactUrl,
 } from "../lib/data";
+import { divergenceWindowLabel, isMarketEquityCard, sortDivergences } from "../lib/divergence";
 import {
   formatBytes,
   formatDate,
@@ -27,6 +29,9 @@ const freshness = getFreshness();
 const links = getReleaseLinks(release);
 const sectors = getSectors();
 const hsnSlices = getHsnSlices();
+const divergences = sortDivergences(getDivergences());
+const divergenceWindow = divergenceWindowLabel(divergences[0]?.window_months ?? 6);
+const hasMarketCard = divergences.some(isMarketEquityCard);
 const site = Astro.site ?? new URL("https://arthagraph.dev");
 const partitionYear = release.coverage.end_month.slice(0, 4);
 
@@ -36,14 +41,16 @@ const sources = [
     coverage: `${formatMonth(release.coverage.start_month)} – ${formatMonth(release.coverage.end_month)}`,
     endpoints: ["/api/v1/sectors/<slug>.json", "/api/v1/divergence/<slug>.json"],
     sample: `/api/v1/sectors/${sectors[0]?.slug ?? "chemicals"}.json`,
-    detail: `${sectors.length} sector slices, monthly FPI net flow, AUC, and six-month divergence cards.`,
+    detail: `${sectors.length} sector slices, monthly FPI net flow, AUC, and ${divergenceWindow} divergence cards.`,
   },
   {
     ...SOURCES.amfi,
     coverage: `${formatMonth(release.coverage.start_month)} – ${formatMonth(release.coverage.end_month)}`,
-    endpoints: ["embedded in sector slices"],
+    endpoints: hasMarketCard
+      ? ["shared market-wide series in sector slices", "/api/v1/divergence/total-market-equity.json"]
+      : ["shared market-wide series in sector slices"],
     sample: `/api/v1/sectors/${sectors[0]?.slug ?? "chemicals"}.json`,
-    detail: "Monthly domestic net flow and AUM beside the NSDL series. SIP and category fields are optional and may be absent.",
+    detail: "Market-wide equity net flow and AUM repeated as shared context beside the NSDL sector series. AMFI does not publish sector-level domestic flows. SIP and category fields are optional and may be absent.",
   },
   {
     ...SOURCES.tradestat,

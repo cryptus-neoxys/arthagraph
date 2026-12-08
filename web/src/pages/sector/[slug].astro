@@ -19,6 +19,15 @@ import {
   getSipSeries,
 } from "../../lib/data";
 import {
+  displaySectorNote,
+  divergenceAbsorption,
+  divergenceBasisNote,
+  divergenceDomesticLabel,
+  divergenceHeadline,
+  divergenceSubhead,
+  divergenceWindowLabel,
+} from "../../lib/divergence";
+import {
   DATA_STATUS_LABELS,
   formatInrCr,
   formatMonth,
@@ -46,9 +55,14 @@ export function getStaticPaths() {
 const { slug } = Astro.props as PageProps;
 const sector = getSectorBySlug(slug);
 const latest = sector.timeseries.at(-1) ?? null;
+const hasAmfi = sector.timeseries.some((point) => point.amfi_net_inr_cr !== null);
 const cumulative = getCumulativeNet(sector.timeseries, 12);
 const entities = getEntitiesForSector(sector);
 const divergence = getDivergences().find((card) => card.slug === sector.slug) ?? null;
+const divergenceHeadlineText = divergence === null ? null : divergenceHeadline(divergence);
+const divergenceSubheadText = divergence === null ? null : divergenceSubhead(divergence);
+const divergenceWindow = divergence === null ? null : divergenceWindowLabel(divergence.window_months);
+const divergenceAbsorptionValue = divergence === null ? null : divergenceAbsorption(divergence);
 const sip = getSipSeries(sector);
 const categories = getAmfiCategories(sector);
 const sectorTrade = getSectorTradeHsn(sector);
@@ -75,8 +89,8 @@ const flowPayload: ChartPayload = {
       unit: "INR crore · monthly net",
       zeroBaseline: true,
       series: [
-        { key: "fpi", label: "FPI net", color: "accent" },
-        { key: "domestic", label: "Domestic net", color: "inflow" },
+        { key: "fpi", label: "FPI net (all)", color: "accent" },
+        { key: "domestic", label: "AMFI mkt-wide equity", color: "inflow" },
       ],
     },
   ],
@@ -85,11 +99,11 @@ const flowPayload: ChartPayload = {
 };
 
 const flowTable: ChartTableDefinition = {
-  caption: `Monthly FPI and domestic net flows for ${sector.canonical_name}, INR crore.`,
+  caption: `Monthly FPI and market-wide AMFI equity net flows for ${sector.canonical_name}, INR crore.`,
   columns: [
     { label: "Month" },
-    { label: "FPI net", numeric: true },
-    { label: "Domestic net", numeric: true },
+    { label: "FPI net (all)", numeric: true },
+    { label: "AMFI mkt-wide equity", numeric: true },
     { label: "Status" },
   ],
   rows: sector.timeseries.map((point) => ({
@@ -154,7 +168,7 @@ const jsonLd = [
 
 <BaseLayout
   title={`${sector.canonical_name} — FPI, AMFI and HSN8 trade | ArthaGraph`}
-  description={`NSDL FPI and AMFI domestic flows, mapped TradeStat HSN8 realisation, and divergence context for ${sector.canonical_name}. Snapshot ${sector.as_of_month}.`}
+  description={`NSDL FPI and AMFI market-wide equity context, mapped TradeStat HSN8 realisation, and divergence context for ${sector.canonical_name}. Snapshot ${sector.as_of_month}.`}
   canonicalPath={`/sector/${sector.slug}/`}
   ogKind="sector"
   ogId={sector.slug}
@@ -203,16 +217,20 @@ const jsonLd = [
 
     <dl class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Stat
-        label="FPI net · 12m"
+        label="FPI net (all) · 12m"
         value={formatInrCr(sector.metrics.fpi_net_12m_inr_cr, true)}
         tone={sector.metrics.fpi_net_12m_inr_cr >= 0 ? "inflow" : "outflow"}
-        note={`Latest month ${formatInrCr(latest?.fpi_net_inr_cr ?? null, true)}`}
+        note={`All instruments · latest ${formatInrCr(latest?.fpi_net_inr_cr ?? null, true)}`}
       />
       <Stat
-        label="Domestic net · 12m"
-        value={formatInrCr(sector.metrics.amfi_net_12m_inr_cr, true)}
+        label="AMFI mkt-wide eq · 12m"
+        value={hasAmfi ? formatInrCr(sector.metrics.amfi_net_12m_inr_cr, true) : "—"}
         tone={sector.metrics.amfi_net_12m_inr_cr >= 0 ? "inflow" : "outflow"}
-        note={`Latest month ${formatInrCr(latest?.amfi_net_inr_cr ?? null, true)}`}
+        note={
+          hasAmfi
+            ? `Shared market-wide denominator · latest ${formatInrCr(latest?.amfi_net_inr_cr ?? null, true)}`
+            : "Not in this release"
+        }
       />
       <Stat
         label="FPI assets under custody"
@@ -220,9 +238,13 @@ const jsonLd = [
         note={`Latest ${formatMonth(latest?.month ?? sector.as_of_month)}`}
       />
       <Stat
-        label="Domestic AUM"
-        value={formatInrCr(sector.metrics.amfi_aum_latest_inr_cr)}
-        note={`Latest ${formatMonth(latest?.month ?? sector.as_of_month)}`}
+        label="AMFI mkt-wide AUM"
+        value={hasAmfi ? formatInrCr(sector.metrics.amfi_aum_latest_inr_cr) : "—"}
+        note={
+          hasAmfi
+            ? `Shared market-wide denominator · ${formatMonth(latest?.month ?? sector.as_of_month)}`
+            : "Not in this release"
+        }
       />
       <Stat
         label="Trade exports · 12m"
@@ -241,41 +263,42 @@ const jsonLd = [
         note="Share of mapped import value"
       />
       <Stat
-        label="12m FPI vs domestic"
+        label="12m FPI (all) vs mkt-wide eq"
         value={`${formatInrCr(cumulative.fpi, true)} / ${formatInrCr(cumulative.amfi, true)}`}
-        note="Cumulative net, same window"
+        note="FPI includes debt/hybrid; AMFI is equity-only"
       />
     </dl>
 
     {divergence && (
-      <aside class="panel mt-6 p-4" aria-label="Divergence summary">
+      <aside id="divergence" class="panel mt-6 p-4" aria-label="Divergence summary">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="label">Six-month divergence card</span>
+          <span class="label">{divergenceWindow} divergence card · market-wide domestic context</span>
           <span class:list={["chip", divergence.fpi_direction === "inflow" ? "chip-inflow" : "chip-outflow"]}>
             FPI {divergence.fpi_direction}
           </span>
         </div>
         <div class="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-[1.5fr_1fr] lg:items-start">
           <div>
-            <h2 class="text-[18px]">{divergence.headline}</h2>
-            <p class="mt-1.5 max-w-[66ch] text-[12px] leading-relaxed text-muted">{divergence.subhead}</p>
+            <h2 class="text-[18px]">{divergenceHeadlineText}</h2>
+            <p class="mt-1.5 max-w-[66ch] text-[12px] leading-relaxed text-muted">{divergenceSubheadText}</p>
+            <p class="mt-2 text-[10px] text-muted">{divergenceBasisNote(divergence)}</p>
             <p class="mt-2 text-[10px] text-muted">{divergence.source_note}</p>
           </div>
           <dl class="grid grid-cols-3 gap-3">
             <div class="border-t border-line pt-2">
-              <dt class="label">FPI net</dt>
+              <dt class="label">FPI equity net</dt>
               <dd class:list={["num m-0 mt-1 text-[12px]", divergence.fpi_net_inr_cr < 0 ? "text-outflow" : "text-inflow"]}>
                 {formatInrCr(divergence.fpi_net_inr_cr, true)}
               </dd>
             </div>
             <div class="border-t border-line pt-2">
-              <dt class="label">Domestic</dt>
+              <dt class="label">{divergenceDomesticLabel(divergence)}</dt>
               <dd class="num m-0 mt-1 text-[12px] text-inflow">{formatInrCr(divergence.domestic_net_inr_cr, true)}</dd>
             </div>
             <div class="border-t border-line pt-2">
-              <dt class="label">Absorption</dt>
+              <dt class="label">Domestic scope</dt>
               <dd class="num m-0 mt-1 text-[12px]">
-                {divergence.absorption_ratio === null ? "aligned" : formatRatio(divergence.absorption_ratio)}
+                {divergenceAbsorptionValue === null ? "market-wide" : formatRatio(divergenceAbsorptionValue)}
               </dd>
             </div>
           </dl>
@@ -287,13 +310,13 @@ const jsonLd = [
       <SectionHeading
         title="Capital flows"
         id="capital-heading"
-        meta="NSDL FPI vs AMFI domestic · monthly net"
+        meta="NSDL FPI (all instruments) vs AMFI market-wide equity · monthly net"
       />
       <div class="mt-3">
         <Chart
           id={`${sector.slug}-flows`}
           title="Monthly net flows"
-          summary="NSDL FPI net and AMFI domestic net in INR crore. Positive values are inflows; negative values are outflows. The local window control writes ?window=12m|36m|all."
+          summary="NSDL FPI net and market-wide AMFI equity net in INR crore. The AMFI series is not sector-specific. Positive values are inflows; negative values are outflows. The local window control writes ?window=12m|36m|all."
           payload={flowPayload}
           table={flowTable}
         />
@@ -302,16 +325,16 @@ const jsonLd = [
 
     <section class="mt-10" aria-labelledby="amfi-heading">
       <SectionHeading
-        title="Domestic fund detail"
+        title="AMFI fund detail"
         id="amfi-heading"
-        meta="AMFI monthly · SIP and category series are optional"
+        meta="Market-wide AMFI monthly · SIP and category series are optional"
       />
       <dl class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label="Equity flows"
           value={equityFlow === null ? "—" : formatInrCr(equityFlow, true)}
           tone={equityFlow === null ? "muted" : signOf(equityFlow) === "outflow" ? "outflow" : "inflow"}
-          note={hasCategories ? "AMFI equity category" : "AMFI sector aggregate"}
+          note={hasCategories ? "AMFI equity category" : "Market-wide equity series"}
         />
         <Stat
           label="Hybrid flows"
@@ -333,9 +356,9 @@ const jsonLd = [
         />
       </dl>
       <p class="mt-3 max-w-[82ch] text-[11px] leading-relaxed text-muted">
-        The frozen contract treats the AMFI SIP series as optional. When it is absent, the equity
-        aggregate above remains visible and hybrid, sectoral, and SIP cells stay blank. No value is
-        interpolated or estimated.
+        The frozen contract treats the AMFI SIP series as optional. The equity cell shows the
+        market-wide equity series, not this sector's flow. When SIP or category series are absent,
+        those cells stay blank. No value is interpolated or estimated.
       </p>
     </section>
 
@@ -441,7 +464,7 @@ const jsonLd = [
         <SectionHeading title="Method notes" id="sector-notes-heading" meta="From the sector slice" />
         <ul class="mt-3 grid max-w-[78ch] gap-2 text-[12px] leading-relaxed text-muted">
           {sector.notes.map((note) => (
-            <li class="border-t border-line pt-2">{note}</li>
+            <li class="border-t border-line pt-2">{displaySectorNote(note)}</li>
           ))}
         </ul>
       </section>

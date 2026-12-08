@@ -57,7 +57,11 @@ contracts, or root lockfiles.
 - Do not use NSE/BSE prices, OHLCV, bhavcopies, Nifty index values, or citizen
   PII.
 - `WL`/`ALL` world partner rows never become a top-partner callout.
-- A null AMFI SIP value falls back to the equity/sectoral net flow label.
+- A null AMFI SIP value falls back to `AMFI MKT-WIDE EQ 12M`. Sector divergence cards
+  label the shared domestic series `AMFI MKT-WIDE EQ` and never show an absorption
+  ratio; only the `sec:total-market-equity` card shows `ABSORPTION`.
+- Divergence card labels use `window_months` (`${window_months}M`), never a hardcoded
+  six-month string.
 
 ## Verification
 

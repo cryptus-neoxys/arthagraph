@@ -141,7 +141,7 @@ function sectorAmfiMetric(slice: SectorSliceExtras): {
   if (typeof metrics.amfi_sectoral_net_12m_inr_cr === "number") {
     return { label: "AMFI SECTORAL 12M", value: metrics.amfi_sectoral_net_12m_inr_cr };
   }
-  return { label: "EQUITY NET 12M", value: metrics.amfi_net_12m_inr_cr };
+  return { label: "AMFI MKT-WIDE EQ 12M", value: metrics.amfi_net_12m_inr_cr };
 }
 
 function sectorChart(points: readonly SectorFlowPoint[]): ChartModel {
@@ -161,7 +161,7 @@ function sectorChart(points: readonly SectorFlowPoint[]): ChartModel {
     return chartBase(
       [
         { label: "FPI NET", color: THEME.sky, values: fpi },
-        { label: "AMFI NET", color: THEME.emerald, values: amfi },
+        { label: "AMFI MKT-WIDE EQ", color: THEME.emerald, values: amfi },
       ],
       "lines",
       "zero",
@@ -460,6 +460,39 @@ export function buildHsnCard(slice: HsnSlice): CardModel {
   };
 }
 
+const MARKET_EQUITY_SECTOR_ID = "sec:total-market-equity";
+
+function isMarketEquityCard(card: DivergenceCardData): boolean {
+  return card.sector_id === MARKET_EQUITY_SECTOR_ID;
+}
+
+function divergenceSubtitle(card: DivergenceCardData): string {
+  if (isMarketEquityCard(card)) {
+    const fpiOutflow = card.fpi_net_inr_cr < 0;
+    const domesticInflow = card.domestic_net_inr_cr > 0;
+    const absorption = card.absorption_ratio;
+    if (fpiOutflow && domesticInflow && absorption !== null && absorption >= 1) {
+      return "Market-wide equity demand absorbed all FPI equity selling";
+    }
+    if (fpiOutflow && domesticInflow && absorption !== null) {
+      return `Market-wide equity demand offset ${Math.round(absorption * 100)}% of FPI equity selling`;
+    }
+    if (fpiOutflow) return "FPI equity sold as market-wide equity demand fell";
+    if (!domesticInflow) return "FPI equity buying while market-wide equity demand fell";
+    return "FPI and market-wide equity inflows moved together";
+  }
+  const fpiOutflow = card.fpi_net_inr_cr < 0;
+  const domesticPositive = card.domestic_net_inr_cr >= 0;
+  if (fpiOutflow) {
+    return domesticPositive
+      ? "Sector FPI sold against market-wide equity demand"
+      : "Sector FPI sold as market-wide equity demand fell";
+  }
+  return domesticPositive
+    ? "Sector FPI buying alongside market-wide equity demand"
+    : "Sector FPI bought while market-wide equity demand fell";
+}
+
 function divergenceChart(
   monthly: readonly DivergencePoint[],
   direction: DivergenceCardData["fpi_direction"],
@@ -476,12 +509,12 @@ function divergenceChart(
   return chartBase(
     [
       {
-        label: "FPI NET",
+        label: "FPI EQ NET",
         color: direction === "inflow" ? THEME.emerald : THEME.rose,
         values: fpi,
         signedColors: { positive: THEME.emerald, negative: THEME.rose },
       },
-      { label: "DOMESTIC NET", color: THEME.sky, values: domestic },
+      { label: "AMFI MKT-WIDE EQ", color: THEME.sky, values: domestic },
     ],
     "bars",
     "zero",
@@ -499,28 +532,31 @@ export function buildDivergenceCard(card: DivergenceCardData): CardModel {
       ? percentDeltaPill(latest.fpi_net_inr_cr, first.fpi_net_inr_cr, `${card.window_months}M`, "")
       : null;
   const hero = inrCroreHero(card.fpi_net_inr_cr);
+  const market = isMarketEquityCard(card);
 
   return {
     type: "divergence",
-    typeLabel: "CAPITAL FLOW DIVERGENCE",
+    typeLabel: market ? "TOTAL MARKET EQUITY DIVERGENCE" : "SECTOR FLOW DIVERGENCE",
     id: card.slug,
     canonicalLabel: "ID",
     canonicalId: card.sector_id,
     title: card.sector_name,
-    subtitle: card.headline,
-    heroLabel: `FPI NET · ${card.window_months}M WINDOW`,
+    subtitle: divergenceSubtitle(card),
+    heroLabel: `FPI EQUITY NET · ${card.window_months}M WINDOW`,
     heroNumber: hero.number,
     heroUnit: hero.unit,
     heroTone: toneFor(card.fpi_net_inr_cr),
     delta,
-    warning: null,
+    warning: market ? null : "MARKET-WIDE DOMESTIC CONTEXT · NOT SECTOR FLOW",
     stats: [
       stat(
-        "DOMESTIC NET",
+        market ? "AMFI DOMESTIC EQ" : "AMFI MKT-WIDE EQ",
         formatInrCompact(card.domestic_net_inr_cr, true),
         toneFor(card.domestic_net_inr_cr),
       ),
-      stat("ABSORPTION", formatRatio(card.absorption_ratio), "neutral"),
+      market
+        ? stat("ABSORPTION", formatRatio(card.absorption_ratio), "neutral")
+        : stat("DOMESTIC SCOPE", "MKT-WIDE", "neutral"),
       stat(
         "LATEST MONTH",
         formatInrCompact(latest?.fpi_net_inr_cr ?? card.fpi_net_inr_cr),
@@ -528,10 +564,10 @@ export function buildDivergenceCard(card: DivergenceCardData): CardModel {
       ),
     ],
     chart: divergenceChart(monthly, card.fpi_direction),
-    source: "NSDL FPI · AMFI monthly",
+    source: "NSDL FPI equity · AMFI market-wide equity",
     license: card.license,
     asOf: card.as_of_month,
-    permalink: `/sectors/${card.slug}/#divergence`,
+    permalink: market ? "/#divergences" : `/sectors/${card.slug}/#divergence`,
   };
 }
 

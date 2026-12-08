@@ -104,8 +104,11 @@ that envelope is reported as a non-failing `NSDL_TOTAL_ROUNDING` warning.
 - `search-index.json` stays under 150 KB gzipped.
 - Measure with `gzip -c file.json | wc -c`, not with the uncompressed size.
 - Slices are validated against `contracts/jsonschema/` before publication.
-- `divergences/latest.json` carries the card set; when AMFI SIP rows are absent it
-  uses Equity + Sectoral + Hybrid net inflows instead of failing.
+- `divergences/latest.json` carries the total-market card first, then sector cards.
+  The domestic denominator is the market-wide `sec:amfi-equity` series (golden
+  fixtures may attach equity rows to sector ids; those are summed once per month).
+  It is never sector-attributed. Sector cards set `absorption_ratio` to null; only the
+  `sec:total-market-equity` card computes an exact absorption ratio.
 
 ## Verification
 

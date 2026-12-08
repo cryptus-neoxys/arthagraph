@@ -183,8 +183,8 @@ const sectorPayload: ChartPayload | null = primarySector
           unit: "INR crore · monthly net",
           zeroBaseline: true,
           series: [
-            { key: "fpi", label: "FPI net", color: "accent" },
-            { key: "domestic", label: "Domestic net", color: "inflow" },
+            { key: "fpi", label: "FPI net (all)", color: "accent" },
+            { key: "domestic", label: "AMFI mkt-wide equity", color: "inflow" },
           ],
         },
       ],
@@ -195,11 +195,11 @@ const sectorPayload: ChartPayload | null = primarySector
 
 const sectorTable: ChartTableDefinition | null = primarySector
   ? {
-      caption: `Monthly FPI and domestic net flows for ${primarySector.canonical_name}, INR crore.`,
+      caption: `Monthly FPI and market-wide AMFI equity net flows for ${primarySector.canonical_name}, INR crore.`,
       columns: [
         { label: "Month" },
-        { label: "FPI net", numeric: true },
-        { label: "Domestic net", numeric: true },
+        { label: "FPI net (all)", numeric: true },
+        { label: "AMFI mkt-wide equity", numeric: true },
         { label: "Status" },
       ],
       rows: primarySector.timeseries.map((point) => ({
@@ -344,7 +344,7 @@ const jsonLd = [
         <SectionHeading
           title="Sector capital context"
           id="sector-flows-heading"
-          meta={`${primarySector.canonical_name} · NSDL FPI vs AMFI`}
+          meta={`${primarySector.canonical_name} · NSDL FPI vs AMFI market-wide equity`}
           href={`/sector/${primarySector.slug}/`}
           action="Open sector"
         />
@@ -352,7 +352,7 @@ const jsonLd = [
           <Chart
             id={`entity-${entity.isin}-sector`}
             title={`${primarySector.canonical_name} monthly net flows`}
-            summary="The entity inherits its primary sector's published FPI and AMFI flow series. This is sector context, not an entity-level flow."
+            summary="The entity inherits its primary sector's published FPI series and the shared market-wide AMFI equity context. Neither is an entity-level flow."
             payload={sectorPayload}
             table={sectorTable}
             height={250}

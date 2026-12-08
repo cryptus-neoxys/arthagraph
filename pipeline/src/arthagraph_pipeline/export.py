@@ -56,7 +56,6 @@ from arthagraph_contracts.models import (
 from .errors import PipelineError, SliceBudgetError
 from .inputs import create_trade_effective_view
 from .registry import (
-    AMFI_BUCKETS,
     EntityRecord,
     HsnMapping,
     Registry,
@@ -66,6 +65,11 @@ from .registry import (
 
 SLICE_LIMIT_GZIP = 25 * 1024
 SEARCH_INDEX_LIMIT_GZIP = 150 * 1024
+DIVERGENCE_WINDOW_MONTHS = 6
+MARKET_EQUITY_SECTOR_ID = "sec:total-market-equity"
+MARKET_EQUITY_SLUG = "total-market-equity"
+MARKET_EQUITY_NAME = "Total Market Equity"
+MARKET_EQUITY_AMFI_BUCKET = "sec:amfi-equity"
 _PIPELINE_GIT_SHA = hashlib.sha256(b"arthagraph-pipeline:0.1.0").hexdigest()[:40]
 _SCHEMA_BY_NAME = {
     "SectorSlice": "sector_slice.schema.json",
@@ -410,10 +414,12 @@ class SliceBuilder:
         )
         self.last_12 = self.all_months[-12:]
         self.previous_12 = self.all_months[-24:-12]
-        self.last_6 = self.all_months[-6:]
         self.nsdl = self._flow_index("nsdl_fpi_sectoral")
-        self.amfi = self._flow_index("amfi_monthly")
-        self.amfi_buckets = self._amfi_bucket_index()
+        self.nsdl_equity = self._flow_index("nsdl_fpi_sectoral", "equity")
+        self.amfi_equity = self._flow_index("amfi_monthly", "equity")
+        self.market_fpi_equity = self._market_fpi_equity_index()
+        self.market_domestic_equity = self._market_domestic_equity_index()
+        self.market_domestic_aum = self._market_domestic_aum_index()
         self.hsn_sectors = self._hsn_sectors()
 
     def _rows(self, table: str) -> list[dict[str, Any]]:
@@ -474,10 +480,14 @@ class SliceBuilder:
             )
         return result
 
-    def _flow_index(self, source_id: str) -> dict[tuple[str, date], FlowPoint]:
+    def _flow_index(
+        self, source_id: str, instrument_class: str | None = None
+    ) -> dict[tuple[str, date], FlowPoint]:
         grouped: dict[tuple[str, date], dict[str, Any]] = {}
         for row in self.flow_rows:
             if row["source_id"] != source_id:
+                continue
+            if instrument_class is not None and row["instrument_class"] != instrument_class:
                 continue
             month = _month_start(row["period_end_date"])
             sector = str(row["canonical_sector_id"])
@@ -500,22 +510,77 @@ class SliceBuilder:
             for key, value in grouped.items()
         }
 
-    def _amfi_bucket_index(self) -> dict[date, dict[str, float]]:
-        buckets: dict[date, dict[str, float]] = {}
-        for row in self.flow_rows:
-            if row["source_id"] != "amfi_monthly":
+    def _market_fpi_equity_index(self) -> dict[date, float]:
+        """Sum NSDL equity facts across every published sector, per month."""
+        totals: dict[date, float] = {}
+        for (_, month), point in sorted(self.nsdl_equity.items()):
+            totals[month] = totals.get(month, 0.0) + point.net_flow_inr_cr
+        return totals
+
+    def _market_domestic_equity_index(self) -> dict[date, float]:
+        """Return AMFI market-wide equity MF net inflows, never sector-attributed.
+
+        The canonical source is the ``sec:amfi-equity`` bucket. Golden fixtures
+        and older releases may attach equity rows to sector ids instead; in that
+        case sum those rows once per month so every sector card still sees the
+        same market-wide denominator.
+        """
+        totals: dict[date, float] = {}
+        months = sorted({month for (_, month) in self.amfi_equity})
+        for month in months:
+            bucket = self.amfi_equity.get((MARKET_EQUITY_AMFI_BUCKET, month))
+            if bucket is not None:
+                totals[month] = bucket.net_flow_inr_cr
                 continue
-            sector = str(row["canonical_sector_id"])
-            if not sector.startswith("sec:amfi-"):
+            sector_rows = sorted(
+                point.net_flow_inr_cr
+                for (sector_id, point_month), point in self.amfi_equity.items()
+                if point_month == month and not sector_id.startswith("sec:amfi-")
+            )
+            if sector_rows:
+                totals[month] = sum(sector_rows)
+        return totals
+
+    def _market_domestic_aum_index(self) -> dict[date, float]:
+        """Return the same market-wide AMFI equity AUM denominator for every sector."""
+        totals: dict[date, float] = {}
+        months = sorted({month for (_, month) in self.amfi_equity})
+        for month in months:
+            bucket = self.amfi_equity.get((MARKET_EQUITY_AMFI_BUCKET, month))
+            if bucket is not None and bucket.aum_inr_cr is not None:
+                totals[month] = bucket.aum_inr_cr
                 continue
-            bucket = sector.removeprefix("sec:amfi-")
-            if bucket not in AMFI_BUCKETS:
+            sector_aums = sorted(
+                point.aum_inr_cr
+                for (sector_id, point_month), point in self.amfi_equity.items()
+                if point_month == month
+                and not sector_id.startswith("sec:amfi-")
+                and point.aum_inr_cr is not None
+            )
+            if sector_aums:
+                totals[month] = sum(sector_aums)
+        return totals
+
+    def _market_domestic_provenance_ids(self, months: set[date]) -> set[str]:
+        provenance: set[str] = set()
+        for month in months:
+            bucket = self.amfi_equity.get((MARKET_EQUITY_AMFI_BUCKET, month))
+            if bucket is not None:
+                provenance.update(bucket.provenance_ids)
                 continue
-            month = _month_start(row["period_end_date"])
-            buckets.setdefault(month, {})[bucket] = buckets.setdefault(month, {}).get(
-                bucket, 0.0
-            ) + float(row["net_flow_inr_cr"] or 0.0)
-        return buckets
+            for (sector_id, point_month), point in self.amfi_equity.items():
+                if point_month == month and not sector_id.startswith("sec:amfi-"):
+                    provenance.update(point.provenance_ids)
+        return provenance
+
+    def _market_domestic_status(self, month: date) -> DataStatus:
+        bucket = self.amfi_equity.get((MARKET_EQUITY_AMFI_BUCKET, month))
+        if bucket is not None:
+            return bucket.data_status
+        for (sector_id, point_month), point in self.amfi_equity.items():
+            if point_month == month and not sector_id.startswith("sec:amfi-"):
+                return point.data_status
+        return DataStatus.FINAL
 
     def _hsn_sectors(self) -> dict[str, tuple[str, ...]]:
         result: dict[str, list[str]] = {}
@@ -564,68 +629,87 @@ class SliceBuilder:
         points: list[SectorFlowPoint] = []
         for month in months:
             nsdl = self.nsdl.get((sector_id, month))
-            amfi = self.amfi.get((sector_id, month))
+            # AMFI publishes one market-wide equity series. Attach it to every
+            # sector as a shared context series; never imply it is sector flow.
+            amfi = self.market_domestic_equity.get(month)
+            amfi_aum = self.market_domestic_aum.get(month)
             status = DataStatus.FINAL
             if nsdl is not None:
                 status = nsdl.data_status
             elif amfi is not None:
-                status = amfi.data_status
+                status = self._market_domestic_status(month)
             points.append(
                 SectorFlowPoint(
                     month=month,
                     fpi_net_inr_cr=None if nsdl is None else _round(nsdl.net_flow_inr_cr, 2),
-                    amfi_net_inr_cr=None if amfi is None else _round(amfi.net_flow_inr_cr, 2),
+                    amfi_net_inr_cr=None if amfi is None else _round(amfi, 2),
                     fpi_auc_inr_cr=None if nsdl is None else _round(nsdl.aum_inr_cr, 2),
-                    amfi_aum_inr_cr=None if amfi is None else _round(amfi.aum_inr_cr, 2),
+                    amfi_aum_inr_cr=None if amfi_aum is None else _round(amfi_aum, 2),
                     data_status=status,
                 )
             )
         return points
 
-    def _domestic_point(self, sector_id: str, month: date) -> float | None:
-        sector = self.amfi.get((sector_id, month))
-        if sector is not None:
-            return sector.net_flow_inr_cr
-        bucket = self.amfi_buckets.get(month)
-        if not bucket:
-            return None
-        # SIP is optional in the workbook. Without it, use the documented
-        # Equity + Sectoral + Hybrid net-inflow proxy rather than failing.
-        if self.sip_available:
-            return sum(bucket.values())
-        return sum(bucket.get(name, 0.0) for name in ("equity", "sectoral", "hybrid"))
+    def _window_points(
+        self,
+        months: Iterable[date],
+        fpi: dict[date, float],
+        domestic: dict[date, float],
+    ) -> list[DivergencePoint]:
+        points: list[DivergencePoint] = []
+        for month in sorted(set(months))[-DIVERGENCE_WINDOW_MONTHS:]:
+            fpi_value = fpi.get(month)
+            domestic_value = domestic.get(month)
+            if fpi_value is None or domestic_value is None:
+                continue
+            points.append(
+                DivergencePoint(
+                    month=month,
+                    fpi_net_inr_cr=round(float(fpi_value), 2),
+                    domestic_net_inr_cr=round(float(domestic_value), 2),
+                )
+            )
+        return points
+
+    @staticmethod
+    def _sector_divergence_headline(fpi_total: float, domestic_total: float) -> str:
+        if fpi_total < 0:
+            return (
+                "Sector FPI sold against market-wide equity demand"
+                if domestic_total >= 0
+                else "Sector FPI sold as market-wide equity demand fell"
+            )
+        return (
+            "Sector FPI buying alongside market-wide equity demand"
+            if domestic_total >= 0
+            else "Sector FPI bought while market-wide equity demand fell"
+        )
 
     def divergence_for(
         self, sector: SectorRecord, points: list[SectorFlowPoint]
     ) -> DivergenceCardData | None:
-        monthly: list[DivergencePoint] = []
-        for point in points[-6:]:
-            if point.fpi_net_inr_cr is None:
-                continue
-            domestic = self._domestic_point(sector.sector_id, point.month)
-            if domestic is None:
-                continue
-            monthly.append(
-                DivergencePoint(
-                    month=point.month,
-                    fpi_net_inr_cr=float(point.fpi_net_inr_cr),
-                    domestic_net_inr_cr=round(float(domestic), 2),
-                )
-            )
+        fpi_by_month = {
+            month: self.nsdl_equity[(sector.sector_id, month)].net_flow_inr_cr
+            for month in (point.month for point in points)
+            if (sector.sector_id, month) in self.nsdl_equity
+        }
+        monthly = self._window_points(
+            (point.month for point in points), fpi_by_month, self.market_domestic_equity
+        )
         if not monthly:
             return None
         fpi_total = round(sum(point.fpi_net_inr_cr for point in monthly), 2)
         domestic_total = round(sum(point.domestic_net_inr_cr for point in monthly), 2)
         direction = "outflow" if fpi_total < 0 else "inflow"
-        absorption = (
-            round(domestic_total / abs(fpi_total), 4) if fpi_total < 0 and fpi_total != 0 else None
+        subhead = (
+            f"{len(monthly)}-month {sector.canonical_name.lower()} FPI net vs market-wide AMFI "
+            "equity MF inflow in INR crore. Domestic is market-wide, not sector-specific."
         )
-        if fpi_total < 0 and absorption is not None and absorption >= 1.0:
-            headline = "Domestic inflows absorbed all FPI selling"
-        elif fpi_total < 0 and absorption is not None:
-            headline = f"Domestic inflows offset {absorption * 100:.0f}% of FPI selling"
-        else:
-            headline = "FPI and domestic inflows moved together"
+        if len(subhead) > 200:
+            subhead = (
+                f"{len(monthly)}-month sector FPI net vs market-wide AMFI equity MF inflow in "
+                "INR crore. Domestic is market-wide, not sector-specific."
+            )
         return DivergenceCardData(
             schema_version=SCHEMA_VERSION,
             generated_at_utc=self.generated_at,
@@ -636,29 +720,81 @@ class SliceBuilder:
             window_months=len(monthly),
             fpi_net_inr_cr=fpi_total,
             domestic_net_inr_cr=domestic_total,
+            # A sector card must never claim that market-wide AMFI demand was
+            # absorbed by this sector alone.
+            absorption_ratio=None,
+            fpi_direction=direction,
+            headline=self._sector_divergence_headline(fpi_total, domestic_total),
+            subhead=subhead,
+            monthly=tuple(monthly),
+            source_note=(
+                "NSDL FPI equity net for this sector; AMFI domestic equity is market-wide, "
+                "not sector-specific."
+            ),
+            license=LicenseId.UPSTREAM_ATTRIBUTED_NONCOMMERCIAL_RESEARCH,
+        )
+
+    def market_divergence(self) -> DivergenceCardData | None:
+        """Build the apples-to-apples total-market equity lead card."""
+        monthly = self._window_points(
+            set(self.market_fpi_equity) | set(self.market_domestic_equity),
+            self.market_fpi_equity,
+            self.market_domestic_equity,
+        )
+        if not monthly:
+            return None
+        fpi_total = round(sum(point.fpi_net_inr_cr for point in monthly), 2)
+        domestic_total = round(sum(point.domestic_net_inr_cr for point in monthly), 2)
+        direction = "outflow" if fpi_total < 0 else "inflow"
+        absorption = (
+            round(domestic_total / abs(fpi_total), 4)
+            if fpi_total < 0 and domestic_total > 0
+            else None
+        )
+        if fpi_total < 0 and absorption is not None:
+            headline = (
+                "Market-wide equity demand absorbed all FPI equity selling"
+                if absorption >= 1.0
+                else (
+                    f"Market-wide equity demand offset {absorption * 100:.0f}% "
+                    "of FPI equity selling"
+                )
+            )
+        elif fpi_total < 0:
+            headline = "FPI equity sold as market-wide equity demand fell"
+        elif domestic_total < 0:
+            headline = "FPI equity buying while market-wide equity demand fell"
+        else:
+            headline = "FPI and market-wide equity inflows moved together"
+        return DivergenceCardData(
+            schema_version=SCHEMA_VERSION,
+            generated_at_utc=self.generated_at,
+            sector_id=MARKET_EQUITY_SECTOR_ID,
+            sector_name=MARKET_EQUITY_NAME,
+            slug=MARKET_EQUITY_SLUG,
+            as_of_month=monthly[-1].month,
+            window_months=len(monthly),
+            fpi_net_inr_cr=fpi_total,
+            domestic_net_inr_cr=domestic_total,
             absorption_ratio=absorption,
             fpi_direction=direction,
             headline=headline,
             subhead=(
-                f"Six-month {sector.canonical_name.lower()} flows in INR crore, comparing "
-                "NSDL FPI sector flows with AMFI domestic inflows."
-            )[:200],
+                f"{len(monthly)}-month total NSDL FPI equity net vs AMFI market-wide equity MF "
+                "net inflow in INR crore."
+            ),
             monthly=tuple(monthly),
             source_note=(
-                "Compiled from NSDL FPI and AMFI monthly facts; SIP totals are optional."
-                if not self.sip_available
-                else "Compiled from NSDL FPI and AMFI monthly facts."
+                "Total NSDL FPI equity net sums every published sector equity fact; AMFI equity "
+                "MF inflow is market-wide."
             ),
             license=LicenseId.UPSTREAM_ATTRIBUTED_NONCOMMERCIAL_RESEARCH,
         )
 
     def sector_slice(self, sector: SectorRecord) -> SectorSlice:
         sector_months = sorted(
-            {
-                month
-                for (sector_id, month) in (*self.nsdl.keys(), *self.amfi.keys())
-                if sector_id == sector.sector_id
-            }
+            {month for (sector_id, month) in self.nsdl if sector_id == sector.sector_id}
+            | set(self.market_domestic_equity)
             | {
                 point.month
                 for point in self.monthly.values()
@@ -707,10 +843,11 @@ class SliceBuilder:
         provenance_ids = sorted(
             {
                 provenance
-                for (sector_id, month), point in (*self.nsdl.items(), *self.amfi.items())
+                for (sector_id, month), point in self.nsdl.items()
                 if sector_id == sector.sector_id and month in set(sector_months)
                 for provenance in point.provenance_ids
             }
+            | self._market_domestic_provenance_ids(set(sector_months))
             | {
                 provenance
                 for point in self.monthly.values()
@@ -754,8 +891,10 @@ class SliceBuilder:
             provenance_ids=tuple(provenance_ids),
             licenses=tuple(licenses),
             notes=(
-                "FPI flows use NSDL month-end sector snapshots; domestic flows use AMFI "
-                "monthly aggregates.",
+                "FPI flows use NSDL month-end sector snapshots; AMFI domestic equity is "
+                "market-wide, not sector-specific.",
+                "Divergence cards compare NSDL equity FPI with AMFI market-wide equity; the "
+                "sector flow series keeps every reported NSDL instrument.",
                 "Trade values aggregate TradeStat world rows without adding partner rows.",
             ),
         )
@@ -1173,7 +1312,15 @@ def write_slices(
         for sector_slice in sector_slices.values()
         if sector_slice.divergence is not None
     ]
-    cards.sort(key=lambda card: card.slug)
+    market_card = builder.market_divergence()
+    if market_card is not None:
+        cards.append(market_card)
+    cards.sort(
+        key=lambda card: (
+            0 if card.sector_id == MARKET_EQUITY_SECTOR_ID else 1,
+            card.slug,
+        )
+    )
     for card in cards:
         artifacts.append(
             _write_json_slice(
@@ -1192,7 +1339,7 @@ def write_slices(
             else _month_start(snapshot).isoformat()
         ),
         "sip_available": sip_available,
-        "domestic_basis": ("amfi_all_buckets" if sip_available else "amfi_equity_sectoral_hybrid"),
+        "domestic_basis": "amfi_market_wide_equity",
         "license": LicenseId.UPSTREAM_ATTRIBUTED_NONCOMMERCIAL_RESEARCH.value,
         "cards": [card.model_dump(mode="json", by_alias=True) for card in cards],
     }

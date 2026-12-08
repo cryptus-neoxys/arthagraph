@@ -35,10 +35,10 @@ stderr.
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `search_indian_economy` | `query`, optional `kind`, `limit`, `offset` | Ranked sectors, listed companies, and HSN codes from the static search index |
-| `get_sector_flows` | `sector_slug`, optional `months` | FPI and AMFI flows, 12-month metrics, top entities, divergence card |
+| `get_sector_flows` | `sector_slug`, optional `months` | FPI series, shared market-wide AMFI equity context, 12-month metrics, top entities, divergence card |
 | `get_entity_telemetry` | `isin_or_symbol`, optional `months` | Registry identity, HSN exposures, monthly customs trade telemetry |
 | `get_trade_hsn` | `hsn_code`, optional `partner_iso2`, `months` | Export/import value, quantity, unit price, partner rows; `WL` world aggregate by default |
-| `get_latest_divergences` | optional `limit` | Latest FPI-versus-domestic divergence cards |
+| `get_latest_divergences` | optional `limit` | Latest total-market and sector divergence cards; absorption is exact only on the total-market card |
 
 Successful responses share one envelope:
 

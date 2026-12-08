@@ -6,21 +6,23 @@ Parquet Gold and static JSON slices. A static Astro site, build-time OG cards,
 and a read-only MCP server consume the same release. There is no API key, no
 database, and no request-time server.
 
-**30-second tour:** pick a sector, compare foreign portfolio flows with domestic
-mutual-fund flows for the same month, then follow the mapped companies and HSN
-codes into customs trade. Every response carries its snapshot, license, and
-source URL.
+**30-second tour:** pick a sector, compare foreign portfolio flows with the shared
+market-wide domestic equity-MF series for the same month, then follow the mapped
+companies and HSN codes into customs trade. Every response carries its snapshot,
+license, and source URL.
 
 ## Divergence cards
 
-![Chemical sector divergence card](web/public/og/divergence/chemicals.png)
+![Sector divergence card with market-wide AMFI equity context](web/public/og/divergence/chemicals.png)
 
 <!-- Generated from contracts/fixtures by `just og`; CI regenerates before deployment. -->
 
-The card shows six months of FPI net flows against AMFI domestic net flows in
-INR crore. `absorption_ratio` says how many rupees of domestic inflow arrived for
-every rupee of FPI outflow, and the direction field tells you which side moved
-first.
+AMFI publishes one market-wide equity mutual-fund inflow series, not sector-level
+domestic flows. The lead total-market card compares total NSDL FPI equity net with
+AMFI market-wide equity-MF net inflow in INR crore, so `absorption_ratio` is exact
+there: how many rupees of market-wide domestic equity inflow arrived for every rupee
+of total FPI equity outflow. Sector cards use the same market-wide denominator as
+context and do not claim a sector absorption ratio.
 
 ## Live release
 
@@ -62,7 +64,7 @@ print(json.load(urllib.request.urlopen(url))["release_id"])
 API=https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/api/v1
 DATA=https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1
 curl -s "$DATA/releases/manifest.json" | jq -r '.release_id, .snapshot_date'
-curl -s "$API/divergence/chemicals.json" | jq '{headline, fpi_net_inr_cr, domestic_net_inr_cr}'
+curl -s "$API/divergence/total-market-equity.json" | jq '{headline, fpi_net_inr_cr, domestic_net_inr_cr, absorption_ratio}'
 ```
 
 ### MCP
@@ -85,10 +87,10 @@ surface and configuration.
 | `/v1/releases/manifest.json` | Canonical release manifest with checksums and coverage |
 | `/api/v1/releases/latest.json` | Consumer alias used by web and MCP |
 | `/api/v1/search-index.json` | Sectors, listed companies, and HSN codes |
-| `/api/v1/sectors/<slug>.json` | FPI and AMFI flows, metrics, top entities, divergence card |
+| `/api/v1/sectors/<slug>.json` | FPI flows, shared market-wide AMFI equity context, metrics, top entities, divergence card |
 | `/api/v1/entities/<ISIN>.json` | Registry identity, verified HSN exposures, trade telemetry |
 | `/api/v1/hsn/<code>.json` | Export/import values, quantities, unit prices, partner rows |
-| `/api/v1/divergence/<slug>.json` | FPI-versus-domestic card with monthly series |
+| `/api/v1/divergence/<slug>.json` | FPI-versus-market-wide-equity card with monthly series; exact absorption only on `total-market-equity` |
 | `/v1/fact_*/year=YYYY/data.parquet` | ZSTD-compressed facts sorted by `(period_date, primary_id)` |
 | `/v1/arthagraph-latest.sqlite` | Offline query copy |
 | `/v1/diffs/<YYYY-MM-DD>.ndjson` | Release-to-release changes |

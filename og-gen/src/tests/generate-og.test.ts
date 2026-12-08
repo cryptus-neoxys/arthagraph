@@ -114,14 +114,14 @@ test("two clean generations are byte-identical", async () => {
   }
 });
 
-test("nullable AMFI SIP falls back to equity net flow", () => {
+test("nullable AMFI SIP falls back to market-wide equity net flow", () => {
   const slice = readFixture<SectorSlice>("sectors/chemicals.json") as SectorSliceExtras;
   const withNullSip: SectorSliceExtras = {
     ...slice,
     metrics: { ...slice.metrics, amfi_sip_12m_inr_cr: null },
   };
   const card = buildSectorCard(withNullSip);
-  assert.equal(card.stats[0]?.label, "EQUITY NET 12M");
+  assert.equal(card.stats[0]?.label, "AMFI MKT-WIDE EQ 12M");
 
   const withSip: SectorSliceExtras = {
     ...slice,
@@ -158,10 +158,40 @@ test("world partner rows WL and ALL never become the top partner", () => {
   assert.ok(top.value.startsWith("US"), `expected a real partner, got ${top.value}`);
 });
 
-test("nullable absorption ratio is rendered as n/a", () => {
-  const card = buildDivergenceCard(
-    readFixture<DivergenceCardData>("divergence/pharmaceuticals.json"),
+test("sector divergence cards label market-wide AMFI equity and never claim absorption", () => {
+  const fixture = readFixture<DivergenceCardData>("divergence/pharmaceuticals.json");
+  const card = buildDivergenceCard(fixture);
+  const labels = card.stats.map((stat) => stat.label);
+  assert.ok(labels.includes("AMFI MKT-WIDE EQ"));
+  assert.ok(labels.includes("DOMESTIC SCOPE"));
+  assert.equal(labels.includes("ABSORPTION"), false);
+  assert.match(card.subtitle, /market-wide/i);
+  assert.match(card.warning ?? "", /MARKET-WIDE/);
+  assert.match(card.chart.series[1]?.label ?? "", /MKT-WIDE/);
+});
+
+test("the total-market divergence card shows exact absorption and a dynamic window", () => {
+  const fixture = readFixture<DivergenceCardData>("divergence/chemicals.json");
+  const market = buildDivergenceCard({
+    ...fixture,
+    sector_id: "sec:total-market-equity",
+    sector_name: "Total Market Equity",
+    slug: "total-market-equity",
+    headline: "Market-wide equity demand absorbed all FPI equity selling",
+    absorption_ratio: 3.5919,
+  });
+  assert.match(market.typeLabel, /TOTAL MARKET/);
+  assert.equal(market.warning, null);
+  assert.equal(market.permalink, "/#divergences");
+  const absorption = market.stats.find((stat) => stat.label === "ABSORPTION");
+  assert.equal(absorption?.value, "3.59×");
+  assert.match(market.subtitle, /Market-wide/);
+
+  const wider = buildDivergenceCard({ ...fixture, window_months: 9 });
+  assert.match(wider.heroLabel, /9M/);
+  assert.match(wider.delta?.text ?? "", /9M/);
+  assert.equal(
+    wider.stats.some((stat) => stat.label === "ABSORPTION"),
+    false,
   );
-  const absorption = card.stats.find((stat) => stat.label === "ABSORPTION");
-  assert.equal(absorption?.value, "n/a");
 });
