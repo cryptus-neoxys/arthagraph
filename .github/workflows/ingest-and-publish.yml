@@ -207,6 +207,7 @@ jobs:
           SNAPSHOT: ${{ steps.plan.outputs.snapshot }}
         run: |
           set -euo pipefail
+          mkdir -p dist-data
           uv run arthagraph build \
             --bronze-dir raw_cache/bronze \
             --registry-dir registry \
