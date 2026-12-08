@@ -73,6 +73,36 @@ class FakeFetch:
         return route(headers or {}, method) if callable(route) else route
 
 
+class _FakeResponse:
+    def __init__(self, result: Any) -> None:
+        self.status = result.status
+        # Real response headers expose one scalar value per item, not the
+        # normalized list-of-values shape HttpResult stores.
+        self.headers = {name: values[0] for name, values in result.headers.items()}
+        self._body = result.body
+
+    def read(self, _size: int = -1) -> bytes:
+        return self._body
+
+    def __enter__(self) -> _FakeResponse:
+        return self
+
+    def __exit__(self, *_exc: object) -> bool:
+        return False
+
+
+class FakeUrlopen:
+    """Capture the real ``urllib.request.Request`` objects ``http_request`` builds."""
+
+    def __init__(self, routes: dict[str, Any]) -> None:
+        self.routes = routes
+        self.requests: list[Any] = []
+
+    def __call__(self, request: Any, timeout: float) -> Any:
+        self.requests.append(request)
+        return _FakeResponse(self.routes[request.full_url])
+
+
 def default_routes(snapshot: str = "2026-11-30") -> dict[str, Any]:
     manifest = _manifest(snapshot)
     return {
@@ -82,7 +112,7 @@ def default_routes(snapshot: str = "2026-11-30") -> dict[str, Any]:
             b"<html></html>",
             {"content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'"},
         ),
-        f"{SITE}/api/v1/releases/latest.json": _result(
+        f"{R2}/api/v1/releases/latest.json": _result(
             200, json.dumps(manifest).encode(), {"content-type": "application/json"}
         ),
         f"{R2}/v1/releases/manifest.json": _result(
@@ -122,6 +152,31 @@ def test_all_six_invariants_pass() -> None:
     assert "R2 free-tier headroom" in names
 
 
+def test_every_outbound_request_uses_the_healthcheck_user_agent(monkeypatch: Any) -> None:
+    fake = FakeUrlopen(default_routes())
+    monkeypatch.setattr(healthcheck.urllib.request, "urlopen", fake)
+
+    checks = healthcheck.run_checks(
+        fetch=healthcheck.http_request,
+        site=SITE,
+        r2=R2,
+        today=TODAY,
+        size_bytes=lambda: 1024,
+    )
+
+    assert all(check.ok for check in checks), [check.detail for check in checks]
+    urls = [request.full_url for request in fake.requests]
+    assert f"{R2}/api/v1/releases/latest.json" in urls
+    assert f"{R2}/v1/releases/manifest.json" in urls
+    assert f"{SITE}/api/v1/releases/latest.json" not in urls
+    accepts = {request.full_url: request.get_header("Accept") for request in fake.requests}
+    assert accepts[f"{R2}/api/v1/releases/latest.json"] == "application/json"
+    assert accepts[f"{R2}/v1/releases/manifest.json"] == "application/json"
+    for request in fake.requests:
+        assert request.get_header("User-agent") == healthcheck.USER_AGENT
+        assert request.get_header("Accept") in {"*/*", "application/json"}
+
+
 def test_explore_must_emit_exactly_one_wasm_csp() -> None:
     routes = default_routes()
     routes[f"{SITE}/explore/"] = _result(
@@ -149,8 +204,8 @@ def test_explore_must_emit_exactly_one_wasm_csp() -> None:
 def test_manifest_freshness_boundary_is_the_platform_sla() -> None:
     fresh = (TODAY - timedelta(days=21)).isoformat()
     stale = (TODAY - timedelta(days=22)).isoformat()
-    assert healthcheck.check_manifests(FakeFetch(default_routes(fresh)), SITE, R2, TODAY)[0].ok
-    check, _ = healthcheck.check_manifests(FakeFetch(default_routes(stale)), SITE, R2, TODAY)
+    assert healthcheck.check_manifests(FakeFetch(default_routes(fresh)), R2, TODAY)[0].ok
+    check, _ = healthcheck.check_manifests(FakeFetch(default_routes(stale)), R2, TODAY)
     assert not check.ok
     assert "22 days old" in check.detail
 
@@ -158,12 +213,12 @@ def test_manifest_freshness_boundary_is_the_platform_sla() -> None:
 def test_manifest_must_be_valid_json_object() -> None:
     routes = default_routes()
     routes[f"{R2}/v1/releases/manifest.json"] = _result(200, b"not-json")
-    check, _ = healthcheck.check_manifests(FakeFetch(routes), SITE, R2, TODAY)
+    check, _ = healthcheck.check_manifests(FakeFetch(routes), R2, TODAY)
     assert not check.ok
     assert "not valid JSON" in check.detail
 
-    routes[f"{SITE}/api/v1/releases/latest.json"] = _result(404, b"{}")
-    check, _ = healthcheck.check_manifests(FakeFetch(routes), SITE, R2, TODAY)
+    routes[f"{R2}/api/v1/releases/latest.json"] = _result(404, b"{}")
+    check, _ = healthcheck.check_manifests(FakeFetch(routes), R2, TODAY)
     assert not check.ok
     assert "HTTP 404" in check.detail
 
@@ -178,10 +233,10 @@ def test_a_large_but_valid_manifest_is_accepted() -> None:
     routes[f"{R2}/v1/releases/manifest.json"] = _result(
         200, json.dumps(manifest).encode(), {"content-type": "application/json"}
     )
-    routes[f"{SITE}/api/v1/releases/latest.json"] = _result(
+    routes[f"{R2}/api/v1/releases/latest.json"] = _result(
         200, json.dumps(manifest).encode(), {"content-type": "application/json"}
     )
-    check, parsed = healthcheck.check_manifests(FakeFetch(routes), SITE, R2, TODAY)
+    check, parsed = healthcheck.check_manifests(FakeFetch(routes), R2, TODAY)
     assert check.ok
     assert parsed is not None and len(parsed["files"]) > 600
 

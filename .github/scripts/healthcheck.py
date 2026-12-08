@@ -36,6 +36,10 @@ TIMEOUT_SECONDS = 20
 # The release manifest grows with the registry; 64 KiB truncates real releases.
 MAX_BODY_BYTES = 4 * 1024 * 1024
 GIB = 1024**3
+# Cloudflare's edge rejects Python's default ``Python-urllib/*`` agent with
+# HTTP 403 (Error 1010), so every request carries an explicit identity.
+USER_AGENT = "ArthaGraph-Healthcheck/1.0 (+https://github.com/cryptus-neoxys/arthagraph)"
+DEFAULT_HEADERS = {"User-Agent": USER_AGENT, "Accept": "*/*"}
 
 
 class HealthcheckError(RuntimeError):
@@ -82,7 +86,7 @@ def http_request(
 ) -> HttpResult:
     """One bounded request. HTTP errors are returned, transport errors raise."""
     request = urllib.request.Request(  # noqa: S310 - https healthcheck URLs only
-        url, headers=dict(headers or {}), method=method
+        url, headers={**DEFAULT_HEADERS, **(headers or {})}, method=method
     )
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
@@ -168,16 +172,20 @@ def _check_single_manifest(
 
 def check_manifests(
     fetch: Fetch,
-    site: str,
     r2: str,
     today: date,
     sla_days: int = GUARDRAILS.freshness_sla_days,
 ) -> tuple[Check, dict[str, Any] | None]:
-    """Invariant 2: both manifest aliases are valid, fresh JSON."""
-    site_check, _ = _check_single_manifest(
+    """Invariant 2: both R2 manifest aliases are valid, fresh JSON.
+
+    ``ingest-and-publish.yml`` publishes ``latest.json`` and the canonical
+    manifest to R2; the site origin only gets a build-time copy, so the R2
+    pointers are the source of truth.
+    """
+    alias_check, _ = _check_single_manifest(
         fetch,
-        f"{site}{PATHS.api}/releases/latest.json",
-        "site release manifest",
+        f"{r2}{PATHS.api}/releases/latest.json",
+        "R2 release manifest alias",
         today,
         sla_days,
     )
@@ -188,10 +196,13 @@ def check_manifests(
         today,
         sla_days,
     )
-    if site_check.ok and r2_check.ok:
-        return _pass("release manifests fresh", f"{site_check.detail}; {r2_check.detail}"), manifest
+    if alias_check.ok and r2_check.ok:
+        return (
+            _pass("release manifests fresh", f"{alias_check.detail}; {r2_check.detail}"),
+            manifest,
+        )
     detail = "; ".join(
-        f"{check.name}: {check.detail}" for check in (site_check, r2_check) if not check.ok
+        f"{check.name}: {check.detail}" for check in (alias_check, r2_check) if not check.ok
     )
     return _fail("release manifests fresh", detail), manifest
 
@@ -335,7 +346,7 @@ def run_checks(
     sla_days: int = GUARDRAILS.freshness_sla_days,
     warn_gb: int = GUARDRAILS.r2_free_tier_warn_gb,
 ) -> list[Check]:
-    manifest_check, manifest = check_manifests(fetch, site, r2, today, sla_days)
+    manifest_check, manifest = check_manifests(fetch, r2, today, sla_days)
     return [
         check_pages(fetch, site),
         manifest_check,
