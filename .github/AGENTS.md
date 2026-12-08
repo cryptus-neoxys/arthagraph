@@ -10,6 +10,16 @@ CI, release automation, issue forms, and bots. `wt/ci-oss-gravity` owns this dir
 - `pr-registry-preview.yml`: on pull requests touching `registry/**`, runs the
   strict validator and upserts one markdown comment summarizing added, edited,
   and removed sectors, entities, HSN mappings, and concordance rows.
+- `deploy-web.yml`: path-filtered web deploy for `web/**`, `og-gen/**`,
+  `contracts/**`, `config/platform.json`, `wrangler.jsonc`, and
+  `.github/workflows/deploy-web.yml`. On `main` pushes and manual dispatch from
+  `main` it syncs the live `s3://<bucket>/api/v1` slices into `dist-data/api/v1`, refuses to
+  build when `releases/latest.json` is absent, generates OG cards, builds Astro,
+  runs the OG/header/asset gates, deploys with `wrangler deploy`, and smoke-tests
+  `/` and `/explore/`. Same-repo pull requests publish a Worker Preview with
+  `wrangler preview` and upsert one sticky comment; fork and Dependabot PRs skip
+  it. It never falls back to `contracts/fixtures`. Because it is path-filtered,
+  do not add it as a required status check without an always-running companion.
 - `ingest-and-publish.yml`: scheduled NSDL (2nd and 17th), AMFI (12th), and
   TradeStat (20th) ingest, plus `workflow_dispatch` and `repository_dispatch`.
   It restores the append-only raw archive from R2 before fetching, honours the
@@ -20,7 +30,9 @@ CI, release automation, issue forms, and bots. `wt/ci-oss-gravity` owns this dir
   Hugging Face, and publishes a GitHub Release with `RELEASE_NOTES.md`. The
   publish artifact upload enables `include-hidden-files` so
   `web/dist/.assetsignore` survives, and the publish job restores that file and
-  checks `web/dist/_headers` before Wrangler reads the assets directory.
+  checks `web/dist/_headers` before Wrangler reads the assets directory. The
+  `publish` job shares the `deploy-arthagraph-web` concurrency group with the
+  production run of `deploy-web.yml`.
 - `issue-to-pr.yml`: turns a `registry-mapping` Issue Form submission into a
   draft YAML pull request under `registry/hsn_to_entity/drafts/`. One global
   concurrency queue serializes mapping events, and the job stops with a polite
@@ -42,13 +54,24 @@ objects, WASM, and slices upload first; `/v1/releases/manifest.json` and
 Keep workflow names and job names stable. Other worktrees rely on them as branch
 protection checks.
 
+## Deployment ownership
+
+GitHub Actions is the only deployer for `arthagraph-web`. Keep Cloudflare Dashboard
+Git Builds (Workers Builds) disconnected. A dashboard build runs without
+`PUBLIC_DATA_DIR`, so `web/scripts/publish-data.mjs` falls back to
+`contracts/fixtures/api/v1` and replaces the live Worker with fixture-backed data.
+R2 keeps the live release, so the site and the published data disagree (split-brain).
+
 ## Permissions
 
 - Default to `permissions: contents: read`.
 - Grant write scopes per job, only when required. Never use `write-all`.
-- Deploy jobs use the protected `production` environment and the narrowest
-  Cloudflare token.
-- Do not expose repository secrets to forked pull requests.
+- Production deploy jobs use the `production` environment; add protection rules
+  there if production deploys need approval. PR previews use the `preview`
+  environment. Put a read-only R2 key and a preview-only Cloudflare token in
+  that environment so environment secrets override the repository's production
+  write credentials.
+- Do not expose repository secrets to forked or Dependabot pull requests.
 - Avoid `pull_request_target` with checkout of untrusted code. If it is
   unavoidable, use no secrets and no write token in that job.
 - The issue bot checks out the default branch, never the issue body, and writes
@@ -61,8 +84,9 @@ protection checks.
   version comment so Dependabot can move both.
 - Do not run `@main` or `@latest`.
 - Set `timeout-minutes` on every job.
-- Use `concurrency` to cancel superseded CI runs on branches, but never cancel a
-  deploy mid-flight. The registry bot uses one non-cancelling queue.
+- Use `concurrency` to cancel superseded CI runs and PR previews on branches.
+  Never cancel a production deploy or data publish mid-flight. The registry bot
+  uses one non-cancelling queue.
 - Cache `uv` and the pnpm store. Install with `uv sync --frozen` and
   `pnpm install --frozen-lockfile`.
 
@@ -75,13 +99,17 @@ Secrets come from GitHub Secrets or OIDC. Never inline them in YAML.
 - `HF_TOKEN` for the Hugging Face dataset mirror.
 - `GITHUB_TOKEN` for the drift issue and release.
 
+Repository variables: `R2_BUCKET_NAME`, `R2_PUBLIC_URL`, `PUBLIC_SITE_URL`, and
+`CF_WORKER_NAME`. `deploy-web.yml` fails hydration when `R2_BUCKET_NAME` is unset.
+
 Never echo secrets or pass them through `set -x`. Mask derived values with
 `::add-mask::` before use. Run gitleaks on the working tree. Do not upload raw
 environment dumps as artifacts.
 
 ## Data and Network
 
-- CI builds from `contracts/fixtures/` and must pass offline.
+- `ci.yml` builds from `contracts/fixtures/` and must pass offline.
+- `deploy-web.yml` hydrates compiled slices from R2 and never contacts an upstream portal.
 - No Postgres, MySQL, Redis, or hosted DuckDB service containers.
 - No live portal fetches on push or pull request.
 - `probe.yml` is `workflow_dispatch` only and makes one polite request per portal.
