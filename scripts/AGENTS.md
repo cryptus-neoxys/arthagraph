@@ -38,7 +38,9 @@ Bootstrap files are Step 0-owned and shared by every worktree. `wt/registry-rose
   source fetches in parallel. `--dry-run` makes no network calls and writes
   nothing. `--sync-r2` uploads each selected source to
   `s3://$R2_BUCKET_NAME/raw/<source>` with the R2 checksum environment and never
-  passes `--delete`; raw history stays append-only. Unit tests in
+  passes `--delete`; raw history stays append-only. TradeStat syncs after every
+  completed month, not just at the end of the multi-month loop, so a later
+  failure never strands finished months locally. Unit tests in
   `tests/test_backfill_raw.py` are offline.
 - `verify_og_coverage.py` checks every emitted `og:image` against `web/dist/og/`.
 - `validate_registry.py --strict` is the gate. It rejects `ai_draft_needs_human_review` and malformed ISIN, HSN, sector, or evidence fields.

@@ -29,18 +29,38 @@ def form_page(token: str) -> str:
     )
 
 
+def page_with_token(html: str, token: str) -> str:
+    """Embed a CSRF token in a saved report page, like the live portal does."""
+    return html.replace(
+        "</body>",
+        f'<input type="hidden" name="_token" value="{token}"></body>',
+        1,
+    )
+
+
 class FakePortal:
-    """Deterministic in-memory stand-in for the MEIDB portal."""
+    """Deterministic in-memory stand-in for the MEIDB portal.
+
+    The live portal regenerates the Laravel session after every POST and
+    embeds the next token in the response. The fake does the same so tests
+    exercise first-try reuse rather than a rejected-token retry.
+    """
 
     def __init__(self) -> None:
         self.get_tokens: list[str] = []
         self.post_tokens: list[str] = []
+        self.issued_tokens: list[str] = []
         self.calls: list[tuple[str, str]] = []
+
+    def _mint_token(self) -> str:
+        token = f"csrf-token-{len(self.issued_tokens) + 1}"
+        self.issued_tokens.append(token)
+        return token
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append((request.method, str(request.url)))
         if request.method == "GET":
-            token = f"csrf-token-{len(self.get_tokens) + 1}"
+            token = self._mint_token()
             self.get_tokens.append(token)
             return httpx.Response(
                 200,
@@ -56,7 +76,10 @@ class FakePortal:
         if "all_countries" in url:
             return httpx.Response(
                 200,
-                text=read_fixture("meidb_export_2026-03-01_value_usd_mn_partner_29420090.html"),
+                text=page_with_token(
+                    read_fixture("meidb_export_2026-03-01_value_usd_mn_partner_29420090.html"),
+                    self._mint_token(),
+                ),
                 headers={"content-type": "text/html; charset=utf-8"},
             )
 
@@ -68,7 +91,7 @@ class FakePortal:
         name = f"meidb_{flow}_2026-{month:02d}-01_{slug}_world.html"
         return httpx.Response(
             200,
-            text=read_fixture(name),
+            text=page_with_token(read_fixture(name), self._mint_token()),
             headers={"content-type": "text/html; charset=utf-8"},
         )
 
