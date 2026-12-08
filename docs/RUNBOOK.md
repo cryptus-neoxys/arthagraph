@@ -32,15 +32,18 @@ build without touching R2, the Worker, Hugging Face, or GitHub Releases. Inspect
 
 ### `upstream-drift`
 
-`check_drift.py` opens or updates one issue with this label and stops the ingest before
-publication. The release is not live.
+`check_drift.py` blocks the ingest before publication only when a structural check or a gate
+issue has `severity: "fail"`. Non-blocking warnings such as `NSDL_TOTAL_ROUNDING` are printed
+and written to the run summary; they stay visible but do not stop publication. A blocking
+report opens or updates one issue with this label. The issue closes automatically with a
+recovery comment on the next run with zero blocking findings.
 
 1. Open `dist-data/v1/releases/drift_report.json` from the failed run artifact.
 2. Identify whether the change is a taxonomy revision, a unit change, a partner code change, or a
    reconciliation delta above 0.05 percent.
 3. For a mapping problem, fix `registry/` through a reviewed pull request. For a genuine upstream
    revision, update the adapter with a test and note the effective month.
-4. Rerun the ingest. Close the issue once the drift report is clean.
+4. Rerun the ingest. The issue closes automatically once the drift report has no blocking failures.
 
 ### `prod-incident`
 

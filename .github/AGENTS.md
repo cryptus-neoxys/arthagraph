@@ -23,9 +23,12 @@ CI, release automation, issue forms, and bots. `wt/ci-oss-gravity` owns this dir
 - `ingest-and-publish.yml`: scheduled NSDL (2nd and 17th), AMFI (12th), and
   TradeStat (20th) ingest, plus `workflow_dispatch` and `repository_dispatch`.
   It restores the append-only raw archive from R2 before fetching, honours the
-  planned source subset, runs `arthagraph build`, blocks on `drift_report.json`
-  before production, generates OG cards and the Astro build, syncs slices and
-  Parquet/SQLite/diffs to R2, publishes newly fetched raw artifacts back to R2
+  planned source subset, runs `arthagraph build`, evaluates `drift_report.json`
+  even after a failed build and blocks production only when a structural check
+  or gate issue fails (warn-only rounding notes are logged and never block),
+  generates OG cards and the Astro build, uploads `duckdb-mvp.wasm` with an
+  explicit `aws s3 cp` so immutable headers are always refreshed, syncs slices
+  and Parquet/SQLite/diffs to R2, publishes newly fetched raw artifacts back to R2
   without deleting history, deploys Workers Static Assets, mirrors Parquet to
   Hugging Face, and publishes a GitHub Release with `RELEASE_NOTES.md`. The
   publish artifact upload enables `include-hidden-files` so
@@ -130,8 +133,11 @@ environment dumps as artifacts.
 ## Helper scripts
 
 - `.github/scripts/registry_preview.py`: deterministic PR comment renderer.
-- `.github/scripts/check_drift.py`: opens or updates the `upstream-drift` issue and fails
-  the ingest job before publication.
+- `.github/scripts/check_drift.py`: fails the ingest job before publication only on
+  structural `checks.*.status == "fail"` or gate issues with `severity: "fail"`.
+  Non-blocking `severity: "warn"` issues such as `NSDL_TOTAL_ROUNDING` are printed
+  and written to `$GITHUB_STEP_SUMMARY`. A clean run closes any open marker issue
+  with a recovery comment. Tests live in `tests/test_check_drift.py`.
 - `.github/scripts/release_notes.py`: deterministic fallback `RELEASE_NOTES.md` from the
   manifest. The ingest workflow prefers `og-gen generate:notes`, which adds the
   ranked outliers on top of checksums and reconciliation.

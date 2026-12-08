@@ -11,6 +11,7 @@ Examples::
     uv run python scripts/backfill_raw.py --dry-run --months 14
     uv run python scripts/backfill_raw.py --sources nsdl_fpi,amfi_monthly --months 6
     uv run python scripts/backfill_raw.py --months 14 --sync-r2
+    uv run python scripts/backfill_raw.py --months-list 2025-09,2026-03,2026-04 --sync-r2
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import argparse
 import calendar
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -56,6 +58,7 @@ CHECKSUM_ENV = {
     "AWS_REQUEST_CHECKSUM_CALCULATION": "when_required",
     "AWS_RESPONSE_CHECKSUM_VALIDATION": "when_required",
 }
+_MONTH_TOKEN_RE = re.compile(r"([0-9]{4})-([0-9]{2})")
 
 
 class BackfillError(RuntimeError):
@@ -69,9 +72,12 @@ class BackfillWindow:
     start_month: date
     end_month: date
     today: date
+    selected_months: tuple[date, ...] | None = None
 
     @property
     def months(self) -> tuple[date, ...]:
+        if self.selected_months is not None:
+            return self.selected_months
         return _month_sequence(self.start_month, self.end_month)
 
     @property
@@ -80,6 +86,8 @@ class BackfillWindow:
 
     @property
     def nsdl_end(self) -> date:
+        if self.selected_months is not None:
+            return min(self.today, _last_day(self.end_month))
         return self.today
 
 
@@ -102,6 +110,37 @@ def compute_window(months: int, *, today: date | None = None) -> BackfillWindow:
     )
 
 
+def compute_months_window(months: Sequence[date], *, today: date | None = None) -> BackfillWindow:
+    """Return a window over an explicit, possibly non-contiguous month list."""
+    selected = tuple(sorted({date(month.year, month.month, 1) for month in months}))
+    if not selected:
+        raise ValueError("months must not be empty")
+    current = today or datetime.now(UTC).date()
+    return BackfillWindow(
+        start_month=selected[0],
+        end_month=selected[-1],
+        today=current,
+        selected_months=selected,
+    )
+
+
+def parse_months_list(value: str) -> tuple[date, ...]:
+    """Parse ``--months-list`` into sorted, de-duplicated first-of-month dates."""
+    tokens = [part.strip() for part in value.split(",") if part.strip()]
+    if not tokens:
+        raise ValueError("months-list must not be empty")
+    months: set[date] = set()
+    for token in tokens:
+        match = _MONTH_TOKEN_RE.fullmatch(token)
+        if match is None:
+            raise ValueError(f"invalid month {token!r}; expected YYYY-MM")
+        year, month = int(match.group(1)), int(match.group(2))
+        if year < 1 or not 1 <= month <= 12:
+            raise ValueError(f"invalid month {token!r}; expected YYYY-MM")
+        months.add(date(year, month, 1))
+    return tuple(sorted(months))
+
+
 def parse_sources(value: str) -> tuple[str, ...]:
     """Parse ``--sources`` and return a stable, de-duplicated source tuple."""
     requested = [part.strip() for part in value.split(",") if part.strip()]
@@ -122,7 +161,11 @@ def plan_counts(window: BackfillWindow, sources: Sequence[str]) -> dict[str, int
     counts: dict[str, int] = {}
     if "nsdl_fpi" in sources:
         current_month = date(window.today.year, window.today.month, 1)
-        counts["nsdl_fpi"] = len(_month_sequence(window.start_month, current_month)) * 2
+        if window.selected_months is not None:
+            published = sum(1 for month in window.months if month <= current_month)
+            counts["nsdl_fpi"] = published * 2
+        else:
+            counts["nsdl_fpi"] = len(_month_sequence(window.start_month, current_month)) * 2
     if "amfi_monthly" in sources:
         counts["amfi_monthly"] = len(window.months)
     if "tradestat_meidb" in sources:
@@ -138,12 +181,19 @@ def print_plan(
 ) -> None:
     """Print the human-readable dry-run plan."""
     counts = plan_counts(window, sources)
-    print(
-        "Backfill window: "
-        f"{window.start_month.isoformat()} .. {window.monthly_end.isoformat()} "
-        f"({len(window.months)} complete month(s)); "
-        f"NSDL through {window.nsdl_end.isoformat()}"
-    )
+    if window.selected_months is not None:
+        selected = ", ".join(month.strftime("%Y-%m") for month in window.months)
+        print(
+            f"Backfill months: {selected} ({len(window.months)} selected month(s)); "
+            f"NSDL through {window.nsdl_end.isoformat()}"
+        )
+    else:
+        print(
+            "Backfill window: "
+            f"{window.start_month.isoformat()} .. {window.monthly_end.isoformat()} "
+            f"({len(window.months)} complete month(s)); "
+            f"NSDL through {window.nsdl_end.isoformat()}"
+        )
     for source in SOURCE_NAMES:
         if source not in counts:
             continue
@@ -174,14 +224,20 @@ def backfill_nsdl(
     active = adapter or NsdlFpiAdapter()
     try:
         links = active.discover()
-        selected = sorted(
-            (
+        if window.selected_months is not None:
+            wanted = set(window.months)
+            candidates = (
+                link
+                for link in links.values()
+                if date(link.period_end.year, link.period_end.month, 1) in wanted
+            )
+        else:
+            candidates = (
                 link
                 for link in links.values()
                 if window.start_month <= link.period_end <= window.nsdl_end
-            ),
-            key=lambda link: link.period_end,
-        )
+            )
+        selected = sorted(candidates, key=lambda link: link.period_end)
         downloaded = 0
         for link in selected:
             if nsdl_raw_path(link, out_dir).is_file():
@@ -200,6 +256,7 @@ def backfill_amfi(
     *,
     client: Any | None = None,
     links: Sequence[Any] | None = None,
+    on_month_complete: Callable[[], object] | None = None,
 ) -> int:
     """Download missing monthly AMFI workbooks, preferring revised copies."""
     owns_client = client is None
@@ -208,6 +265,21 @@ def backfill_amfi(
         if links is None:
             response = fetch_index_response(client=active)
             links = discover_workbooks(response.text)
+        if window.selected_months is not None:
+            selected_results: list[Any] = []
+            for month in window.months:
+                selected_results.extend(
+                    download_month_range(
+                        links,
+                        month,
+                        _last_day(month),
+                        out_dir,
+                        client=active,
+                    )
+                )
+                if on_month_complete is not None:
+                    on_month_complete()
+            return len(selected_results)
         results = download_month_range(
             links,
             window.start_month,
@@ -215,6 +287,8 @@ def backfill_amfi(
             out_dir,
             client=active,
         )
+        if on_month_complete is not None:
+            on_month_complete()
         return len(results)
     finally:
         if owns_client:
@@ -348,7 +422,13 @@ def run_backfill(
         if source == "nsdl_fpi":
             results[source] = backfill_nsdl(window, out_dir)
         elif source == "amfi_monthly":
-            results[source] = backfill_amfi(window, out_dir)
+            results[source] = backfill_amfi(
+                window,
+                out_dir,
+                on_month_complete=(
+                    partial(sync_raw_to_r2, (source,), raw_dir) if sync_r2 else None
+                ),
+            )
         else:
             results[source] = backfill_tradestat(
                 window,
@@ -358,6 +438,10 @@ def run_backfill(
                     partial(sync_raw_to_r2, (source,), raw_dir) if sync_r2 else None
                 ),
             )
+        if sync_r2 and source != "tradestat_meidb":
+            # NSDL has no month boundary and AMFI may finish before a later
+            # source fails; upload each completed source immediately.
+            sync_raw_to_r2((source,), raw_dir)
 
     if sync_r2:
         # Idempotent final sweep for sources without a per-month boundary and
@@ -377,8 +461,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--months",
         type=int,
-        default=DEFAULT_MONTHS,
+        default=None,
         help=f"number of complete calendar months to backfill (default: {DEFAULT_MONTHS})",
+    )
+    parser.add_argument(
+        "--months-list",
+        default=None,
+        help=(
+            "comma-separated completed YYYY-MM months to fetch, e.g. "
+            "2025-09,2026-03,2026-04 (overrides --months)"
+        ),
     )
     parser.add_argument(
         "--raw-dir",
@@ -406,7 +498,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         sources = parse_sources(args.sources)
-        window = compute_window(args.months)
+        if args.months_list is not None:
+            window = compute_months_window(parse_months_list(args.months_list))
+        else:
+            window = compute_window(DEFAULT_MONTHS if args.months is None else args.months)
         results = run_backfill(
             window,
             sources,
