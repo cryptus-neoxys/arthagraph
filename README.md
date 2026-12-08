@@ -1,5 +1,26 @@
 # ArthaGraph
 
+**Live Terminal:** https://arthagraph-web.sharma-dev4242.workers.dev  
+**Browser SQL Workbench (DuckDB-WASM):** https://arthagraph-web.sharma-dev4242.workers.dev/explore/  
+**MCP Server (Claude Desktop / Cursor / OpenCode):** `npx -y @arthagraph/mcp`  
+**Parquet Mirror:** https://huggingface.co/datasets/cryptus-neoxys/arthagraph-india
+
+![ArthaGraph Total Market Equity Divergence](https://arthagraph-web.sharma-dev4242.workers.dev/og/divergence/total-market-equity.png)
+
+### Query Live Indian Telemetry in 3 Lines (Zero Signup, Zero API Key)
+
+```sql
+-- Run directly in DuckDB CLI against public Cloudflare R2 Parquet (HTTP Range reads):
+SELECT
+  date_trunc('month', period_end_date)::DATE AS month,
+  source_id,
+  round(sum(net_flow_inr_cr), 2) AS equity_net_inr_cr
+FROM read_parquet('[https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1/fact_institutional_flows/year=*/data.parquet](https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev/v1/fact_institutional_flows/year=*/data.parquet)')
+WHERE instrument_class = 'equity'
+GROUP BY 1, 2
+ORDER BY 1 DESC, 2;
+```
+
 Open telemetry for Indian capital flows and real trade. ArthaGraph compiles
 official NSDL FPI, AMFI monthly, and MoCI TradeStat releases into deterministic
 Parquet Gold and static JSON slices. A static Astro site, build-time OG cards,
@@ -82,30 +103,30 @@ surface and configuration.
 
 ## What is inside
 
-| Artifact | Contents |
-| --- | --- |
-| `/v1/releases/manifest.json` | Canonical release manifest with checksums and coverage |
-| `/api/v1/releases/latest.json` | Consumer alias used by web and MCP |
-| `/api/v1/search-index.json` | Sectors, listed companies, and HSN codes |
-| `/api/v1/sectors/<slug>.json` | FPI flows, shared market-wide AMFI equity context, metrics, top entities, divergence card |
-| `/api/v1/entities/<ISIN>.json` | Registry identity, verified HSN exposures, trade telemetry |
-| `/api/v1/hsn/<code>.json` | Export/import values, quantities, unit prices, partner rows |
-| `/api/v1/divergence/<slug>.json` | FPI-versus-market-wide-equity card with monthly series; exact absorption only on `total-market-equity` |
-| `/v1/fact_*/year=YYYY/data.parquet` | ZSTD-compressed facts sorted by `(period_date, primary_id)` |
-| `/v1/arthagraph-latest.sqlite` | Offline query copy |
-| `/v1/diffs/<YYYY-MM-DD>.ndjson` | Release-to-release changes |
+| Artifact                            | Contents                                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `/v1/releases/manifest.json`        | Canonical release manifest with checksums and coverage                                                 |
+| `/api/v1/releases/latest.json`      | Consumer alias used by web and MCP                                                                     |
+| `/api/v1/search-index.json`         | Sectors, listed companies, and HSN codes                                                               |
+| `/api/v1/sectors/<slug>.json`       | FPI flows, shared market-wide AMFI equity context, metrics, top entities, divergence card              |
+| `/api/v1/entities/<ISIN>.json`      | Registry identity, verified HSN exposures, trade telemetry                                             |
+| `/api/v1/hsn/<code>.json`           | Export/import values, quantities, unit prices, partner rows                                            |
+| `/api/v1/divergence/<slug>.json`    | FPI-versus-market-wide-equity card with monthly series; exact absorption only on `total-market-equity` |
+| `/v1/fact_*/year=YYYY/data.parquet` | ZSTD-compressed facts sorted by `(period_date, primary_id)`                                            |
+| `/v1/arthagraph-latest.sqlite`      | Offline query copy                                                                                     |
+| `/v1/diffs/<YYYY-MM-DD>.ndjson`     | Release-to-release changes                                                                             |
 
 Facts contain no wall-clock timestamps or random identifiers. Identical inputs
 produce identical bytes and identical SHA-256 hashes.
 
 ## Licenses
 
-| Layer | License | Applies to |
-| --- | --- | --- |
-| Code | `Apache-2.0` | Adapters, pipeline, web, OG generator, MCP server |
-| Registry | `ODbL-1.0` | Human-verified sector, entity, and HSN mappings |
-| TradeStat data | `GODL-India` | MoCI export/import facts and partner rows |
-| NSDL and AMFI data | `Upstream-Attributed-NonCommercial-Research` | FPI flows, AUC, AMFI flows, and AUM |
+| Layer              | License                                      | Applies to                                        |
+| ------------------ | -------------------------------------------- | ------------------------------------------------- |
+| Code               | `Apache-2.0`                                 | Adapters, pipeline, web, OG generator, MCP server |
+| Registry           | `ODbL-1.0`                                   | Human-verified sector, entity, and HSN mappings   |
+| TradeStat data     | `GODL-India`                                 | MoCI export/import facts and partner rows         |
+| NSDL and AMFI data | `Upstream-Attributed-NonCommercial-Research` | FPI flows, AUC, AMFI flows, and AUM               |
 
 TradeStat and NSDL/AMFI releases remain subject to their upstream terms. Keep
 the source URL and license tag with any redistribution.
