@@ -18,10 +18,14 @@ calendar month so `published_grand_totals` never collide across periods.
 ## Fetch contract
 
 `fetch.py` uses one `httpx.Client` per run so Laravel session cookies survive.
-The CSRF token is fetched once and reused across POSTs; it is refreshed only
-when the portal returns a marked 403/419 or a token-mismatch page. An unmarked
-403, a body-level geo-block page, and a 200 page without the `Data available`
-stamp raise `PortalAccessBlockedError` instead of being checkpointed as data.
+The portal rotates the CSRF token when it regenerates the session after a POST,
+so the adapter adopts the fresh `_token` embedded in each response instead of
+replaying a stale one. When a response carries no token the cache is cleared and
+the next POST is preceded by a token GET, which avoids a doomed POST either way.
+A marked 403/419 or token-mismatch page still refreshes the token and retries.
+An unmarked 403, a body-level geo-block page, and a 200 page without the
+`Data available` stamp raise `PortalAccessBlockedError` instead of being
+checkpointed as data.
 Requests use the module-level `FETCH_TIMEOUT` (15s connect/write/pool, 45s read),
 wait at least four seconds plus jitter, retry at most twice on transport,
 408/425/429, or 5xx failures, and never run in parallel. Every finished task

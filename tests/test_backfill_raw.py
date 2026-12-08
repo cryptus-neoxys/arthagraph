@@ -109,6 +109,19 @@ class FakeTradeStatAdapter:
         return (object(),)
 
 
+class FailingTradeStatAdapter:
+    def __init__(self, fail_on_call: int) -> None:
+        self.fail_on_call = fail_on_call
+        self.calls = 0
+
+    def fetch_many(self, period: Any, out_dir: Path) -> tuple[Any, ...]:
+        self.calls += 1
+        if self.calls == self.fail_on_call:
+            raise RuntimeError("portal exploded")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return (object(),)
+
+
 def test_tradestat_backfill_prints_month_progress(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -130,6 +143,86 @@ def test_tradestat_backfill_prints_month_progress(
     stderr = capsys.readouterr().err
     assert "[month 1/2] 2026-10" in stderr
     assert "[month 2/2] 2026-11" in stderr
+
+
+def test_tradestat_backfill_runs_month_hook_after_each_completed_month(tmp_path: Path) -> None:
+    adapter = FakeTradeStatAdapter()
+    window = backfill.compute_window(2, today=date(2026, 12, 8))
+    synced: list[int] = []
+
+    completed = backfill.backfill_tradestat(
+        window,
+        tmp_path,
+        hsn_codes=(),
+        adapter=adapter,
+        on_month_complete=lambda: synced.append(len(adapter.calls)),
+    )
+
+    assert completed == 2
+    assert synced == [1, 2]
+
+
+def test_tradestat_backfill_hook_runs_before_a_later_month_fails(tmp_path: Path) -> None:
+    adapter = FailingTradeStatAdapter(fail_on_call=2)
+    window = backfill.compute_window(2, today=date(2026, 12, 8))
+    synced: list[int] = []
+
+    with pytest.raises(RuntimeError, match="portal exploded"):
+        backfill.backfill_tradestat(
+            window,
+            tmp_path,
+            hsn_codes=(),
+            adapter=adapter,
+            on_month_complete=lambda: synced.append(adapter.calls),
+        )
+
+    assert synced == [1]
+
+
+def test_run_backfill_syncs_r2_after_each_tradestat_month(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fetched: list[date] = []
+
+    class FakeAdapter:
+        def __init__(self, config: Any) -> None:
+            self.config = config
+
+        def fetch_many(self, period: Any, out_dir: Path) -> tuple[Any, ...]:
+            fetched.append(period.start)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            name = f"meidb_{period.start.isoformat()}_{period.end.isoformat()}.json"
+            (out_dir / name).write_text("{}", encoding="utf-8")
+            return (object(),)
+
+    syncs: list[set[str]] = []
+
+    def fake_sync(sources: Any, raw_dir: Path, **kwargs: Any) -> tuple[tuple[str, ...], ...]:
+        assert tuple(sources) == ("tradestat_meidb",)
+        source_dir = Path(raw_dir) / "tradestat_meidb"
+        syncs.append({path.name for path in source_dir.glob("meidb_*.json")})
+        return ()
+
+    monkeypatch.setattr(backfill, "TradeStatMeidbAdapter", FakeAdapter)
+    monkeypatch.setattr(backfill, "latest_published_month", lambda: date(2026, 11, 1))
+    monkeypatch.setattr(backfill, "load_registry_hsn_codes", lambda *args, **kwargs: ())
+    monkeypatch.setattr(backfill, "sync_raw_to_r2", fake_sync)
+
+    window = backfill.compute_window(2, today=date(2026, 12, 8))
+    results = backfill.run_backfill(
+        window,
+        ("tradestat_meidb",),
+        raw_dir=tmp_path / "raw_cache",
+        sync_r2=True,
+    )
+
+    assert results == {"tradestat_meidb": 2}
+    assert fetched == [date(2026, 10, 1), date(2026, 11, 1)]
+    assert syncs[0] == {"meidb_2026-10-01_2026-10-31.json"}
+    assert syncs[1] == {
+        "meidb_2026-10-01_2026-10-31.json",
+        "meidb_2026-11-01_2026-11-30.json",
+    }
 
 
 def test_dry_run_writes_nothing_and_reports_plan(

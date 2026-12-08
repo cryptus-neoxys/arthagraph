@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, date, datetime
 from pathlib import Path
+from urllib.parse import parse_qs
 
 import httpx
 import pytest
@@ -25,7 +26,7 @@ from adapters.tradestat_meidb.fetch import (
 )
 from adapters.tradestat_meidb.parse import parse_artifact
 
-from .conftest import FakePortal, form_page, make_client, read_fixture
+from .conftest import FakePortal, form_page, make_client, page_with_token, read_fixture
 
 MARCH = FetchPeriod(start=date(2026, 3, 1), end=date(2026, 3, 31), cadence=Cadence.MONTHLY)
 FIXED_NOW = datetime(2026, 12, 1, 0, 0, tzinfo=UTC)
@@ -171,7 +172,7 @@ def test_fetch_writes_manifest_and_parse_roundtrip(
     assert result.published_grand_totals["export:all:value_usd_mn"] == 200.0
 
 
-def test_csrf_token_is_reused_across_posts(
+def test_csrf_token_is_adopted_from_each_post_response(
     tmp_path: Path, fake_portal: FakePortal, recording_sleep
 ) -> None:
     adapter = TradeStatMeidbAdapter(
@@ -184,8 +185,162 @@ def test_csrf_token_is_reused_across_posts(
     adapter.fetch(MARCH, tmp_path)
 
     assert len(fake_portal.get_tokens) == 1
+    assert fake_portal.post_tokens == fake_portal.issued_tokens[:3]
     assert len(fake_portal.post_tokens) == 3
-    assert fake_portal.post_tokens == [fake_portal.get_tokens[0]] * 3
+    assert len(recording_sleep.calls) == 4  # one token GET and three first-try POSTs
+
+
+def test_next_post_uses_the_fresh_token_from_the_previous_response(
+    tmp_path: Path, fake_portal: FakePortal, recording_sleep
+) -> None:
+    expected: dict[str, str | None] = {"token": None}
+    rejected: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            response = fake_portal(request)
+            expected["token"] = fake_portal.get_tokens[-1]
+            return response
+        form = {key: values[0] for key, values in parse_qs(request.content.decode()).items()}
+        if form["_token"] != expected["token"]:
+            rejected.append(form["_token"])
+            return httpx.Response(
+                419,
+                text="CSRF token mismatch",
+                headers={"content-type": "text/html; charset=utf-8"},
+            )
+        response = fake_portal(request)
+        expected["token"] = fake_portal.issued_tokens[-1]
+        return response
+
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(),
+        client=make_client(handler),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=ignore_progress,
+    )
+
+    artifact = adapter.fetch(MARCH, tmp_path)
+
+    assert rejected == []
+    assert len(fake_portal.get_tokens) == 1
+    assert len(fake_portal.post_tokens) == 3
+    assert len(recording_sleep.calls) == 4  # no rejected-POST backoff sleeps
+    assert parse_artifact(artifact.path, "prov:tradestat_live:2026-03").rows
+
+
+def test_post_response_without_token_refreshes_before_the_next_post(
+    tmp_path: Path, recording_sleep
+) -> None:
+    get_tokens: list[str] = []
+    rejected: list[str] = []
+    requests: list[tuple[str, str | None]] = []
+    active: dict[str, str | None] = {"token": None}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            token = f"csrf-token-{len(get_tokens) + 1}"
+            get_tokens.append(token)
+            active["token"] = token
+            requests.append(("GET", token))
+            return httpx.Response(
+                200,
+                text=form_page(token),
+                headers={"content-type": "text/html; charset=utf-8"},
+            )
+        form = {key: values[0] for key, values in parse_qs(request.content.decode()).items()}
+        requests.append(("POST", form["_token"]))
+        if form["_token"] != active["token"]:
+            rejected.append(form["_token"])
+            return httpx.Response(
+                419,
+                text="CSRF token mismatch",
+                headers={"content-type": "text/html; charset=utf-8"},
+            )
+        # The token is single-use and the report page carries no replacement.
+        active["token"] = None
+        return httpx.Response(
+            200,
+            text=read_fixture("meidb_export_2026-03-01_value_usd_mn_world.html"),
+            headers={"content-type": "text/html; charset=utf-8"},
+        )
+
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(polite_delay_seconds=0.0),
+        client=make_client(handler),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=ignore_progress,
+    )
+
+    adapter.fetch(MARCH, tmp_path)
+
+    assert rejected == []
+    assert requests == [
+        ("GET", get_tokens[0]),
+        ("POST", get_tokens[0]),
+        ("GET", get_tokens[1]),
+        ("POST", get_tokens[1]),
+        ("GET", get_tokens[2]),
+        ("POST", get_tokens[2]),
+    ]
+
+
+def test_stale_response_token_falls_back_to_get_before_following_posts(
+    tmp_path: Path, recording_sleep
+) -> None:
+    get_tokens: list[str] = []
+    rejected: list[str] = []
+    requests: list[str] = []
+    active: dict[str, str | None] = {"token": None}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            token = f"csrf-token-{len(get_tokens) + 1}"
+            get_tokens.append(token)
+            active["token"] = token
+            requests.append("GET")
+            return httpx.Response(
+                200,
+                text=form_page(token),
+                headers={"content-type": "text/html; charset=utf-8"},
+            )
+        form = {key: values[0] for key, values in parse_qs(request.content.decode()).items()}
+        requests.append("POST")
+        if form["_token"] != active["token"]:
+            rejected.append(form["_token"])
+            return httpx.Response(
+                419,
+                text="CSRF token mismatch",
+                headers={"content-type": "text/html; charset=utf-8"},
+            )
+        # The rendered response token was minted before the session rotated, so
+        # only a fresh GET token will work for the next POST.
+        active["token"] = None
+        return httpx.Response(
+            200,
+            text=page_with_token(
+                read_fixture("meidb_export_2026-03-01_value_usd_mn_world.html"),
+                f"stale-token-{len(rejected) + 1}",
+            ),
+            headers={"content-type": "text/html; charset=utf-8"},
+        )
+
+    adapter = TradeStatMeidbAdapter(
+        fetch_config(),
+        client=make_client(handler),
+        sleep=recording_sleep,
+        now=lambda: FIXED_NOW,
+        progress=ignore_progress,
+    )
+
+    adapter.fetch(MARCH, tmp_path)
+
+    # One rejected POST teaches the adapter; the remaining pages GET first.
+    assert requests == ["GET", "POST", "POST", "GET", "POST", "GET", "POST"]
+    assert rejected == ["stale-token-1"]
+    assert len(recording_sleep.calls) == 8
 
 
 def test_polite_delay_and_jitter_are_enforced(

@@ -24,6 +24,7 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -227,6 +228,7 @@ def backfill_tradestat(
     registry_dir: Path = DEFAULT_REGISTRY_DIR,
     hsn_codes: Sequence[str] | None = None,
     adapter: TradeStatMeidbAdapter | Any | None = None,
+    on_month_complete: Callable[[], object] | None = None,
 ) -> int:
     """Fetch world and registry-mapped partner pages one month at a time.
 
@@ -234,6 +236,10 @@ def backfill_tradestat(
     so a rerun skips every page whose bytes still match and resumes at the first
     missing page. Calling it per month lets this CLI print ``[month i/M]`` while
     preserving that checkpoint.
+
+    ``on_month_complete`` runs after each monthly manifest is on disk, so
+    ``--sync-r2`` can upload every completed month before the next one starts.
+    A later failure therefore never strands finished months in the local cache.
     """
     codes = tuple(hsn_codes) if hsn_codes is not None else load_registry_hsn_codes(registry_dir)
     months = list(window.months)
@@ -261,6 +267,8 @@ def backfill_tradestat(
             out_dir,
         )
         completed += len(artifacts)
+        if on_month_complete is not None:
+            on_month_complete()
     return completed
 
 
@@ -346,9 +354,14 @@ def run_backfill(
                 window,
                 out_dir,
                 registry_dir=registry_dir,
+                on_month_complete=(
+                    partial(sync_raw_to_r2, (source,), raw_dir) if sync_r2 else None
+                ),
             )
 
     if sync_r2:
+        # Idempotent final sweep for sources without a per-month boundary and
+        # for any fallback files. TradeStat months were already uploaded above.
         sync_raw_to_r2(sources, raw_dir)
     return results
 

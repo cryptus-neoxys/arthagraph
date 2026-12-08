@@ -1,13 +1,18 @@
 """Fetch MoCI TradeStat MEIDB monthly 8-digit ITC-HS pages.
 
 The portal protects its POST forms with a Laravel CSRF token. This module opens
-one :class:`httpx.Client` per fetch run, keeps the session cookies, caches the
-token for reuse across ``POST`` requests, and refreshes it only when the portal
-rejects it. Requests are spaced at least four seconds apart with a small jitter
-and use the explicit :data:`FETCH_TIMEOUT` socket timeout. Downloads are
-resumable through a checkpoint file and are recorded in a deterministic JSON
-manifest that :mod:`adapters.tradestat_meidb.parse` consumes. Every finished task
-prints one flushed progress line to stderr.
+one :class:`httpx.Client` per fetch run, keeps the session cookies, and adopts
+the fresh token the portal embeds in every response. The portal regenerates the
+session after each ``POST``, so replaying the previous token would cost a
+rejected request, a retry backoff, and an extra token ``GET`` before every page;
+the response token keeps each ``POST`` first-try. When a response carries no
+token the cache is cleared so the next page mints one with a ``GET`` instead of
+replaying a token the portal has already rotated. Requests are spaced at least
+four seconds apart with a small jitter and use the explicit :data:`FETCH_TIMEOUT`
+socket timeout. Downloads are resumable through a checkpoint file and are
+recorded in a deterministic JSON manifest that
+:mod:`adapters.tradestat_meidb.parse` consumes. Every finished task prints one
+flushed progress line to stderr.
 
 Live network calls belong only in ``just probe`` or an explicit operator run.
 Unit tests use ``httpx.MockTransport`` and never touch the portal.
@@ -346,6 +351,9 @@ def _write_json(path: Path, payload: MappingLike) -> bytes:
 
 
 def _extract_csrf_token(html: str) -> str | None:
+    # Report pages without a form have no token; skip the DOM parse for them.
+    if "_token" not in html and "csrf-token" not in html:
+        return None
     parser = LexborHTMLParser(html)
     node = parser.css_first('input[name="_token"]')
     if node is not None:
@@ -409,6 +417,8 @@ class TradeStatMeidbAdapter(AdapterProtocol):
         self._now = now or (lambda: datetime.now(UTC))
         self._progress = progress or _stderr_progress
         self._csrf_token: str | None = None
+        self._csrf_token_from_response = False
+        self._prefer_get_token = False
 
     # -- AdapterProtocol -------------------------------------------------
 
@@ -431,6 +441,8 @@ class TradeStatMeidbAdapter(AdapterProtocol):
         checkpoint_path = out_dir / "fetch_checkpoint.json"
         checkpoint = _load_checkpoint(checkpoint_path)
         self._csrf_token = None
+        self._csrf_token_from_response = False
+        self._prefer_get_token = False
         client = self._client or httpx.Client(
             timeout=FETCH_TIMEOUT,
             follow_redirects=True,
@@ -658,14 +670,29 @@ class TradeStatMeidbAdapter(AdapterProtocol):
             raise TradeStatFetchError(f"no CSRF token in {task.endpoint}")
         return token
 
+    def _remember_csrf_token(self, html: str) -> None:
+        """Adopt the token the portal embedded in its latest response.
+
+        MEIDB regenerates the Laravel session after every ``POST``, so the token
+        that opened the previous page is stale for the next one. Reusing it
+        costs a rejected ``POST``, the retry backoff, and a fresh token ``GET``
+        before every page after the first. A response without a token clears the
+        cache so the next page starts with a ``GET`` instead of replaying a
+        token the portal has already rotated.
+        """
+        token = _extract_csrf_token(html)
+        self._csrf_token = token
+        self._csrf_token_from_response = token is not None
+
     def _download_task(self, client: httpx.Client, task: _FetchTask) -> str:
         attempts = self.config.max_retries + 1
         last_status: int | None = None
         for attempt in range(attempts):
             token = self._csrf_token
-            if token is None:
+            if token is None or self._prefer_get_token:
                 token = self._fetch_csrf_token(client, task)
                 self._csrf_token = token
+                self._csrf_token_from_response = False
             payload = (("_token", token), *task.payload)
             response = self._request(
                 client,
@@ -701,8 +728,14 @@ class TradeStatMeidbAdapter(AdapterProtocol):
                     raise PortalAccessBlockedError(
                         f"portal returned a 200 geo-block page for {task.endpoint}"
                     )
+                self._remember_csrf_token(text)
                 return text
+            if self._csrf_token_from_response:
+                # The rendered token was already stale. Mint with a GET before
+                # every remaining POST instead of burning one rejection per page.
+                self._prefer_get_token = True
             self._csrf_token = None
+            self._csrf_token_from_response = False
             if attempt + 1 < attempts:
                 self._sleep(self.config.polite_delay_seconds * (attempt + 1))
                 continue
