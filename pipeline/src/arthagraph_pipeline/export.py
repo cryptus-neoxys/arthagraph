@@ -17,6 +17,7 @@ from typing import Any
 
 import duckdb
 from arthagraph_contracts.api_models import (
+    TOTAL_MARKET_EQUITY_SECTOR_ID,
     DivergenceCardData,
     DivergencePoint,
     EntityHsnExposure,
@@ -68,7 +69,7 @@ from .registry import (
 SLICE_LIMIT_GZIP = GUARDRAILS.max_slice_gzip_bytes
 SEARCH_INDEX_LIMIT_GZIP = GUARDRAILS.max_search_index_gzip_bytes
 DIVERGENCE_WINDOW_MONTHS = 6
-MARKET_EQUITY_SECTOR_ID = "sec:total-market-equity"
+MARKET_EQUITY_SECTOR_ID = TOTAL_MARKET_EQUITY_SECTOR_ID
 MARKET_EQUITY_SLUG = "total-market-equity"
 MARKET_EQUITY_NAME = "Total Market Equity"
 MARKET_EQUITY_AMFI_BUCKET = "sec:amfi-equity"

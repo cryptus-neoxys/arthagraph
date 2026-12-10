@@ -779,15 +779,27 @@ def divergence_data(
     fpi_total = rounded(sum(point.fpi_net_inr_cr for point in points), 2)
     domestic_total = rounded(sum(point.domestic_net_inr_cr for point in points), 2)
     direction = "outflow" if fpi_total < 0 else "inflow"
-    absorption = (
-        rounded(domestic_total / abs(fpi_total), 4) if fpi_total < 0 and fpi_total != 0 else None
-    )
-    if fpi_total < 0 and absorption is not None and absorption >= 1.0:
-        headline = "Domestic inflows absorbed all FPI selling"
-    elif fpi_total < 0 and absorption is not None:
-        headline = f"Domestic inflows offset {absorption * 100:.0f}% of FPI selling"
+    if fpi_total < 0:
+        headline = (
+            "Sector FPI sold against market-wide equity demand"
+            if domestic_total >= 0
+            else "Sector FPI sold as market-wide equity demand fell"
+        )
     else:
-        headline = "FPI and domestic inflows moved together"
+        headline = (
+            "Sector FPI buying alongside market-wide equity demand"
+            if domestic_total >= 0
+            else "Sector FPI bought while market-wide equity demand fell"
+        )
+    subhead = (
+        f"{len(points)}-month {sector.name.lower()} FPI net vs market-wide AMFI "
+        "equity MF inflow in INR crore. Domestic is market-wide, not sector-specific."
+    )
+    if len(subhead) > 200:
+        subhead = (
+            f"{len(points)}-month sector FPI net vs market-wide AMFI equity MF inflow in "
+            "INR crore. Domestic is market-wide, not sector-specific."
+        )
 
     return DivergenceCardData(
         schema_version=SCHEMA_VERSION,
@@ -799,15 +811,15 @@ def divergence_data(
         window_months=len(LAST_6),
         fpi_net_inr_cr=fpi_total,
         domestic_net_inr_cr=domestic_total,
-        absorption_ratio=absorption,
+        absorption_ratio=None,
         fpi_direction=direction,
         headline=headline,
-        subhead=(
-            f"Six-month {sector.name.lower()} flows in INR crore, comparing NSDL FPI "
-            "sector flows with AMFI domestic equity inflows."
-        ),
+        subhead=subhead,
         monthly=tuple(points),
-        source_note="Golden fixture for Step 0; not a live release.",
+        source_note=(
+            "NSDL FPI equity net for this sector; AMFI domestic equity is market-wide, "
+            "not sector-specific."
+        ),
         license=LicenseId.UPSTREAM_ATTRIBUTED_NONCOMMERCIAL_RESEARCH,
     )
 

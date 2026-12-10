@@ -8,7 +8,12 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
-from arthagraph_contracts.api_models import SectorFlowPoint
+from arthagraph_contracts.api_models import (
+    TOTAL_MARKET_EQUITY_SECTOR_ID,
+    DivergenceCardData,
+    DivergencePoint,
+    SectorFlowPoint,
+)
 from arthagraph_contracts.models import (
     FACT_INSTITUTIONAL_FLOWS_TABLE,
     FACT_TRADE_HSN_TABLE,
@@ -711,3 +716,51 @@ def test_fake_adapter_roundtrip(tmp_path: Path) -> None:
     assert len(parsed.rows) == 1
     assert parsed.rows[0].provenance_id == "prov:fake-2026-01"
     assert parsed.published_grand_totals == {"export:all:value_usd_mn": 1.0}
+
+
+def _divergence_card(**overrides: object) -> DivergenceCardData:
+    values = {
+        "schema_version": "1.0.0",
+        "generated_at_utc": datetime(2026, 12, 1, tzinfo=UTC),
+        "sector_id": "sec:chemicals",
+        "sector_name": "Chemicals",
+        "slug": "chemicals",
+        "as_of_month": date(2026, 11, 1),
+        "window_months": 1,
+        "fpi_net_inr_cr": -100.0,
+        "domestic_net_inr_cr": 120.0,
+        "absorption_ratio": 1.2,
+        "fpi_direction": "outflow",
+        "headline": "Sector FPI sold against market-wide equity demand",
+        "subhead": "1-month sector FPI net vs market-wide AMFI equity MF inflow",
+        "monthly": (
+            DivergencePoint(
+                month=date(2026, 11, 1),
+                fpi_net_inr_cr=-100.0,
+                domestic_net_inr_cr=120.0,
+            ),
+        ),
+        "source_note": "NSDL FPI equity; AMFI domestic equity is market-wide.",
+        "license": LicenseId.UPSTREAM_ATTRIBUTED_NONCOMMERCIAL_RESEARCH,
+    }
+    values.update(overrides)
+    return DivergenceCardData(**values)  # type: ignore[arg-type]
+
+
+def test_sector_divergence_card_rejects_market_wide_absorption() -> None:
+    with pytest.raises(ValidationError, match="only valid for sec:total-market-equity"):
+        _divergence_card()
+
+
+def test_sector_divergence_card_allows_no_absorption() -> None:
+    card = _divergence_card(absorption_ratio=None)
+    assert card.absorption_ratio is None
+
+
+def test_market_divergence_card_allows_absorption() -> None:
+    card = _divergence_card(
+        sector_id=TOTAL_MARKET_EQUITY_SECTOR_ID,
+        sector_name="Total Market Equity",
+        slug="total-market-equity",
+    )
+    assert card.absorption_ratio == 1.2

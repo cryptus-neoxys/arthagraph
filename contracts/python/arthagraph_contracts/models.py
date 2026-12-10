@@ -34,6 +34,7 @@ from pydantic import (
 SCHEMA_VERSION: Literal["1.0.0"] = "1.0.0"
 API_BASE_PATH = "/api/v1"
 HS_2026_EFFECTIVE_FROM = date(2026, 4, 1)
+TOTAL_MARKET_EQUITY_SECTOR_ID = "sec:total-market-equity"
 
 
 # ---------------------------------------------------------------------------

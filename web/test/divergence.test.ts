@@ -47,6 +47,7 @@ const copySources = [
 
 test("sector divergence copy labels AMFI as market-wide and never claims absorption", () => {
   assert.equal(MARKET_WIDE_EQUITY_LABEL, "AMFI Mkt-Wide Equity");
+  assert.equal(sectorCard.absorption_ratio, null);
   assert.equal(divergenceDomesticLabel(sectorCard), "AMFI Mkt-Wide Equity");
   assert.equal(divergenceFpiLabel(sectorCard), "Sector NSDL FPI equity net");
   assert.equal(divergenceAbsorption(sectorCard), null);
