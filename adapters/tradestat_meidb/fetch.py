@@ -1,6 +1,6 @@
 """Fetch MoCI TradeStat MEIDB monthly 8-digit ITC-HS pages.
 
-The session, retry, and checkpoint protocol is verified by
+The session, retry, and checkpoint protocol is modeled in
 ``verification/tradestat_session``. Live network calls belong only in
 ``just probe`` or an explicit operator run; unit tests never touch the portal.
 """
@@ -123,12 +123,7 @@ class PortalEndpointError(TradeStatFetchError):
 
 
 def load_registry_hsn_codes(registry_dir: Path | None = None) -> tuple[str, ...]:
-    """Return sorted, de-duplicated 8-digit HSN codes from the registry mappings.
-
-    Only top-level ``hsn_to_entity/*.yaml`` files are read; drafts are ignored.
-    A value that cannot become an eight-digit code raises ``ValueError`` with
-    the offending file and row.
-    """
+    """Return sorted, de-duplicated 8-digit HSN codes from the registry mappings."""
 
     root = Path(registry_dir) if registry_dir is not None else DEFAULT_REGISTRY_DIR
     mappings_dir = root / HSN_MAPPINGS_DIRNAME

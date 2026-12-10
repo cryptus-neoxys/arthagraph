@@ -1,5 +1,3 @@
-"""The artifact restore step is exercised on a real filesystem, not a YAML string."""
-
 from __future__ import annotations
 
 from pathlib import Path

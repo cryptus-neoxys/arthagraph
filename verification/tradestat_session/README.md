@@ -16,7 +16,7 @@ those rules over every order of two tasks and two retries.
 | `PostGeoBlock` | `_download_task` body-level geo-block check |
 | `PostStale` | `_download_task` with the cached token after rotation |
 | `Retry` / `Fail` | the CSRF branch's cache clear, backoff, and final raise |
-| `Checkpoint` | the fetch loop after `_parse_portal_stamp` and `_check_availability` |
+| `Checkpoint` | the fetch loop after `parse_portal_stamp` and `_check_availability` |
 | `CheckpointGeo` | the pre-726a662 behaviour that trusted every 200 page |
 
 ## What is checked

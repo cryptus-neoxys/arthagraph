@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Reattach the hidden deployment files to a downloaded web artifact."""
-
 from __future__ import annotations
 
 import argparse

@@ -291,8 +291,6 @@ jobs:
             RELEASE_NOTES.md
             raw_cache/new
             raw_cache/new-files.txt
-          # `_headers` is a normal file, but `.assetsignore` is hidden and
-          # upload-artifact@v4 drops hidden files unless this is enabled.
           include-hidden-files: true
           retention-days: 7
 

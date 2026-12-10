@@ -11,7 +11,6 @@ export const PARQUET_FILES = [
 
 export type ParquetFile = (typeof PARQUET_FILES)[number];
 
-/** Public R2 bucket origin for WASM and bulk data. */
 const configuredR2Base = import.meta.env.PUBLIC_R2_BASE_URL?.trim();
 if (!configuredR2Base) {
   throw new Error(
