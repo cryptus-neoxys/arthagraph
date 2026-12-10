@@ -15,6 +15,10 @@ pre-commit:
       glob: "*.py"
       run: |
         if [ -f pyproject.toml ]; then uv run ty check; fi
+    repo-invariants:
+      glob: "{.github/workflows/*,scripts/*.py,pipeline/**/*.py,adapters/**/*.py,config/*}"
+      run: |
+        if [ -f scripts/check_invariants.py ]; then uv run python scripts/check_invariants.py; fi
     biome-check:
       glob: "*.{ts,tsx,js,mjs,json,jsonc,css}"
       run: |

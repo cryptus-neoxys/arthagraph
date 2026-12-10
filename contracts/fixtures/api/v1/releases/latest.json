@@ -13,20 +13,20 @@
   },
   "files": [
     {
-      "bytes": 1338,
-      "gzip_bytes": 536,
+      "bytes": 1408,
+      "gzip_bytes": 541,
       "path": "divergence/chemicals.json",
       "records": 1,
       "schema_name": "DivergenceCardData",
-      "sha256": "8ac8955d78c2d681ef752f93544c29aa3cea2edf445d275123da05080dadae23"
+      "sha256": "631d0e4a2dbe40892add59b878ac2b28096c6e40b06945641dad83f60ed7b2d6"
     },
     {
-      "bytes": 1348,
-      "gzip_bytes": 537,
+      "bytes": 1426,
+      "gzip_bytes": 547,
       "path": "divergence/pharmaceuticals.json",
       "records": 1,
       "schema_name": "DivergenceCardData",
-      "sha256": "08de5596301077ffac62ce05bec09685833d0cab8db663d794483a19d211ee26"
+      "sha256": "cccc179adf3ecb751e3609201016d2974a18b14f16e2f2c0f63e3fcf524aa081"
     },
     {
       "bytes": 11488,
@@ -125,20 +125,20 @@
       "sha256": "68abe8d5502eedf737376f18b691b763fb45d9d684f211de1cc382764ffbb32d"
     },
     {
-      "bytes": 11167,
-      "gzip_bytes": 2109,
+      "bytes": 11237,
+      "gzip_bytes": 2121,
       "path": "sectors/chemicals.json",
       "records": 1,
       "schema_name": "SectorSlice",
-      "sha256": "508e387118b0550f442941039acbe7086e00b13dee003f390b18cad470e42ff8"
+      "sha256": "733e8c60f13e7c0854fd13743b8dbe582b9c1ef417c587b7026d6ab70d3ac4c2"
     },
     {
-      "bytes": 11013,
-      "gzip_bytes": 2102,
+      "bytes": 11091,
+      "gzip_bytes": 2125,
       "path": "sectors/pharmaceuticals.json",
       "records": 1,
       "schema_name": "SectorSlice",
-      "sha256": "a261003a1e9004364f7beb0a85fa0273feb0d3c2c08ff16c9d76218df01e4f6d"
+      "sha256": "88deddc2a58982e62df08ef287acb23aa5316c1872dd061514dd6f5902b33b83"
     }
   ],
   "generated_at_utc": "2026-12-01T00:00:00Z",
@@ -166,8 +166,8 @@
       "status": "pass"
     }
   ],
-  "release_id": "rel-2026-11-30-7aac3305",
+  "release_id": "rel-2026-11-30-67033766",
   "schema_version": "1.0.0",
   "snapshot_date": "2026-11-30",
-  "total_gzip_bytes": 28184
+  "total_gzip_bytes": 28234
 }

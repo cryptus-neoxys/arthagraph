@@ -476,7 +476,8 @@ def test_chemicals_sector_slice_semantics() -> None:
     assert divergence["window_months"] == 6
     assert len(divergence["monthly"]) == 6
     assert divergence["fpi_direction"] == "outflow"
-    assert divergence["absorption_ratio"] > 1
+    assert divergence["absorption_ratio"] is None
+    assert "market-wide" in divergence["headline"]
     assert divergence == _load_json(API_DIR / "divergence" / "chemicals.json")
 
 

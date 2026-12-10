@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,9 +6,11 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import { resolveEnvironment } from "../config/platform.mjs";
+import { renderHeaders } from "./scripts/render-headers.mjs";
 import duckdbWasmDevServer from "./src/components/explore/vite-duckdb-wasm-dev.mjs";
 
-const site = resolveEnvironment(undefined, process.env).site_origin;
+const platform = resolveEnvironment(undefined, process.env);
+const site = platform.site_origin;
 
 const DUCKDB_WORKER_MODULE = "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js";
 const DUCKDB_WORKER_TARGET = path.join("explore", "duckdb-browser-mvp.worker.js");
@@ -32,6 +34,11 @@ function duckdbWorkerAsset() {
           fileURLToPath(new URL("./public/.assetsignore", import.meta.url)),
           path.join(distDir, ".assetsignore"),
         );
+        await writeFile(
+          path.join(distDir, "_headers"),
+          renderHeaders({ r2Origin: platform.r2_base_url }),
+          "utf8",
+        );
         logger.info(`Copied DuckDB worker to /explore/duckdb-browser-mvp.worker.js`);
       },
     },
@@ -48,8 +55,9 @@ export default defineConfig({
     format: "directory",
   },
   vite: {
-    // Dev-only: serve the pinned DuckDB-WASM binary and worker from
-    // node_modules instead of letting Vite emit copies into `dist/`.
+    define: {
+      "import.meta.env.PUBLIC_R2_BASE_URL": JSON.stringify(platform.r2_base_url),
+    },
     plugins: [tailwindcss(), duckdbWasmDevServer()],
   },
 });

@@ -11,13 +11,13 @@ export const PARQUET_FILES = [
 
 export type ParquetFile = (typeof PARQUET_FILES)[number];
 
-/** Public R2 bucket origin for WASM and bulk data. */
 const configuredR2Base = import.meta.env.PUBLIC_R2_BASE_URL?.trim();
-export const PROD_R2_BASE_URL = (
-  configuredR2Base && configuredR2Base.length > 0
-    ? configuredR2Base
-    : "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev"
-).replace(/\/+$/, "");
+if (!configuredR2Base) {
+  throw new Error(
+    "PUBLIC_R2_BASE_URL must be injected from config/platform.json by the Astro build",
+  );
+}
+export const PROD_R2_BASE_URL = configuredR2Base.replace(/\/+$/, "");
 
 /** Published R2 partition base for production builds. */
 const configuredBase = import.meta.env.PUBLIC_PARQUET_BASE_URL?.trim();

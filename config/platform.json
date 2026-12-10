@@ -11,6 +11,7 @@
   "guardrails": {
     "max_worker_asset_bytes": 25165824,
     "max_slice_gzip_bytes": 25600,
+    "max_search_index_gzip_bytes": 153600,
     "reconciliation_tolerance": 0.0005,
     "freshness_sla_days": 21,
     "r2_free_tier_warn_gb": 7

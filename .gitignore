@@ -388,11 +388,8 @@ __pycache__/
 !.opencode/skills/
 !.opencode/skills/**
 !t3.json
+!verification/tradestat_session/**
 
-# Source artifacts that build/cache rules must never swallow.
-# `contracts/fixtures/` and `og-gen/fonts/` are source, not generated build output.
-!contracts/fixtures/
-!contracts/fixtures/**
-!og-gen/fonts/
-!og-gen/fonts/**
-.DS_Store
+verification/.tools/
+verification/tradestat_session/*_TTrace_*
+verification/tradestat_session/states/

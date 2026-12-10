@@ -93,8 +93,8 @@ Do this once, during a quiet window. The r2.dev origin stays available until eve
 3. Update `config/platform.json` (`environments.staging.r2_base_url` and
    `environments.production.r2_base_url`), the default in `mcp/src/config.ts`, and the
    production fallback in `web/src/components/explore/config.ts`.
-4. Update the R2 origins in `web/public/_headers` (`connect-src` for `/explore` and the worker) and
-   `scripts/r2-cors.json` if the allowed origins change.
+4. The build renders `web/dist/_headers` from `config/platform.json`, so there is no checked-in CSP
+   to edit. Update `scripts/r2-cors.json` if the allowed origins change.
 5. Enable the Cloudflare proxy on the data hostname. Turn on managed WAF rules and one rate
    limiting rule for `/api/v1/*` and `/v1/*` within the free plan.
 6. Turn off public access through `r2.dev` for the bucket.

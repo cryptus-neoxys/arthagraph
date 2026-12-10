@@ -11,7 +11,7 @@ import {
   StdioClientTransport,
 } from "@modelcontextprotocol/sdk/client/stdio.js";
 
-import { callTool, fixtureApiRoot, readEnvelope } from "./helpers.js";
+import { callTool, fixtureApiRoot, fixtureReleaseId, readEnvelope } from "./helpers.js";
 
 interface LocalDataServer {
   url: string;
@@ -82,7 +82,7 @@ test("stdio CLI serves tools and exits cleanly on SIGTERM", { timeout: 20_000 },
       months: 2,
     });
     const envelope = readEnvelope(result);
-    assert.equal(envelope.snapshot.release_id, "rel-2026-11-30-7aac3305");
+    assert.equal(envelope.snapshot.release_id, fixtureReleaseId());
     assert.equal(envelope.data.months_returned, 2);
     assert.equal(envelope.snapshot.data_url, local.url);
 

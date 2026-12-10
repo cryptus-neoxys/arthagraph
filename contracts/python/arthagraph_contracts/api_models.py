@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, model_validator
 
 from .models import (
     API_BASE_PATH,
     SCHEMA_VERSION,
+    TOTAL_MARKET_EQUITY_SECTOR_ID,
     AwareDatetimeUTC,
     Chapter,
     ConcordanceChange,
@@ -104,6 +105,15 @@ class DivergenceCardData(StrictFrozenModel):
     monthly: tuple[DivergencePoint, ...]
     source_note: str
     license: LicenseId
+
+    @model_validator(mode="after")
+    def _absorption_requires_market_scope(self) -> Self:
+        if self.sector_id != TOTAL_MARKET_EQUITY_SECTOR_ID and self.absorption_ratio is not None:
+            raise ValueError(
+                "absorption_ratio is only valid for sec:total-market-equity; "
+                "AMFI domestic equity is market-wide, not sector-specific"
+            )
+        return self
 
 
 class SectorSlice(StrictFrozenModel):

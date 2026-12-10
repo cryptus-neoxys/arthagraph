@@ -20,4 +20,5 @@ truth for public path prefixes, operational guardrails, and named deployment tar
 - `platform.mjs` uses `node:fs`; import it only from build scripts, config files, and tests,
   never from browser code.
 - `max_worker_asset_bytes` is the Workers Static Assets per-file ceiling (24 MiB).
-- `max_slice_gzip_bytes` is 25 KB; `freshness_sla_days` drives the production healthcheck.
+- `max_slice_gzip_bytes` is 25 KB; `max_search_index_gzip_bytes` is 150 KB;
+  `freshness_sla_days` drives the production healthcheck.

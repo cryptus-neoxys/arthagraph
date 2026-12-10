@@ -27,6 +27,8 @@ from arthagraph_contracts import (
 )
 from selectolax.lexbor import LexborHTMLParser
 
+from config.platform import GUARDRAILS
+
 from .constants import (
     CADENCE,
     GRAND_TOTAL_NAMESPACE,
@@ -40,7 +42,7 @@ from .sectors import (
     normalize_label,
 )
 
-RECONCILIATION_TOLERANCE = 0.0005
+RECONCILIATION_TOLERANCE = GUARDRAILS.reconciliation_tolerance
 RECONCILIATION_ROUNDING_INR_CR = 1.0
 _GT_KEY_RE = re.compile(
     r"^import:fpi_(?P<klass>equity|debt|hybrid)_"

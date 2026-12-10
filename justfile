@@ -9,6 +9,7 @@ default:
 # Fast full verification gate (run before opening any PR)
 check:
     @if [ -f pyproject.toml ]; then uv run ruff check . && uv run ruff format --check . && uv run ty check; fi
+    @if [ -f scripts/check_invariants.py ]; then uv run python scripts/check_invariants.py; fi
     @if [ -f scripts/validate_registry.py ]; then uv run python scripts/validate_registry.py --strict; fi
     @if [ -f package.json ] && [ -d node_modules ]; then pnpm exec biome check .; fi
     @if [ -d .github/workflows ]; then find .github/workflows -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) -exec actionlint {} +; fi
@@ -63,6 +64,10 @@ web-build:
 # Run Impeccable zero-LLM design slop detector on web/src
 slop:
     npx impeccable detect web/src/
+
+# Model-check the TradeStat session and replay both past bugs
+verify-model:
+    uv run python scripts/verify_tradestat_session.py
 
 # Polite single-request live probe across all 3 upstream govt portals
 probe:

@@ -24,6 +24,7 @@ uv run ruff check .
 pnpm install
 pnpm --filter web build
 pnpm --filter mcp build
+just verify-model
 ```
 
 Full local gate, then deterministic fixture regeneration:
@@ -120,6 +121,7 @@ One worktree owns one top-level area. Do not reformat, rename, or delete files o
 - Cloudflare & MCP (`wrangler.jsonc`, `.github/`, `mcp/`): use `wrangler`, `frameworks-on-cloudflare`, and `mcp-builder`.
 - Docs and prose (`AGENTS.md`, `README.md`, docs): use `humanizer` before handoff.
 - Bugs and failing tests: use `systematic-debugging` before proposing a fix.
+- TradeStat session, retry, or checkpoint changes (`verification/tradestat_session/`, `adapters/tradestat_meidb/fetch.py`): use the `tradestat-session-model` skill and run `just verify-model`.
 - Before claiming ANY task complete or opening a PR: follow `verification-before-completion`.
 
 ## Secret Hygiene

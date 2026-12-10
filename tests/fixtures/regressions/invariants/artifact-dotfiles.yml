@@ -1,0 +1,14 @@
+name: build
+on:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arthagraph-publish
+          path: |
+            dist-data
+            web/dist
+          retention-days: 7

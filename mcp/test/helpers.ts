@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,6 +30,13 @@ export function repoRoot(): string {
 
 export function fixtureApiRoot(): string {
   return join(repoRoot(), "contracts", "fixtures", "api", "v1");
+}
+
+export function fixtureReleaseId(): string {
+  const manifest = JSON.parse(
+    readFileSync(join(fixtureApiRoot(), "releases", "latest.json"), "utf8"),
+  ) as { release_id: string };
+  return manifest.release_id;
 }
 
 export interface FixtureFetch extends FetchLike {

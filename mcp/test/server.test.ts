@@ -3,6 +3,7 @@ import { after, before, describe, it } from "node:test";
 
 import {
   callTool,
+  fixtureReleaseId,
   readEnvelope,
   readError,
   startServer,
@@ -65,7 +66,7 @@ describe("MCP server surface", () => {
     const result = await callTool(harness.client, "search_indian_economy", { query: "chemicals" });
     const envelope = readEnvelope(result);
     assert.deepEqual(Object.keys(envelope).sort(), ["data", "license", "snapshot", "source_url"]);
-    assert.equal(envelope.snapshot.release_id, "rel-2026-11-30-7aac3305");
+    assert.equal(envelope.snapshot.release_id, fixtureReleaseId());
     assert.equal(envelope.snapshot.snapshot_date, "2026-11-30");
     assert.equal(envelope.snapshot.data_url, "https://data.test/v1");
     assert.equal(envelope.source_url, "https://data.test/v1/search-index.json");

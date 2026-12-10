@@ -17,6 +17,7 @@ from typing import Any
 
 import duckdb
 from arthagraph_contracts.api_models import (
+    TOTAL_MARKET_EQUITY_SECTOR_ID,
     DivergenceCardData,
     DivergencePoint,
     EntityHsnExposure,
@@ -53,6 +54,8 @@ from arthagraph_contracts.models import (
     UnitCode,
 )
 
+from config.platform import GUARDRAILS
+
 from .errors import PipelineError, SliceBudgetError
 from .inputs import create_trade_effective_view
 from .registry import (
@@ -63,10 +66,10 @@ from .registry import (
     concordance_change_type,
 )
 
-SLICE_LIMIT_GZIP = 25 * 1024
-SEARCH_INDEX_LIMIT_GZIP = 150 * 1024
+SLICE_LIMIT_GZIP = GUARDRAILS.max_slice_gzip_bytes
+SEARCH_INDEX_LIMIT_GZIP = GUARDRAILS.max_search_index_gzip_bytes
 DIVERGENCE_WINDOW_MONTHS = 6
-MARKET_EQUITY_SECTOR_ID = "sec:total-market-equity"
+MARKET_EQUITY_SECTOR_ID = TOTAL_MARKET_EQUITY_SECTOR_ID
 MARKET_EQUITY_SLUG = "total-market-equity"
 MARKET_EQUITY_NAME = "Total Market Equity"
 MARKET_EQUITY_AMFI_BUCKET = "sec:amfi-equity"
@@ -511,7 +514,6 @@ class SliceBuilder:
         }
 
     def _market_fpi_equity_index(self) -> dict[date, float]:
-        """Sum NSDL equity facts across every published sector, per month."""
         totals: dict[date, float] = {}
         for (_, month), point in sorted(self.nsdl_equity.items()):
             totals[month] = totals.get(month, 0.0) + point.net_flow_inr_cr
@@ -720,8 +722,6 @@ class SliceBuilder:
             window_months=len(monthly),
             fpi_net_inr_cr=fpi_total,
             domestic_net_inr_cr=domestic_total,
-            # A sector card must never claim that market-wide AMFI demand was
-            # absorbed by this sector alone.
             absorption_ratio=None,
             fpi_direction=direction,
             headline=self._sector_divergence_headline(fpi_total, domestic_total),

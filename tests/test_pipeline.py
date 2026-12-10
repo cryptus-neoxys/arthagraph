@@ -7,6 +7,7 @@ from __future__ import annotations
 import gzip
 import json
 import shutil
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,12 @@ import jsonschema
 import pytest
 from arthagraph_pipeline.build import build_pipeline, default_registry_dir
 from arthagraph_pipeline.errors import SliceBudgetError
-from arthagraph_pipeline.export import _write_json_slice, verify_manifest
+from arthagraph_pipeline.export import (
+    SEARCH_INDEX_LIMIT_GZIP,
+    SLICE_LIMIT_GZIP,
+    _write_json_slice,
+    verify_manifest,
+)
 from arthagraph_pipeline.gates import GateFailure
 from arthagraph_pipeline.registry import load_registry
 
@@ -133,6 +139,17 @@ def test_two_runs_are_byte_identical_and_manifest_checksums_verify(tmp_path: Pat
     assert first.manifest.checksum_algorithm == "sha256"
 
 
+def test_built_sqlite_snapshot_opens_and_is_queryable(tmp_path: Path) -> None:
+    result = _build(tmp_path)
+    database = sqlite3.connect(result.out_dir / "v1" / "arthagraph-latest.sqlite")
+    try:
+        assert database.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert database.execute("SELECT count(*) FROM fact_trade_hsn").fetchone()[0] > 0
+        assert database.execute("SELECT count(*) FROM fact_institutional_flows").fetchone()[0] > 0
+    finally:
+        database.close()
+
+
 def test_manifest_validates_against_release_schema(tmp_path: Path) -> None:
     result = _build(tmp_path)
     payload = json.loads(result.manifest_path.read_text(encoding="utf-8"))
@@ -148,10 +165,8 @@ def test_slices_validate_and_stay_under_gzip_budgets(tmp_path: Path) -> None:
     for path in json_files:
         _validate_slice(path)
         size = len(gzip.compress(path.read_bytes(), compresslevel=9, mtime=0))
-        if path.name == "search-index.json":
-            assert size < 150 * 1024, (path, size)
-        else:
-            assert size < 25 * 1024, (path, size)
+        limit = SEARCH_INDEX_LIMIT_GZIP if path.name == "search-index.json" else SLICE_LIMIT_GZIP
+        assert size < limit, (path, size, limit)
 
     hsn = json.loads((api / "hsn" / "29420090.json").read_text(encoding="utf-8"))
     points = {point["month"]: point for point in hsn["timeseries"]}
@@ -517,15 +532,3 @@ def test_fortnightly_nsdl_period_end_is_allowed(tmp_path: Path) -> None:
     )
     result = _build(tmp_path, bronze)
     assert not result.gate_report.failures
-
-
-def test_mcp_default_data_url_matches_pipeline_api_base_path() -> None:
-    import re
-    from urllib.parse import urlparse
-
-    from arthagraph_contracts.models import API_BASE_PATH
-
-    source = (REPO_ROOT / "mcp" / "src" / "config.ts").read_text(encoding="utf-8")
-    match = re.search(r'DEFAULT_DATA_URL = "([^"]+)"', source)
-    assert match is not None, "DEFAULT_DATA_URL must stay a static absolute URL"
-    assert urlparse(match.group(1)).path == API_BASE_PATH
