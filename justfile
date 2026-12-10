@@ -65,6 +65,10 @@ web-build:
 slop:
     npx impeccable detect web/src/
 
+# Model-check the TradeStat session and replay both past bugs
+verify-model:
+    uv run python scripts/verify_tradestat_session.py
+
 # Polite single-request live probe across all 3 upstream govt portals
 probe:
     uv run python -m adapters.nsdl_fpi.fetch --probe

@@ -34,6 +34,23 @@ jobs:
       - name: Full pytest
         run: uv run pytest contracts/ adapters/ tests/
 
+  formal:
+    name: formal
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: uv sync --frozen
+      - name: Model-check the TradeStat session
+        run: uv run python scripts/verify_tradestat_session.py
+
   registry:
     name: registry
     runs-on: ubuntu-latest
