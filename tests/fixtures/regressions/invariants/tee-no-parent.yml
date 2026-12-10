@@ -1,0 +1,11 @@
+name: build
+on:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build
+        run: |
+          set -euo pipefail
+          uv run arthagraph build --json | tee dist-data/build_summary.json

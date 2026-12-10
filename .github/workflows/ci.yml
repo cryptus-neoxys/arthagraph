@@ -29,6 +29,8 @@ jobs:
         run: uv run ruff format --check .
       - name: Type check
         run: uv run ty check
+      - name: Repository invariants
+        run: uv run python scripts/check_invariants.py
       - name: Full pytest
         run: uv run pytest contracts/ adapters/ tests/
 

@@ -47,6 +47,10 @@ Bootstrap files are Step 0-owned and shared by every worktree. `wt/registry-rose
   strands finished months locally. The final sweep is idempotent. Unit tests in
   `tests/test_backfill_raw.py` are offline.
 - `verify_og_coverage.py` checks every emitted `og:image` against `web/dist/og/`.
+- `check_invariants.py` is the named-fix gate for mistakes already shipped. It runs in
+  `just check`, CI, and pre-commit. Each rule prints the remedy. The replay fixtures in
+  `tests/fixtures/regressions/invariants/` come from the commits that fixed the original bug.
+  Do not weaken a rule; fix the code or add a new rule with its own replay fixture.
 - `validate_registry.py --strict` is the gate. It rejects `ai_draft_needs_human_review` and malformed ISIN, HSN, sector, or evidence fields.
 - Do not add a bypass flag, environment escape, or silent downgrade to the validator.
 - Validation errors must name the file, row, and field.
