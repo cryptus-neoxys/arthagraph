@@ -514,7 +514,6 @@ class SliceBuilder:
         }
 
     def _market_fpi_equity_index(self) -> dict[date, float]:
-        """Sum NSDL equity facts across every published sector, per month."""
         totals: dict[date, float] = {}
         for (_, month), point in sorted(self.nsdl_equity.items()):
             totals[month] = totals.get(month, 0.0) + point.net_flow_inr_cr
@@ -723,8 +722,6 @@ class SliceBuilder:
             window_months=len(monthly),
             fpi_net_inr_cr=fpi_total,
             domestic_net_inr_cr=domestic_total,
-            # A sector card must never claim that market-wide AMFI demand was
-            # absorbed by this sector alone.
             absorption_ratio=None,
             fpi_direction=direction,
             headline=self._sector_divergence_headline(fpi_total, domestic_total),

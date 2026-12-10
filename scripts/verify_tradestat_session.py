@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Run the TradeStat session model, then replay both past bugs.
-
-The fixed model must pass. Each buggy configuration must fail on the named
-invariant; a buggy run that passes means the model stopped describing the bug.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -12,8 +6,9 @@ import os
 import shutil
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
+
+import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "verification" / "tradestat_session"
@@ -49,9 +44,14 @@ def _ensure_tool() -> Path:
         if digest == TOOL_SHA256:
             return TOOL_PATH
     TOOL_DIR.mkdir(parents=True, exist_ok=True)
-    request = urllib.request.Request(TOOL_URL, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=120) as response:  # noqa: S310
-        payload = response.read()
+    with httpx.Client(
+        timeout=60,
+        follow_redirects=True,
+        headers={"User-Agent": USER_AGENT},
+    ) as client:
+        response = client.get(TOOL_URL)
+        response.raise_for_status()
+        payload = response.content
     digest = hashlib.sha256(payload).hexdigest()
     if digest != TOOL_SHA256:
         raise SystemExit(f"tla2tools.jar checksum mismatch: {digest}")

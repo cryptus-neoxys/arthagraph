@@ -50,5 +50,5 @@ covered: HTTP transport, backoff timing, HTML parsing, and liveness.
 
 Coverage: `adapters/tradestat_meidb/fetch.py` functions named above.
 
-Last confirmed against commit `840b8d6` on 2026-12-10. Move that commit forward
+Last confirmed against commit `70bc8cb` on 2026-12-10. Move that commit forward
 only after running the model and confirming the actions still describe the code.

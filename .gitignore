@@ -390,24 +390,6 @@ __pycache__/
 !t3.json
 !verification/tradestat_session/**
 
-# Downloaded model-checker binary.
 verification/.tools/
-
-# Source artifacts that build/cache rules must never swallow.
-# `contracts/fixtures/` and `og-gen/fonts/` are source, not generated build output.
-!contracts/fixtures/
-!contracts/fixtures/**
-!og-gen/fonts/
-!og-gen/fonts/**
-.DS_Store
-
-# Downloaded TLA+ model checker (scripts/verify_tradestat_session.py).
-verification/.tools/
-
-# TLC counterexample artifacts
 verification/tradestat_session/*_TTrace_*
 verification/tradestat_session/states/
-
-# TLC state and trace artifacts
-verification/tradestat_session/states/
-verification/tradestat_session/*_TTrace_*

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { ArthagraphError } from "../src/errors.js";
 import { DataClient, DEFAULT_DATA_URL, normalizeDataUrl, readServerConfig } from "../src/index.js";
-import { createFixtureFetch, fixtureApiRoot, TEST_DATA_URL } from "./helpers.js";
+import { createFixtureFetch, fixtureApiRoot, repoRoot, TEST_DATA_URL } from "./helpers.js";
 
 const manifestPath = "releases/latest.json";
 
@@ -96,6 +96,19 @@ test("maps HTTP and network failures to structured errors", async () => {
 test("rejects traversal paths before building a URL", async () => {
   const client = new DataClient({ baseUrl: TEST_DATA_URL, cacheDir: null });
   await assert.rejects(client.getJson("../../etc/passwd"), isCode("INVALID_INPUT"));
+});
+
+test("the default data URL follows the production platform manifest", () => {
+  const platform = JSON.parse(
+    readFileSync(join(repoRoot(), "config", "platform.json"), "utf8"),
+  ) as {
+    paths: { api: string };
+    environments: { production: { r2_base_url: string } };
+  };
+  assert.equal(
+    DEFAULT_DATA_URL,
+    `${platform.environments.production.r2_base_url}${platform.paths.api}`,
+  );
 });
 
 test("default URL and fetched paths match the pipeline /api/v1 release layout", async () => {

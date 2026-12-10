@@ -51,6 +51,9 @@ Bootstrap files are Step 0-owned and shared by every worktree. `wt/registry-rose
   `just check`, CI, and pre-commit. Each rule prints the remedy. The replay fixtures in
   `tests/fixtures/regressions/invariants/` come from the commits that fixed the original bug.
   Do not weaken a rule; fix the code or add a new rule with its own replay fixture.
+- `restore_static_assets.py` reattaches `.assetsignore` after the publish artifact download and
+  fails when the generated `_headers` is missing. The publish workflow calls it instead of
+  duplicating the file checks inline.
 - `validate_registry.py --strict` is the gate. It rejects `ai_draft_needs_human_review` and malformed ISIN, HSN, sector, or evidence fields.
 - Do not add a bypass flag, environment escape, or silent downgrade to the validator.
 - Validation errors must name the file, row, and field.

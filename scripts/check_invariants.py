@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Named-fix checks for mistakes this repository has already shipped.
-
-Each rule prints the remedy, not only the symptom. The replay tests in
-``tests/test_repo_invariants.py`` feed the pre-fix snippets to these rules.
-"""
+"""Named-fix checks for repeated repository mistakes."""
 
 from __future__ import annotations
 

@@ -43,9 +43,7 @@ export function renderHeaders({ r2Origin }) {
     "base-uri 'none'",
     "form-action 'none'",
   ].join("; ");
-  return `# Generated from config/platform.json by the Astro build. Do not edit.
-
-/*
+  return `/*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin

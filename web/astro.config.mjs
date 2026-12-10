@@ -55,6 +55,9 @@ export default defineConfig({
     format: "directory",
   },
   vite: {
+    define: {
+      "import.meta.env.PUBLIC_R2_BASE_URL": JSON.stringify(platform.r2_base_url),
+    },
     // Dev-only: serve the pinned DuckDB-WASM binary and worker from
     // node_modules instead of letting Vite emit copies into `dist/`.
     plugins: [tailwindcss(), duckdbWasmDevServer()],

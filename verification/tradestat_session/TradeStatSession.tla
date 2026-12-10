@@ -1,16 +1,4 @@
 --------------------------- MODULE TradeStatSession ---------------------------
-\* The TradeStat fetch session: a rotating Laravel CSRF token, a bounded
-\* retry loop, and a checkpoint that must only accept real data pages.
-\*
-\* Code under test:
-\*   adapters/tradestat_meidb/fetch.py
-\*     _fetch_csrf_token, _remember_csrf_token, _download_task, fetch
-\*
-\* Replay constants:
-\*   ReuseStaleToken = TRUE  reproduces f65c37b (cached token replayed after
-\*                           the portal rotated the session).
-\*   TrustAny200     = TRUE  reproduces 726a662 (a body-level geo-block page
-\*                           checkpointed as data).
 EXTENDS Integers, FiniteSets, TLC
 
 CONSTANTS TaskCount, MaxRetries, ReuseStaleToken, TrustAny200
@@ -33,7 +21,6 @@ Init ==
     /\ geoCheckpointed = {}
     /\ rejections = 0
 
-\* GET the form and mint the currently valid token.
 Mint ==
     /\ phase = "running"
     /\ task <= TaskCount
@@ -43,8 +30,6 @@ Mint ==
     /\ UNCHANGED <<portalEpoch, task, phase, lastResponse, retries, accepted,
                    checkpointed, geoCheckpointed, rejections>>
 
-\* POST with the held token. The portal rotates the session after every POST.
-\* The response may embed the new token (WithToken) or not (WithoutToken).
 PostDataWithToken ==
     /\ phase = "running"
     /\ task <= TaskCount
@@ -67,8 +52,6 @@ PostDataWithoutToken ==
     /\ UNCHANGED <<task, phase, retries, accepted, checkpointed,
                    geoCheckpointed, rejections>>
 
-\* A 200 page with a geo-block body and no data stamp. The fixed adapter
-\* raises; the past adapter carried it into the checkpoint.
 PostGeoBlock ==
     /\ phase = "running"
     /\ task <= TaskCount
@@ -80,8 +63,6 @@ PostGeoBlock ==
     /\ UNCHANGED <<task, phase, retries, accepted, checkpointed,
                    geoCheckpointed, rejections>>
 
-\* A POST with a token the portal already rotated away. The portal rejects it,
-\* the adapter must clear the cache and retry with a fresh GET.
 PostStale ==
     /\ phase = "running"
     /\ task <= TaskCount
@@ -163,12 +144,9 @@ Next ==
 
 Spec == Init /\ [][Next]_vars
 
-\* A cached token is never replayed after the portal rotated it.
 NoStaleTokenReuse == rejections = 0
 
-\* A checkpointed task always came from a real data page.
 CheckpointOnlyData == checkpointed \subseteq accepted
 
-\* The retry loop cannot run past its bound.
 BoundedRetries == retries >= 0
 =============================================================================

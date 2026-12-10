@@ -35,16 +35,8 @@ liveness.
 just verify-model
 ```
 
-The script downloads the pinned TLA+ tools (`v1.8.0`, SHA-256 checked), runs
+The script downloads the pinned TLA+ tools and verifies the checksum, runs
 `Fixed.cfg`, and then requires both replay configurations to fail:
 
 - `BuggyToken.cfg` must violate `NoStaleTokenReuse` (f65c37b).
 - `BuggyGeo.cfg` must violate `CheckpointOnlyData` (726a662).
-
-Read a counterexample with the pstack `/statechart` skill. Each TLA+ action maps
-to the code in the table above, so the shortest trace is the bug in code terms.
-
-## Sync
-
-Last confirmed against `840b8d6` on 2026-12-10. Move that commit forward only
-after re-running the model and confirming these actions still describe the code.

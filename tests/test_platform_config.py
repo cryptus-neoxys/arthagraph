@@ -93,16 +93,6 @@ def test_wrangler_defines_the_manifest_worker_names() -> None:
     assert wrangler["env"]["staging"]["name"] == ENVIRONMENTS["staging"].worker_name
 
 
-def test_mcp_and_explore_defaults_match_the_configured_r2_origin() -> None:
-    origin = ENVIRONMENTS["production"].r2_base_url
-    mcp_config = (ROOT / "mcp" / "src" / "config.ts").read_text(encoding="utf-8")
-    assert f"{origin}{PATHS.api}" in mcp_config
-    explore_config = (ROOT / "web" / "src" / "components" / "explore" / "config.ts").read_text(
-        encoding="utf-8"
-    )
-    assert origin in explore_config
-
-
 def test_pipeline_limits_read_the_shared_manifest() -> None:
     from arthagraph_pipeline import export as pipeline_export
     from arthagraph_pipeline import gates

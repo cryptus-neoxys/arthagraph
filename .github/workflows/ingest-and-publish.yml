@@ -342,16 +342,12 @@ jobs:
             echo "snapshot=${snapshot}"
           } >> "$GITHUB_OUTPUT"
 
-      # upload-artifact@v4 drops dotfiles by default, so the artifact upload
-      # enables include-hidden-files and this step still restores the ignore
-      # rules before Wrangler reads the assets directory.
       - name: Restore static asset ignore rules
         run: |
           set -euo pipefail
-          test -d web/dist
-          test -f web/dist/_headers
-          cp web/public/.assetsignore web/dist/.assetsignore
-          test -f web/dist/.assetsignore
+          uv run python scripts/restore_static_assets.py \
+            --dist-dir web/dist \
+            --assetsignore web/public/.assetsignore
 
       - name: Enforce static asset limits
         run: |

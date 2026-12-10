@@ -1,21 +1,8 @@
 """Fetch MoCI TradeStat MEIDB monthly 8-digit ITC-HS pages.
 
-The portal protects its POST forms with a Laravel CSRF token. This module opens
-one :class:`httpx.Client` per fetch run, keeps the session cookies, and adopts
-the fresh token the portal embeds in every response. The portal regenerates the
-session after each ``POST``, so replaying the previous token would cost a
-rejected request, a retry backoff, and an extra token ``GET`` before every page;
-the response token keeps each ``POST`` first-try. When a response carries no
-token the cache is cleared so the next page mints one with a ``GET`` instead of
-replaying a token the portal has already rotated. Requests are spaced at least
-four seconds apart with a small jitter and use the explicit :data:`FETCH_TIMEOUT`
-socket timeout. Downloads are resumable through a checkpoint file and are
-recorded in a deterministic JSON manifest that
-:mod:`adapters.tradestat_meidb.parse` consumes. Every finished task prints one
-flushed progress line to stderr.
-
-Live network calls belong only in ``just probe`` or an explicit operator run.
-Unit tests use ``httpx.MockTransport`` and never touch the portal.
+The session, retry, and checkpoint protocol is verified by
+``verification/tradestat_session``. Live network calls belong only in
+``just probe`` or an explicit operator run; unit tests never touch the portal.
 """
 
 from __future__ import annotations
@@ -136,17 +123,11 @@ class PortalEndpointError(TradeStatFetchError):
 
 
 def load_registry_hsn_codes(registry_dir: Path | None = None) -> tuple[str, ...]:
-    """Return the sorted, de-duplicated HSN codes mapped in the registry.
+    """Return sorted, de-duplicated 8-digit HSN codes from the registry mappings.
 
-    Reads every top-level ``hsn_to_entity/*.yaml`` file under ``registry_dir``
-    and collects the ``hsn_code`` value of each row in the top-level
-    ``mappings`` list. Drafts live in ``hsn_to_entity/drafts/`` and are ignored
-    because only top-level files are globbed.
-
-    Codes are normalised with
-    :func:`arthagraph_contracts.models.normalize_hsn_code`, so short codes are
-    zero-padded to eight digits. Values that cannot become an eight-digit code
-    raise :class:`ValueError` with the offending file and row.
+    Only top-level ``hsn_to_entity/*.yaml`` files are read; drafts are ignored.
+    A value that cannot become an eight-digit code raises ``ValueError`` with
+    the offending file and row.
     """
 
     root = Path(registry_dir) if registry_dir is not None else DEFAULT_REGISTRY_DIR
@@ -671,15 +652,6 @@ class TradeStatMeidbAdapter(AdapterProtocol):
         return token
 
     def _remember_csrf_token(self, html: str) -> None:
-        """Adopt the token the portal embedded in its latest response.
-
-        MEIDB regenerates the Laravel session after every ``POST``, so the token
-        that opened the previous page is stale for the next one. Reusing it
-        costs a rejected ``POST``, the retry backoff, and a fresh token ``GET``
-        before every page after the first. A response without a token clears the
-        cache so the next page starts with a ``GET`` instead of replaying a
-        token the portal has already rotated.
-        """
         token = _extract_csrf_token(html)
         self._csrf_token = token
         self._csrf_token_from_response = token is not None
@@ -731,8 +703,6 @@ class TradeStatMeidbAdapter(AdapterProtocol):
                 self._remember_csrf_token(text)
                 return text
             if self._csrf_token_from_response:
-                # The rendered token was already stale. Mint with a GET before
-                # every remaining POST instead of burning one rejection per page.
                 self._prefer_get_token = True
             self._csrf_token = None
             self._csrf_token_from_response = False
