@@ -23,11 +23,13 @@ from arthagraph_contracts.models import (
     TableSpec,
 )
 
+from config.platform import GUARDRAILS
+
 from .errors import GateFailure
 from .inputs import PublishedTotal, create_trade_effective_view
 from .registry import AMFI_BUCKETS, AMFI_SECTOR_IDS, Registry
 
-TOLERANCE = 0.0005
+TOLERANCE = GUARDRAILS.reconciliation_tolerance
 AMFI_ROUNDING_FLOOR_INR_CR = 1.0
 NSDL_ROUNDING_FLOOR_INR_CR = 1.0
 TRADE_ROUNDING_FLOOR_USD_MN = 0.01

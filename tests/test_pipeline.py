@@ -15,7 +15,12 @@ import jsonschema
 import pytest
 from arthagraph_pipeline.build import build_pipeline, default_registry_dir
 from arthagraph_pipeline.errors import SliceBudgetError
-from arthagraph_pipeline.export import _write_json_slice, verify_manifest
+from arthagraph_pipeline.export import (
+    SEARCH_INDEX_LIMIT_GZIP,
+    SLICE_LIMIT_GZIP,
+    _write_json_slice,
+    verify_manifest,
+)
 from arthagraph_pipeline.gates import GateFailure
 from arthagraph_pipeline.registry import load_registry
 
@@ -148,10 +153,8 @@ def test_slices_validate_and_stay_under_gzip_budgets(tmp_path: Path) -> None:
     for path in json_files:
         _validate_slice(path)
         size = len(gzip.compress(path.read_bytes(), compresslevel=9, mtime=0))
-        if path.name == "search-index.json":
-            assert size < 150 * 1024, (path, size)
-        else:
-            assert size < 25 * 1024, (path, size)
+        limit = SEARCH_INDEX_LIMIT_GZIP if path.name == "search-index.json" else SLICE_LIMIT_GZIP
+        assert size < limit, (path, size, limit)
 
     hsn = json.loads((api / "hsn" / "29420090.json").read_text(encoding="utf-8"))
     points = {point["month"]: point for point in hsn["timeseries"]}

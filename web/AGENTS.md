@@ -60,10 +60,12 @@ Islands:
   server-rendered data table; window/metric/partner state lives in the query string.
 - `copy.ts` — one event-delegated clipboard handler for all share controls.
 
-`public/_headers` sets immutable caching for `_astro/*`, stale-while-revalidate for HTML and JSON,
-CORS on `/api/v1/*`, and a frame-friendly CSP plus `noindex` for `/embed/*`. Every rule that
-overrides the global `/*` CSP or `Cache-Control` detaches it first with `!`; Cloudflare joins
-matching rules in file order, and duplicate values intersect or keep the first `max-age`. `/explore` and `/explore/*`
+`web/scripts/render-headers.mjs` renders `dist/_headers` from `config/platform.json` during every
+build, so the edge policy and the R2 origin cannot drift into a checked-in copy. It sets immutable
+caching for `_astro/*`, stale-while-revalidate for HTML and JSON, CORS on `/api/v1/*`, and a
+frame-friendly CSP plus `noindex` for `/embed/*`. Every rule that overrides the global `/*` CSP or
+`Cache-Control` detaches it first with `!`; Cloudflare joins matching rules in file order, and
+duplicate values intersect or keep the first `max-age`. `/explore` and `/explore/*`
 allow `'wasm-unsafe-eval'` plus R2 and `extensions.duckdb.org`; consumer pages stay on
 `script-src 'self'; connect-src 'self'`. The DuckDB worker is served from
 `/explore/duckdb-browser-mvp.worker.js` so its own response CSP is scoped correctly.

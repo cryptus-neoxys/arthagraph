@@ -34,6 +34,7 @@ class PlatformGuardrails:
 
     max_worker_asset_bytes: int
     max_slice_gzip_bytes: int
+    max_search_index_gzip_bytes: int
     reconciliation_tolerance: float
     freshness_sla_days: int
     r2_free_tier_warn_gb: int

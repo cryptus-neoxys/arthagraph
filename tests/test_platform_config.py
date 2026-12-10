@@ -45,6 +45,7 @@ def test_paths_match_the_published_layout() -> None:
 def test_guardrails_are_the_documented_values() -> None:
     assert GUARDRAILS.max_worker_asset_bytes == 25165824
     assert GUARDRAILS.max_slice_gzip_bytes == 25600
+    assert GUARDRAILS.max_search_index_gzip_bytes == 153600
     assert GUARDRAILS.reconciliation_tolerance == 0.0005
     assert GUARDRAILS.freshness_sla_days == 21
     assert GUARDRAILS.r2_free_tier_warn_gb == 7
@@ -92,21 +93,8 @@ def test_wrangler_defines_the_manifest_worker_names() -> None:
     assert wrangler["env"]["staging"]["name"] == ENVIRONMENTS["staging"].worker_name
 
 
-def test_static_headers_and_mcp_use_the_configured_r2_origin() -> None:
+def test_mcp_and_explore_defaults_match_the_configured_r2_origin() -> None:
     origin = ENVIRONMENTS["production"].r2_base_url
-    headers = (ROOT / "web" / "public" / "_headers").read_text(encoding="utf-8")
-    explore_policies = [
-        line.strip()
-        for line in headers.splitlines()
-        if line.strip().startswith("Content-Security-Policy:")
-    ]
-    explore_policy = next(
-        (policy for policy in explore_policies if "wasm-unsafe-eval" in policy),
-        "",
-    )
-    assert origin in explore_policy, "explore CSP connect-src must allow the configured R2 origin"
-    assert "connect-src" in explore_policy.split(origin)[0]
-
     mcp_config = (ROOT / "mcp" / "src" / "config.ts").read_text(encoding="utf-8")
     assert f"{origin}{PATHS.api}" in mcp_config
     explore_config = (ROOT / "web" / "src" / "components" / "explore" / "config.ts").read_text(
@@ -115,17 +103,13 @@ def test_static_headers_and_mcp_use_the_configured_r2_origin() -> None:
     assert origin in explore_config
 
 
-def test_guardrails_match_the_pipeline_gate_constants() -> None:
-    export_py = (ROOT / "pipeline" / "src" / "arthagraph_pipeline" / "export.py").read_text(
-        encoding="utf-8"
-    )
-    gates_py = (ROOT / "pipeline" / "src" / "arthagraph_pipeline" / "gates.py").read_text(
-        encoding="utf-8"
-    )
-    assert "SLICE_LIMIT_GZIP = 25 * 1024" in export_py
-    assert GUARDRAILS.max_slice_gzip_bytes == 25 * 1024
-    assert "TOLERANCE = 0.0005" in gates_py
-    assert GUARDRAILS.reconciliation_tolerance == 0.0005
+def test_pipeline_limits_read_the_shared_manifest() -> None:
+    from arthagraph_pipeline import export as pipeline_export
+    from arthagraph_pipeline import gates
+
+    assert GUARDRAILS.max_slice_gzip_bytes == pipeline_export.SLICE_LIMIT_GZIP
+    assert GUARDRAILS.max_search_index_gzip_bytes == pipeline_export.SEARCH_INDEX_LIMIT_GZIP
+    assert GUARDRAILS.reconciliation_tolerance == gates.TOLERANCE
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")

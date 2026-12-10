@@ -53,6 +53,8 @@ from arthagraph_contracts.models import (
     UnitCode,
 )
 
+from config.platform import GUARDRAILS
+
 from .errors import PipelineError, SliceBudgetError
 from .inputs import create_trade_effective_view
 from .registry import (
@@ -63,8 +65,8 @@ from .registry import (
     concordance_change_type,
 )
 
-SLICE_LIMIT_GZIP = 25 * 1024
-SEARCH_INDEX_LIMIT_GZIP = 150 * 1024
+SLICE_LIMIT_GZIP = GUARDRAILS.max_slice_gzip_bytes
+SEARCH_INDEX_LIMIT_GZIP = GUARDRAILS.max_search_index_gzip_bytes
 DIVERGENCE_WINDOW_MONTHS = 6
 MARKET_EQUITY_SECTOR_ID = "sec:total-market-equity"
 MARKET_EQUITY_SLUG = "total-market-equity"

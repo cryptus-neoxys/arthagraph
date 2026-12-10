@@ -4,12 +4,15 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { resolveEnvironment } from "../../config/platform.mjs";
+import { renderHeaders } from "../scripts/render-headers.mjs";
+
 const webRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const distDir = path.join(webRoot, "dist");
 const headersPath = path.join(distDir, "_headers");
 const workflowPath = path.resolve(webRoot, "..", ".github", "workflows", "ingest-and-publish.yml");
 const workerPath = "/explore/duckdb-browser-mvp.worker.js";
-const r2Origin = "https://pub-0330868ba7d241258cc9e2e95fd51fab.r2.dev";
+const r2Origin = resolveEnvironment(undefined, process.env).r2_base_url;
 
 interface HeaderLine {
   name: string;
@@ -120,6 +123,21 @@ test("the build emits the DuckDB worker and deployment files", {
   );
 });
 
+test("headers are generated from the platform manifest, not a checked-in copy", () => {
+  assert.equal(
+    existsSync(path.join(webRoot, "public", "_headers")),
+    false,
+    "web/public/_headers must stay deleted; the Astro build writes dist/_headers from config/platform.json",
+  );
+  const rendered = renderHeaders({ r2Origin: "https://r2.example.test" });
+  assert.match(rendered, /connect-src 'self' https:\/\/r2\.example\.test/);
+  assert.doesNotMatch(rendered, /pub-[a-f0-9]+\.r2\.dev/);
+  assert.throws(
+    () => renderHeaders({ r2Origin: "https://r2.example.test/prefix" }),
+    /must not carry a path/,
+  );
+});
+
 test("explore pages and the dedicated worker detach the global CSP and allow wasm", {
   skip: built ? false : "run pnpm --filter web build before this test",
 }, () => {
@@ -143,11 +161,7 @@ test("explore pages and the dedicated worker detach the global CSP and allow was
     assert.ok(detachesCsp(rules, pathname), `${pathname} must detach the global CSP`);
     const csp = cspFor(rules, pathname);
     assert.match(csp, /script-src 'self' 'wasm-unsafe-eval'/);
-    assert.match(
-      csp,
-      /connect-src 'self' https:\/\/pub-[a-f0-9]+\.r2\.dev https:\/\/extensions\.duckdb\.org/,
-    );
-    assert.ok(csp.includes(r2Origin), `${pathname} CSP must allow the R2 origin`);
+    assert.ok(csp.includes(r2Origin), `${pathname} CSP must allow the configured R2 origin`);
     assert.ok(
       csp.includes("https://extensions.duckdb.org"),
       `${pathname} CSP must allow DuckDB extensions`,
