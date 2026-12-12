@@ -15,7 +15,11 @@ MODEL_DIR = ROOT / "verification" / "tradestat_session"
 TOOL_DIR = ROOT / "verification" / ".tools"
 TOOL_PATH = TOOL_DIR / "tla2tools.jar"
 TOOL_URL = "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
-TOOL_SHA256 = "28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b"
+# The v1.8.0 asset was rebuilt in place on 2026-12-12; this is the digest
+# GitHub publishes for the current asset.
+# Upstream rebuilt the v1.8.0 asset on 2026-12-12; this is the digest GitHub
+# publishes for the current tla2tools.jar.
+TOOL_SHA256 = "60f4f0a3d591b159868005c3a00c76859b4cd709a8a7817a414b6e9380f0875f"
 USER_AGENT = "ArthaGraph-Verify/1.0 (+https://github.com/cryptus-neoxys/arthagraph)"
 
 
