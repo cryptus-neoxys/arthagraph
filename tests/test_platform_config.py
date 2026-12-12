@@ -11,6 +11,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -100,6 +101,28 @@ def test_pipeline_limits_read_the_shared_manifest() -> None:
     assert GUARDRAILS.max_slice_gzip_bytes == pipeline_export.SLICE_LIMIT_GZIP
     assert GUARDRAILS.max_search_index_gzip_bytes == pipeline_export.SEARCH_INDEX_LIMIT_GZIP
     assert GUARDRAILS.reconciliation_tolerance == gates.TOLERANCE
+
+
+def test_repo_config_is_importable_from_installed_entrypoints() -> None:
+    script = subprocess.run(
+        [sys.executable, "scripts/stage_bronze.py", "--help"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert "usage: stage_bronze.py" in script.stdout
+
+    pipeline = subprocess.run(
+        [sys.executable, "-P", "-c", "import arthagraph_pipeline, config.platform"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert pipeline.returncode == 0
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
