@@ -27,6 +27,8 @@ provenance, tables are written with ZSTD in the frozen ``TableSpec`` sort order,
 and the summary is emitted as sorted JSON.
 """
 
+# ruff: noqa: E402
+
 from __future__ import annotations
 
 import argparse
@@ -42,6 +44,10 @@ from datetime import UTC, date, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any, Final, cast
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 import duckdb
 from arthagraph_contracts import (
@@ -67,7 +73,6 @@ from adapters.nsdl_fpi.constants import PARSER_VERSION as NSDL_PARSER_VERSION
 from adapters.nsdl_fpi.constants import SOURCE_AUTHORITY as NSDL_SOURCE_AUTHORITY
 from adapters.nsdl_fpi.constants import SOURCE_ID as NSDL_SOURCE_ID
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REGISTRY_DIR = REPO_ROOT / "registry"
 
 TRADESTAT_SOURCE_ID: Final = "tradestat_meidb"
