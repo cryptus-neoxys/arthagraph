@@ -55,6 +55,6 @@
   "devDependencies": {
     "@arthagraph/contracts": "workspace:*",
     "@types/node": "25.9.12",
-    "typescript": "5.9.3"
+    "typescript": "7.0.2"
   }
 }
