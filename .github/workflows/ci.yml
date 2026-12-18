@@ -32,7 +32,7 @@ jobs:
       - name: Repository invariants
         run: uv run python scripts/check_invariants.py
       - name: Full pytest
-        run: uv run pytest contracts/ adapters/ tests/
+        run: uv run pytest contracts/ adapters/ pipeline/ tests/
 
   formal:
     name: formal

@@ -5,7 +5,7 @@ CI, release automation, issue forms, and bots. `wt/ci-oss-gravity` owns this dir
 ## Workflows
 
 - `ci.yml`: Ruff, format check, `ty`, strict registry validation, explicit full
-  pytest (`contracts/ adapters/ tests/`), Biome, MCP tests and build, Astro build,
+  pytest (`contracts/ adapters/ pipeline/ tests/`), Biome, MCP tests and build, Astro build,
   Impeccable design detection, actionlint, and gitleaks.
 - `pr-registry-preview.yml`: on pull requests touching `registry/**`, runs the
   strict validator and upserts one markdown comment summarizing added, edited,
