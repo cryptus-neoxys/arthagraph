@@ -14,12 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "verification" / "tradestat_session"
 TOOL_DIR = ROOT / "verification" / ".tools"
 TOOL_PATH = TOOL_DIR / "tla2tools.jar"
-TOOL_URL = "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
-# The v1.8.0 asset was rebuilt in place on 2026-12-12; this is the digest
-# GitHub publishes for the current asset.
-# Upstream rebuilt the v1.8.0 asset on 2026-12-12; this is the digest GitHub
-# publishes for the current tla2tools.jar.
-TOOL_SHA256 = "60f4f0a3d591b159868005c3a00c76859b4cd709a8a7817a414b6e9380f0875f"
+# v1.8.0 was re-uploaded under the same tag. Pin the asset ID as well as the
+# checksum so a replacement cannot silently change the verifier's input.
+TOOL_URL = "https://api.github.com/repos/tlaplus/tlaplus/releases/assets/888255022"
+TOOL_SHA256 = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 USER_AGENT = "ArthaGraph-Verify/1.0 (+https://github.com/cryptus-neoxys/arthagraph)"
 
 
@@ -51,7 +49,7 @@ def _ensure_tool() -> Path:
     with httpx.Client(
         timeout=60,
         follow_redirects=True,
-        headers={"User-Agent": USER_AGENT},
+        headers={"User-Agent": USER_AGENT, "Accept": "application/octet-stream"},
     ) as client:
         response = client.get(TOOL_URL)
         response.raise_for_status()
