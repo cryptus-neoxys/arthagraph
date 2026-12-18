@@ -103,6 +103,9 @@ that envelope is reported as a non-failing `NSDL_TOTAL_ROUNDING` warning.
 - Each compiled consumer JSON slice stays under 25 KB gzipped.
 - `search-index.json` stays under 150 KB gzipped.
 - Measure with `gzip -c file.json | wc -c`, not with the uncompressed size.
+- HSN slices retain USD totals and partner value shares when a nonzero trade row has no
+  positive reported quantity. Affected aggregate quantities and unit prices stay null;
+  known quantities in other rows cannot stand in for the whole denominator.
 - Slices are validated against `contracts/jsonschema/` before publication.
 - `divergences/latest.json` carries the total-market card first, then sector cards.
   The domestic denominator is the market-wide `sec:amfi-equity` series (golden
