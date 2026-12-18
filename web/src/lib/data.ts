@@ -8,6 +8,7 @@ import type {
   SectorFlowPoint,
 } from "@arthagraph/contracts";
 import { isWorldPartner, partnerCode, partnerName } from "./partners";
+import { weightedImportUnitPrice } from "./trade-price";
 import type {
   AmfiFundFlowPoint,
   EntityRecord,
@@ -367,12 +368,7 @@ export interface ChinaImportSummary {
 export function getChinaImportSummary(hsn: HsnRecord): ChinaImportSummary {
   const imports = getPartnerSummaries(hsn, "import").filter((partner) => !partner.isWorld);
   const china = imports.find((partner) => partner.code === "CN");
-  const quantity = imports.reduce(
-    (sum, partner) => (partner.quantity === null ? sum : sum + partner.quantity),
-    0,
-  );
-  const value = imports.reduce((sum, partner) => sum + partner.valueUsdMn, 0);
-  const average = quantity > 0 && value > 0 ? (value * 1_000_000) / quantity : null;
+  const average = weightedImportUnitPrice(imports, china?.unitCode ?? hsn.unit_code);
   const landed = china?.unitPriceUsd ?? null;
   return {
     show: Boolean(china),
@@ -383,7 +379,7 @@ export function getChinaImportSummary(hsn: HsnRecord): ChinaImportSummary {
       landed !== null && average !== null && average !== 0
         ? ((landed - average) / average) * 100
         : null,
-    unitCode: hsn.unit_code,
+    unitCode: china?.unitCode ?? hsn.unit_code,
     valueUsdMn: china?.valueUsdMn ?? null,
   };
 }
