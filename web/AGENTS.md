@@ -37,6 +37,7 @@ Static Astro consumer site. `wt/web-core` owns this tree except the explore isla
   it as a sector inflow. Only the `sec:total-market-equity` divergence card shows an absorption
   ratio. Divergence windows render `${window_months}-month` / `${window_months}M`, never a
   hardcoded six-month label.
+- The HSN all-source price and China premium require complete quantities in a shared unit.
 - `WL` and `ALL` partner rows are rendered as World Total and are never treated as a country.
 
 ## Implemented surface

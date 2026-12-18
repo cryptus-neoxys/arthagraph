@@ -105,6 +105,24 @@ class MonthlyTrade:
     provenance_ids: tuple[str, ...]
 
 
+@dataclass(slots=True)
+class _TradeTotals:
+    value: float = 0.0
+    _quantity: float | None = None
+    _incomplete: bool = False
+
+    def add(self, value: float, quantity: float | None) -> None:
+        self.value += value
+        if value != 0 and (quantity is None or quantity <= 0):
+            self._incomplete = True
+        if quantity is not None:
+            self._quantity = (self._quantity or 0.0) + quantity
+
+    @property
+    def quantity(self) -> float | None:
+        return None if self._incomplete else self._quantity
+
+
 @dataclass(frozen=True, slots=True)
 class FlowPoint:
     month: date
@@ -444,25 +462,12 @@ class SliceBuilder:
                 {
                     "taxonomy": row["hs_taxonomy"],
                     "unit": row["unit_code"],
-                    "export_value": 0.0,
-                    "import_value": 0.0,
-                    "export_quantity": None,
-                    "import_quantity": None,
+                    "export": _TradeTotals(),
+                    "import": _TradeTotals(),
                     "provenance": set(),
                 },
             )
-            if row["flow_direction"] == "export":
-                bucket["export_value"] += float(row["value_usd_mn"] or 0.0)
-                if row["quantity"] is not None:
-                    bucket["export_quantity"] = float(bucket["export_quantity"] or 0.0) + float(
-                        row["quantity"]
-                    )
-            else:
-                bucket["import_value"] += float(row["value_usd_mn"] or 0.0)
-                if row["quantity"] is not None:
-                    bucket["import_quantity"] = float(bucket["import_quantity"] or 0.0) + float(
-                        row["quantity"]
-                    )
+            bucket[row["flow_direction"]].add(float(row["value_usd_mn"] or 0.0), row["quantity"])
             bucket["provenance"].add(row["_provenance_id"])
         result: dict[tuple[date, str], MonthlyTrade] = {}
         for (month, hsn), bucket in grouped.items():
@@ -471,14 +476,10 @@ class SliceBuilder:
                 hsn_code=hsn,
                 hs_taxonomy=str(bucket["taxonomy"]),
                 unit_code=str(bucket["unit"]),
-                export_value_usd_mn=float(bucket["export_value"]),
-                import_value_usd_mn=float(bucket["import_value"]),
-                export_quantity=(
-                    None if bucket["export_quantity"] is None else float(bucket["export_quantity"])
-                ),
-                import_quantity=(
-                    None if bucket["import_quantity"] is None else float(bucket["import_quantity"])
-                ),
+                export_value_usd_mn=bucket["export"].value,
+                import_value_usd_mn=bucket["import"].value,
+                export_quantity=bucket["export"].quantity,
+                import_quantity=bucket["import"].quantity,
                 provenance_ids=tuple(sorted(bucket["provenance"])),
             )
         return result
@@ -998,7 +999,7 @@ class SliceBuilder:
         wanted = set(self.last_12)
         points = self.hsn_months.get(hsn_code, [])
         latest_unit = points[-1].unit_code if points else None
-        grouped: dict[tuple[str, str], dict[str, Any]] = {}
+        grouped: dict[tuple[str, str], tuple[str, _TradeTotals]] = {}
         for row in self.trade_rows:
             if row["hsn_code"] != hsn_code or row["partner_iso2"] in {"WL", "ALL"}:
                 continue
@@ -1007,14 +1008,8 @@ class SliceBuilder:
             if latest_unit is not None and row["unit_code"] != latest_unit:
                 continue
             key = (str(row["partner_iso2"]), str(row["flow_direction"]))
-            bucket = grouped.setdefault(
-                key,
-                {"value": 0.0, "quantity": None, "unit": row["unit_code"]},
-            )
-            bucket["value"] += float(row["value_usd_mn"] or 0.0)
-            if row["quantity"] is not None:
-                bucket["quantity"] = float(bucket["quantity"] or 0.0) + float(row["quantity"])
-            bucket["unit"] = row["unit_code"]
+            totals = grouped.setdefault(key, (row["unit_code"], _TradeTotals()))[1]
+            totals.add(float(row["value_usd_mn"] or 0.0), row["quantity"])
         if not grouped:
             for point in points:
                 if point.month not in wanted:
@@ -1027,42 +1022,34 @@ class SliceBuilder:
                 ):
                     if value == 0:
                         continue
-                    bucket = grouped.setdefault(
-                        ("WL", direction),
-                        {"value": 0.0, "quantity": None, "unit": point.unit_code},
-                    )
-                    bucket["value"] += value
-                    if quantity is not None:
-                        bucket["quantity"] = float(bucket["quantity"] or 0.0) + quantity
-        totals = {
+                    totals = grouped.setdefault(
+                        ("WL", direction), (point.unit_code, _TradeTotals())
+                    )[1]
+                    totals.add(value, quantity)
+        direction_totals = {
             direction: sum(
-                values["value"] for (partner, flow), values in grouped.items() if flow == direction
+                totals.value for (_, flow), (_, totals) in grouped.items() if flow == direction
             )
             for direction in ("export", "import")
         }
         result: list[HsnPartnerRow] = []
-        for (partner, direction), values in sorted(
-            grouped.items(), key=lambda item: (item[0][1], -item[1]["value"], item[0][0])
+        for (partner, direction), (unit, totals) in sorted(
+            grouped.items(), key=lambda item: (item[0][1], -item[1][1].value, item[0][0])
         ):
-            direction_total = totals[direction]
+            direction_total = direction_totals[direction]
+            quantity = totals.quantity
             result.append(
                 HsnPartnerRow(
                     partner_iso2=partner,
                     flow_direction=FlowDirection(direction),
-                    value_usd_mn=round(values["value"], 6),
+                    value_usd_mn=round(totals.value, 6),
                     share_pct=(
-                        round(values["value"] / direction_total * 100.0, 4)
-                        if direction_total
-                        else 0.0
+                        round(totals.value / direction_total * 100.0, 4) if direction_total else 0.0
                     ),
-                    quantity=(
-                        None if values["quantity"] is None else round(float(values["quantity"]), 3)
-                    ),
-                    unit_code=UnitCode(values["unit"]),
+                    quantity=_round(quantity, 3),
+                    unit_code=UnitCode(unit),
                     unit_price_usd=(
-                        None
-                        if not values["quantity"]
-                        else round(values["value"] * 1_000_000.0 / float(values["quantity"]), 6)
+                        None if not quantity else round(totals.value * 1_000_000.0 / quantity, 6)
                     ),
                 )
             )
