@@ -16,7 +16,7 @@
     "satori": "0.64.3"
   },
   "devDependencies": {
-    "@types/node": "25.9.12",
+    "@types/node": "22.20.8",
     "typescript": "7.0.2"
   }
 }
