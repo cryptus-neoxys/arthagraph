@@ -1,0 +1,5 @@
+# PPAC monthly domestic fuel consumption
+
+The [public PPAC report](https://ppac.gov.in/consumption/products-wise) labels its quantity view **'000 Metric Tonnes**. Its ordinary data table requests a fiscal year via POST to the endpoint in this adapter, with financialYear=YYYY-YYYY, reportBy=1 and pageId=43. Preserve these request parameters alongside raw bytes: the JSON does not independently identify the year or unit. Its result object maps row numbers to products, English calendar month fields and a fiscal total. MS means motor spirit (petrol); HSD is high-speed diesel. Missing values are not zero. Never sum the fiscal total into monthly observations.
+
+This is an offline parser, not a crawler. No login or historical workbook download is needed. The published [copyright policy](https://ppac.gov.in/website-policies) requires prior permission to reproduce, plus prominent source acknowledgement. Keep official observations out of public releases, fixtures and logs unless rights for the intended use have been documented. Tests contain invented values.
