@@ -16,8 +16,9 @@ export interface ToolEnvelope<T> extends ToolMetadata {
   data: T;
 }
 
-/** All ArthaGraph slices ship exactly these two license identifiers. */
+/** Identifiers accepted by the contract, not a list of licenses used in any one release. */
 export const LICENSE_IDS = [
+  "DGCA-Website-Attributed-Reuse",
   "GODL-India",
   "Upstream-Attributed-NonCommercial-Research",
 ] as const satisfies readonly LicenseId[];

@@ -300,6 +300,7 @@
     "LicenseId": {
       "description": "License identifiers permitted by the ArthaGraph data policy.",
       "enum": [
+        "DGCA-Website-Attributed-Reuse",
         "GODL-India",
         "Upstream-Attributed-NonCommercial-Research"
       ],

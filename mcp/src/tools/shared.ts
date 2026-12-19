@@ -134,6 +134,7 @@ export function isLicenseList(value: unknown): value is string[] {
 }
 
 const ALLOWED_LICENSES = new Set<LicenseId>([
+  "DGCA-Website-Attributed-Reuse",
   "GODL-India",
   "Upstream-Attributed-NonCommercial-Research",
 ]);

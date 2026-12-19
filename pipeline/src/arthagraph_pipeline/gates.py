@@ -16,6 +16,8 @@ from typing import Any, Literal
 import duckdb
 from arthagraph_contracts.api_models import ReconciliationCheck
 from arthagraph_contracts.models import (
+    DGCA_PORTAL_PATTERN,
+    DGCA_PROVENANCE_PATTERN,
     FACT_INSTITUTIONAL_FLOWS_TABLE,
     FACT_TRADE_HSN_TABLE,
     META_PROVENANCE_TABLE,
@@ -265,8 +267,14 @@ def _schema_domain_issues(connection: duckdb.DuckDBPyConnection) -> list[GateIss
         ),
         (
             "LICENSE_DOMAIN",
-            "license_spdx_or_id NOT IN ('GODL-India', "
+            "license_spdx_or_id NOT IN ('DGCA-Website-Attributed-Reuse', 'GODL-India', "
             "'Upstream-Attributed-NonCommercial-Research')",
+        ),
+        (
+            "DGCA_LICENSE_SOURCE_MISMATCH",
+            "license_spdx_or_id = 'DGCA-Website-Attributed-Reuse' AND ("
+            f"NOT regexp_matches(provenance_id, '{DGCA_PROVENANCE_PATTERN}') OR "
+            f"NOT regexp_matches(source_portal, '{DGCA_PORTAL_PATTERN}'))",
         ),
         (
             "CONFIDENCE_DOMAIN",

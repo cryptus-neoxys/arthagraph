@@ -150,6 +150,23 @@ def test_built_sqlite_snapshot_opens_and_is_queryable(tmp_path: Path) -> None:
         database.close()
 
 
+def test_schema_gate_rejects_dgca_terms_for_non_dgca_bronze(tmp_path: Path) -> None:
+    bronze = _copy_bronze(tmp_path)
+    table = bronze / "meta_provenance.parquet"
+    output = tmp_path / "mislabelled.parquet"
+    _rewrite_parquet(
+        table,
+        output,
+        "SELECT * REPLACE ('DGCA-Website-Attributed-Reuse' AS license_spdx_or_id) "
+        f"FROM read_parquet('{table}')",
+    )
+    output.replace(table)
+
+    with pytest.raises(GateFailure) as failure:
+        _build(tmp_path, bronze=bronze)
+    assert "DGCA_LICENSE_SOURCE_MISMATCH" in _gate_codes(failure.value)
+
+
 def test_manifest_validates_against_release_schema(tmp_path: Path) -> None:
     result = _build(tmp_path)
     payload = json.loads(result.manifest_path.read_text(encoding="utf-8"))

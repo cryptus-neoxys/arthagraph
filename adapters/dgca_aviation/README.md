@@ -10,3 +10,7 @@ period_month,scope,basis,measure,value,unit
 ```
 
 Only transcribe a PLF if the source explicitly labels a national monthly aggregate (measure `passenger_load_factor`, unit `percent`); otherwise omit it. Do not sum or average carrier PLFs. No OCR, airline-level data, weighted derivation or automatic publication is implemented.
+
+### Terms recorded in the release contract
+
+`DGCA-Website-Attributed-Reuse` is ArthaGraph’s identifier for the [DGCA website copyright policy](https://www.dgca.gov.in/digigov-portal/jsp/dgca/footerLink/WebsitePolicy.jsp), not an SPDX license or GODL-India. For DGCA-owned material, acknowledge DGCA as the source, reproduce it accurately, and do not present it in a derogatory or misleading context. Material identified as third-party copyright is excluded; obtain the copyright holder’s permission separately. If ownership or report-specific terms are unclear, keep the observation out of the release. Link the specific report and page with the figure. The identifier alone neither clears a report nor enables publication, and it does not apply to PPAC.

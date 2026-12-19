@@ -146,7 +146,8 @@ function asDivergenceCard(value: unknown, path: string): DivergenceCardData {
     typeof value.headline !== "string" ||
     typeof value.subhead !== "string" ||
     !Array.isArray(value.monthly) ||
-    (value.license !== "GODL-India" &&
+    (value.license !== "DGCA-Website-Attributed-Reuse" &&
+      value.license !== "GODL-India" &&
       value.license !== "Upstream-Attributed-NonCommercial-Research")
   ) {
     throw dataUnavailable("The published divergence card is malformed.", { path });
