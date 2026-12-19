@@ -151,6 +151,7 @@ class ListingStatus(StrEnum):
 class LicenseId(StrEnum):
     """License identifiers permitted by the ArthaGraph data policy."""
 
+    DGCA_WEBSITE_ATTRIBUTED_REUSE = "DGCA-Website-Attributed-Reuse"
     GODL_INDIA = "GODL-India"
     UPSTREAM_ATTRIBUTED_NONCOMMERCIAL_RESEARCH = "Upstream-Attributed-NonCommercial-Research"
 
@@ -369,6 +370,14 @@ class FactTradeHsn(StrictFrozenModel):
         return self
 
 
+# Exact reviewed portal origins; shared with the SQL provenance gate.
+DGCA_PROVENANCE_PATTERN = r"^prov:dgca($|[._:-])"
+DGCA_PORTAL_PATTERN = (
+    r"^https://((www[.])?dgca[.]gov[.]in|"
+    r"public-prd-dgca[.]s3[.]ap-south-1[.]amazonaws[.]com)(/|$)"
+)
+
+
 class MetaProvenance(StrictFrozenModel):
     """Audit metadata for one raw upstream artifact."""
 
@@ -382,6 +391,15 @@ class MetaProvenance(StrictFrozenModel):
     parser_git_sha: GitSha
     parser_version: Semver
     confidence_flag: ConfidenceFlag
+
+    @model_validator(mode="after")
+    def validate_dgca_terms(self) -> Self:
+        if self.license_spdx_or_id == LicenseId.DGCA_WEBSITE_ATTRIBUTED_REUSE:
+            if not re.match(DGCA_PROVENANCE_PATTERN, self.provenance_id):
+                raise ValueError("DGCA website policy requires DGCA provenance")
+            if not re.match(DGCA_PORTAL_PATTERN, self.source_portal):
+                raise ValueError("DGCA website policy requires a reviewed DGCA portal")
+        return self
 
 
 # ---------------------------------------------------------------------------

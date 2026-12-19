@@ -3,7 +3,7 @@
   "schemas": {
     "DivergenceCardData": {
       "file": "divergence_card_data.schema.json",
-      "sha256": "8e992e5227b02362c5f78a62478c5fd19e1af3a3dd98a2878c36d78ec075bfd5",
+      "sha256": "cf2f8566b3827f90a87b78645e04da1d5be8db67ff83e14451df6b95d77587d2",
       "title": "DivergenceCardData"
     },
     "DivergencePoint": {
@@ -23,7 +23,7 @@
     },
     "EntitySlice": {
       "file": "entity_slice.schema.json",
-      "sha256": "46be74d928fb0d5b8fbd4131bac088bfba601b91ea6c7e5619356d1ba68e9b50",
+      "sha256": "eeb1b83284cc52651a1a307d1c0c925dd0f427922ec330237029304f6006a06f",
       "title": "EntitySlice"
     },
     "EntityTradePoint": {
@@ -48,7 +48,7 @@
     },
     "HsnSlice": {
       "file": "hsn_slice.schema.json",
-      "sha256": "f3d0b4494fe56518545c09c69fdf9d3989e1752fcd3dbab01092fb6281335d56",
+      "sha256": "ad2289d93ace73e9f0ad9c730f85a92f94b313d65e0bb38fe8083314201dfe07",
       "title": "HsnSlice"
     },
     "HsnTaxonomyTransition": {
@@ -63,7 +63,7 @@
     },
     "MetaProvenance": {
       "file": "meta_provenance.schema.json",
-      "sha256": "842a092ef741793722ebc503b634cfada2bdf6b4204385fd2e7af5d98de17a6a",
+      "sha256": "291de331607e1cc726adda7e747cefdf12a36869469e8a04d62dfb2f9161791d",
       "title": "MetaProvenance"
     },
     "ReconciliationCheck": {
@@ -103,7 +103,7 @@
     },
     "ReleaseManifest": {
       "file": "release_manifest.schema.json",
-      "sha256": "a55e347c5132df3f7692040e50605073725743c8f3028303b56dcc4982914dd3",
+      "sha256": "e1850e56d6e592cdb6c7848dc52d7a2dc11046cfe6b975c02f85463676169b61",
       "title": "ReleaseManifest"
     },
     "SearchIndexEntry": {
@@ -128,7 +128,7 @@
     },
     "SectorSlice": {
       "file": "sector_slice.schema.json",
-      "sha256": "bfd338a0e56b1652589deede345670a82a97979d8af4cb7f061750ca442257ca",
+      "sha256": "36d8a8a1ab6e7caec999c9789313568365b76faa35ec11311798ee32142ec163",
       "title": "SectorSlice"
     }
   }

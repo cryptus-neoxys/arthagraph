@@ -53,7 +53,11 @@ export interface InputBundle {
   readonly latestMonth: string;
 }
 
-const LICENSE_IDS = new Set(["GODL-India", "Upstream-Attributed-NonCommercial-Research"]);
+const LICENSE_IDS = new Set([
+  "DGCA-Website-Attributed-Reuse",
+  "GODL-India",
+  "Upstream-Attributed-NonCommercial-Research",
+]);
 const DATA_STATUSES = new Set(["final", "provisional", "revised"]);
 const DIRECTIONS = new Set(["export", "import"]);
 const FPI_DIRECTIONS = new Set(["inflow", "outflow"]);

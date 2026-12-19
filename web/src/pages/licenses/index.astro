@@ -22,14 +22,14 @@ const release = getRelease();
     <header class="mt-4 max-w-[72ch]">
       <h1>Licensing and attribution</h1>
       <p class="prose mt-3">
-        ArthaGraph combines three official upstreams under two license tags. The site does not
+        The release manifest lists the terms for the data in that release. A supported tag alone does not mean a source is published. The site does not
         relicense third-party data and does not imply upstream endorsement. Every fact page carries
         its source and license block.
       </p>
     </header>
 
     <section class="mt-10" aria-labelledby="license-tags-heading">
-      <SectionHeading title="The two tags" id="license-tags-heading" meta="One per upstream family" />
+      <SectionHeading title="Supported license tags" id="license-tags-heading" meta="One per upstream family" />
       <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         {Object.values(LICENSE_DEFINITIONS).map((license) => (
           <article class="panel p-4">
@@ -70,7 +70,7 @@ const release = getRelease();
                   </a>
                 </th>
                 <td class="wrap-cell whitespace-normal text-muted">{source.note}</td>
-                <td><span class="chip chip-accent">{source.license === "GODL-India" ? "GODL-India" : "Upstream-Attributed"}</span></td>
+                <td><span class="chip chip-accent">{source.license ? LICENSE_DEFINITIONS[source.license].short : "Not applicable"}</span></td>
                 <td class="text-muted">Keep source attribution and the license tag with any redistribution.</td>
               </tr>
             ))}

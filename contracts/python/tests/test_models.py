@@ -764,3 +764,31 @@ def test_market_divergence_card_allows_absorption() -> None:
         slug="total-market-equity",
     )
     assert card.absorption_ratio == 1.2
+
+
+def test_dgca_terms_require_dgca_provenance() -> None:
+    license_id = LicenseId.DGCA_WEBSITE_ATTRIBUTED_REUSE
+    with pytest.raises(ValueError, match="DGCA website policy requires DGCA provenance"):
+        make_meta(license_spdx_or_id=license_id)
+    record = make_meta(
+        provenance_id="prov:dgca_aviation-2026-03",
+        source_authority="Directorate General of Civil Aviation",
+        source_portal="https://www.dgca.gov.in/",
+        license_spdx_or_id=license_id,
+    )
+    assert MetaProvenance.model_validate_json(record.model_dump_json()) == record
+    for portal in (
+        "https://www.dgca.gov.in.example.com/statistics",
+        "https://www.dgca.gov.in@unrelated.example/statistics",
+    ):
+        with pytest.raises(ValueError, match="requires a reviewed DGCA portal"):
+            make_meta(
+                provenance_id=record.provenance_id,
+                source_portal=portal,
+                license_spdx_or_id=license_id,
+            )
+    make_meta(
+        provenance_id=record.provenance_id,
+        source_portal="https://public-prd-dgca.s3.ap-south-1.amazonaws.com/InventoryList/report.pdf",
+        license_spdx_or_id=license_id,
+    )

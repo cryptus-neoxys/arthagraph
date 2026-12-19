@@ -1,0 +1,30 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { type ActivityMetric, activityMetrics, activityRows } from "../../lib/activity";
+import { getEnergyAviation } from "../../lib/data";
+import { formatDate, formatMonth } from "../../lib/format";
+
+const slice = getEnergyAviation();
+const rows = slice ? activityRows(slice) : [];
+const metrics = Object.keys(activityMetrics) as ActivityMetric[];
+const unitLabels = { thousand_metric_tonnes: "thousand metric tonnes", passengers: "passengers", percent: "%" };
+const numbers = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 8 });
+---
+<BaseLayout title="Energy and aviation activity" description="Compare calendar-month fuel consumption and domestic civil aviation indicators for India." ogKind="default" ogId="activity" noindex>
+  <article class="page-shell space-y-5 py-6">
+    <header><p class="label">India · Physical activity</p><h1 class="text-3xl font-semibold">Energy and aviation activity</h1></header>
+    <p>PPAC reports petroleum product consumption across India. DGCA measures domestic airline activity. Aviation turbine fuel consumption is not limited to domestic passenger flights; the two series are context, not a measure of fuel per passenger.</p>
+    {slice && <p>Snapshot: <time datetime={slice.snapshot_date}>{formatDate(slice.snapshot_date)}</time> · Private local preview</p>}
+    {rows.length ? <>
+      <p>Read across a calendar month to compare indicators in their own units. Each reported value links to its source. “Not reported” is not zero.</p>
+      <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: A scrollable data table needs a keyboard entry point. -->
+      <section class="overflow-x-auto" tabindex="0" aria-label="Monthly activity observations">
+        <table class="w-full text-sm"><caption>Monthly observations, most recent first</caption>
+          <thead><tr><th scope="col">Calendar month</th>{metrics.map(m => <th scope="col">{activityMetrics[m][0]} <small>({unitLabels[activityMetrics[m][1]]})</small></th>)}</tr></thead>
+          <tbody>{rows.map(([month, cells]) => <tr><th scope="row">{formatMonth(month)}</th>{metrics.map(m => {const row = cells.get(m); return <td class="text-right font-mono">{row ? <a href={row.source_url} aria-label={`${activityMetrics[m][0]}, ${formatMonth(month)}: ${numbers.format(row.value)} ${unitLabels[activityMetrics[m][1]]}. Source`}>{numbers.format(row.value)}</a> : <span class="text-muted">Not reported</span>}</td>})}</tr>)}</tbody>
+        </table>
+      </section>
+      <p>Source publications retain their own terms. See <a href="/licenses/">licensing and attribution</a>.</p>
+    </> : <p>No energy or aviation observations are available in this release.</p>}
+  </article>
+</BaseLayout>

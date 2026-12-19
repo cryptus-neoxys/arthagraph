@@ -5,7 +5,7 @@
  * Runs before `astro dev` and `astro build`. The directory is generated output
  * and is gitignored; PUBLIC_DATA_DIR may point at a pipeline release.
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import { PATHS } from "../../config/platform.mjs";
@@ -27,6 +27,20 @@ if (!source) {
   process.exit(1);
 }
 
+const activityPreview = process.env.ARTHAGRAPH_ACTIVITY_PREVIEW_DIR?.trim();
+if (activityPreview && existsSync(activityPreview)) {
+  const publicRoot = realpathSync(source);
+  const privateRoot = realpathSync(activityPreview);
+  const contains = (parent, child) => {
+    const relative = path.relative(parent, child);
+    return relative === "" || (!path.isAbsolute(relative) && relative.split(path.sep)[0] !== "..");
+  };
+  if (contains(publicRoot, privateRoot) || contains(privateRoot, publicRoot)) {
+    console.error("[web] Private activity inputs must not overlap PUBLIC_DATA_DIR.");
+    process.exit(1);
+  }
+}
+
 const required = ["search-index.json", "releases/latest.json"];
 for (const relative of required) {
   if (!existsSync(path.join(source, relative))) {
@@ -45,6 +59,8 @@ function copyJsonTree(from, to) {
   for (const entry of readdirSync(from, { withFileTypes: true })) {
     const sourcePath = path.join(from, entry.name);
     const destinationPath = path.join(to, entry.name);
+    // Phase 2 activity is a local-only preview, never a public API dataset.
+    if (from === source && entry.name === "activity") continue;
     if (entry.isDirectory()) {
       copied += copyJsonTree(sourcePath, destinationPath);
     } else if (entry.isFile() && entry.name.endsWith(".json")) {

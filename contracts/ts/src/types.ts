@@ -4,7 +4,10 @@
  * and the JSON under `contracts/jsonschema/`.
  */
 
-export type LicenseId = "GODL-India" | "Upstream-Attributed-NonCommercial-Research";
+export type LicenseId =
+  | "DGCA-Website-Attributed-Reuse"
+  | "GODL-India"
+  | "Upstream-Attributed-NonCommercial-Research";
 
 export type SchemaVersion = "1.0.0";
 

@@ -235,3 +235,22 @@ def test_schema_catalog_uses_expected_ids() -> None:
     )
     assert schema_id("HsnSlice") == "https://arthagraph.dev/schemas/hsn_slice.schema.json"
     assert schema_file_name("SearchIndexFile") == "search_index_file.schema.json"
+
+
+def test_dgca_manifest_license_is_distinct_and_preserves_existing_release() -> None:
+    from arthagraph_contracts.api_models import ReleaseManifest
+
+    golden = REPO_ROOT / "contracts/fixtures/api/v1/releases/latest.json"
+    payload = json.loads(golden.read_text())
+    prior = payload["licenses"]
+    dgca = LicenseId.DGCA_WEBSITE_ATTRIBUTED_REUSE.value
+    assert dgca not in prior
+    validator = Draft202012Validator(load_schema("ReleaseManifest"))
+    for licenses in ([dgca], [*prior, dgca]):
+        candidate = {**payload, "licenses": licenses}
+        validator.validate(candidate)
+        reloaded = ReleaseManifest.model_validate_json(
+            ReleaseManifest.model_validate_json(json.dumps(candidate)).model_dump_json()
+        )
+        assert reloaded.model_dump(mode="json")["licenses"] == licenses
+    assert not validator.is_valid({**payload, "licenses": ["DGCA-unspecified"]})

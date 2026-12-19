@@ -51,6 +51,7 @@ Static Astro consumer site. `wt/web-core` owns this tree except the explore isla
 - `/releases/[date]/` and `/datasets/` — notes, checksums, R2 links, DuckDB/Python/curl snippets,
   schema.org Dataset JSON-LD.
 - `/embed/[type]/[id]/` — chromeless iframe widget with mandatory live backlink and disclaimer.
+- `/activity/` — optional monthly PPAC/DGCA preview. Reads a private local slice only via ARTHAGRAPH_ACTIVITY_PREVIEW_DIR, never PUBLIC_DATA_DIR. Astro production builds ignore the preview flag; use the local dev server on loopback. By default the route has no data; navigation and the datasets listing only advertise it when observations exist. Use synthetic fixtures or authorized data, never publish restricted source values without permission.
 - `/sectors/`, `/trade/`, `/entities/`, `/releases/`, `/licenses/` — browse and provenance pages.
 
 Islands:

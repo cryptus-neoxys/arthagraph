@@ -518,3 +518,13 @@ export function getReleaseLinks(release: ReleaseManifest): ReleaseLinks {
     checksums: `${root}/v1/releases/manifest.json`,
   };
 }
+
+// Private local preview only. Never read preview rows from PUBLIC_DATA_DIR.
+export function getEnergyAviation() {
+  if (!import.meta.env.DEV) return null;
+  const root = process.env.ARTHAGRAPH_ACTIVITY_PREVIEW_DIR?.trim();
+  if (!root) return null;
+  const file = path.resolve(root, "activity/energy-aviation.json");
+  if (!existsSync(file)) throw new MissingSliceError("activity/energy-aviation.json", root);
+  return JSON.parse(readFileSync(file, "utf8")) as import("./activity").ActivitySlice;
+}

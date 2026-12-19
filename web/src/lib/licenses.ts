@@ -9,6 +9,13 @@ export interface LicenseDefinition {
 }
 
 export const LICENSE_DEFINITIONS: Record<LicenseId, LicenseDefinition> = {
+  "DGCA-Website-Attributed-Reuse": {
+    id: "DGCA-Website-Attributed-Reuse",
+    short: "DGCA attributed reuse",
+    label: "DGCA website copyright policy",
+    url: "https://www.dgca.gov.in/digigov-portal/jsp/dgca/footerLink/WebsitePolicy.jsp",
+    note: "For DGCA-owned material only: acknowledge the source, reproduce accurately, and do not use it in a derogatory or misleading context. Third-party copyright is excluded. This is not GODL-India.",
+  },
   "GODL-India": {
     id: "GODL-India",
     short: "GODL-India",
@@ -26,7 +33,7 @@ export const LICENSE_DEFINITIONS: Record<LicenseId, LicenseDefinition> = {
 };
 
 export interface SourceDefinition {
-  key: "nsdl" | "amfi" | "tradestat" | "registry";
+  key: "nsdl" | "amfi" | "tradestat" | "dgca" | "registry";
   label: string;
   short: string;
   url: string;
@@ -59,6 +66,14 @@ export const SOURCES: Record<SourceDefinition["key"], SourceDefinition> = {
     license: "GODL-India",
     note: "Monthly partner-level export and import records keyed on HS taxonomy, HSN8, partner ISO2, period, and flow direction.",
   },
+  dgca: {
+    key: "dgca",
+    label: "Directorate General of Civil Aviation, India",
+    short: "DGCA",
+    url: "https://www.dgca.gov.in/",
+    license: "DGCA-Website-Attributed-Reuse",
+    note: "Reviewed DGCA-owned observations only; this identifier does not authorize publication.",
+  },
   registry: {
     key: "registry",
     label: "ArthaGraph registry",
@@ -71,6 +86,7 @@ export const SOURCES: Record<SourceDefinition["key"], SourceDefinition> = {
 
 export function sourceForProvenanceId(id: string): SourceDefinition | null {
   if (id.startsWith("prov:nsdl_fpi")) return SOURCES.nsdl;
+  if (/^prov:dgca(?:$|[._:-])/.test(id)) return SOURCES.dgca;
   if (id.startsWith("prov:amfi")) return SOURCES.amfi;
   if (id.startsWith("prov:tradestat")) return SOURCES.tradestat;
   if (id.startsWith("prov:registry") || id.startsWith("prov:entity")) return SOURCES.registry;

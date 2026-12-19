@@ -7,18 +7,23 @@ Ingestion code for official Indian government portals. Each adapter subfolder is
 - `adapters/nsdl_fpi/` belongs to `wt/adapter-nsdl`.
 - `adapters/amfi_monthly/` belongs to `wt/adapter-amfi`.
 - `adapters/tradestat_meidb/` belongs to `wt/adapter-tradestat`.
+- `adapters/ppac_fuel/` and `adapters/dgca_aviation/` are Phase 2 offline preview adapters.
 
 Edit only your assigned subfolder. Shared package files such as `adapters/__init__.py` and `adapters/pyproject.toml` need coordination with the Step 0 owner. Never edit another adapter, `contracts/`, or root lockfiles.
 
 ## AdapterProtocol
 
-Every adapter implements `AdapterProtocol` from `arthagraph_contracts` and exposes a deterministic `fetch` then `parse` then `normalize` path:
+Every scheduled production adapter implements `AdapterProtocol` from `arthagraph_contracts` and exposes a deterministic `fetch` then `parse` then `normalize` path:
 
 - Fetch raw bytes into `raw_cache/` (gitignored) with source URL and retrieval metadata.
 - Parse with the declared parser dependency. Use `selectolax.lexbor.LexborHTMLParser` (the old `selectolax.parser` modest backend raises on import in 1.x) or `python-calamine` for spreadsheets.
 - Normalize into typed contract models. No untyped dictionaries cross the adapter boundary.
 - Emit facts plus provenance: source URL, published date, retrieval time, license tag, and upstream revision if published.
 - Keep retrieval timestamps in metadata, never inside fact rows.
+
+The Phase 2 preview parsers do not run on a schedule or emit frozen production facts.
+They accept archived inputs, yield typed observations, and are staged by
+`scripts/stage_activity_preview.py`. No implicit redistribution rights.
 
 ## No Gold Writes
 
