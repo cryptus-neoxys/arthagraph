@@ -19,7 +19,9 @@ build-backend = "setuptools.build_meta"
 packages = [
   "adapters",
   "adapters.amfi_monthly",
+  "adapters.dgca_aviation",
   "adapters.nsdl_fpi",
+  "adapters.ppac_fuel",
   "adapters.tradestat_meidb",
 ]
 

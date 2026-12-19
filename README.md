@@ -156,6 +156,12 @@ If you use a release in research or an article, cite the snapshot:
 }
 ```
 
+## Energy and aviation (local preview)
+
+The optional [Phase 2 activity preview](docs/PHASE2-ACTIVITY-PREVIEW.md)
+compares archived PPAC and reviewed DGCA observations. It is not a public feed
+and is excluded from the scheduled production release.
+
 ## Development
 
 ```bash
