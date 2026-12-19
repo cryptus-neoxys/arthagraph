@@ -121,3 +121,29 @@ uv run pytest tests/test_pipeline.py
 uv run pytest
 just check
 ```
+
+## Private energy and aviation preview
+
+`arthagraph build` does not discover or ingest energy/aviation sidecars. Use a
+separate local directory and the explicit preview command instead:
+
+```bash
+arthagraph preview-activity --input /tmp/ppac.json --input /tmp/dgca.json \
+  --snapshot 2026-11-30 --out-dir /tmp/artha-private
+```
+
+Supply one or more JSON arrays of normalized observations (one per metric and
+calendar month), not raw portal responses. Example using **invented** data:
+
+```json
+[{"month":"2026-03","metric_id":"ppac.atf","unit":"thousand_metric_tonnes","value":0,"source_url":"https://ppac.gov.in/consumption/products-wise"}]
+```
+
+Use the official report URL for each record. DGCA domestic passengers are
+whole persons; load factor is a national monthly percentage, never the mean
+of airline percentages. Missing observations are absent, not estimated or zero.
+The output, `activity/energy-aviation.json`, is deliberately outside public
+schemas, the release manifest, canonical diffs, and scheduled publication.
+A source URL attributes provenance, **not** redistribution rights. Do not
+commit actual observations, put the preview in a deployed directory, or
+upload it. Publication requires a separate license decision and release contract.

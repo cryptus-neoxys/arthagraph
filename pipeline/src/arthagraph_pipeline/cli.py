@@ -9,6 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from arthagraph_pipeline import __version__
+from arthagraph_pipeline.activity import preview_activity
 from arthagraph_pipeline.build import (
     build_pipeline,
     default_bronze_dir,
@@ -61,6 +62,10 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Print the build summary as JSON (default when stdout is not a TTY)",
     )
+    preview = subparsers.add_parser("preview-activity", help="Build a private activity preview")
+    preview.add_argument("--input", type=Path, action="append", required=True)
+    preview.add_argument("--out-dir", type=Path, required=True)
+    preview.add_argument("--snapshot", type=date.fromisoformat, required=True)
     return parser
 
 
@@ -87,6 +92,14 @@ def _run_build(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "preview-activity":
+        try:
+            path = preview_activity(args.input, args.out_dir, args.snapshot)
+        except (OSError, ValueError) as exc:
+            _print_json({"error": "preview_failure", "message": str(exc)})
+            return 1
+        _print_json({"private_preview": str(path)})
+        return 0
     if args.command == "build":
         try:
             return _run_build(args)
