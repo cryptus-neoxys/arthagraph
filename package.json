@@ -15,9 +15,9 @@
     "deploy:dry-run": "pnpm --filter @arthagraph/web build && wrangler deploy --dry-run"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "lefthook": "2.3.2",
+    "@biomejs/biome": "2.6.11",
+    "lefthook": "2.3.3",
     "typescript": "7.0.2",
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   }
 }
