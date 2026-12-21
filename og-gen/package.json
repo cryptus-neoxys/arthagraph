@@ -13,7 +13,7 @@
   "dependencies": {
     "@arthagraph/contracts": "workspace:*",
     "@resvg/resvg-js": "2.6.2",
-    "satori": "0.64.3"
+    "satori": "0.67.0"
   },
   "devDependencies": {
     "@types/node": "22.20.8",
